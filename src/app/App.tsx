@@ -1,16 +1,17 @@
 import { EndingReport } from './EndingReport'
-import { MapPanel } from './MapPanel'
+import { MapPanel, mapView } from './MapPanel'
 import KeepPanel from '../ui/components/KeepPanel'
 import SettlementSheet from '../ui/components/SettlementSheet'
 import { SelectScreen } from '../ui/screens/SelectScreen'
 import { ShopScreen } from '../ui/screens/ShopScreen'
 import { GameMenu } from './GameMenu'
 import { newRun, useGameStore } from './gameStore'
-import { getKeepView, getShopView, previewTurn } from '../game'
-import { defaultConfig as config, cards, upgrades } from '../shared'
+import { computeTurn, getFee, getKeepView, getShopView, previewTurn } from '../game'
+import { defaultConfig as config, cards, upgrades, cardIds } from '../shared'
 import { useClueText } from '../ai/useClueText'
 import { selectProps } from './gameViews'
 import Card from '../ui/components/Card'
+import VillageMap from '../ui/components/VillageMap'
 import { PaymentView } from '../ui/components/LedgerViews'
 
 export function App() {
@@ -22,8 +23,13 @@ export function App() {
   const last = state.shopPurchases.at(-1)
   const skip = state.day === finalDay && config.skipDay7Shop
   const preview = state.phase === 'select' ? previewTurn(state, config) : null
-  const total = preview?.dayTotal
-  const outcomes = total ? ('a' in total ? [total.a, total.b] : [total]) : []
+  // The existing read-only engine returns the exact post-settlement gold, including collapse.
+  const outcomes = preview
+    ? (state.residentId === 'child' ? ['gold', 'risk'] as const : [null]).flatMap(outcome => {
+        const computed = computeTurn(state, config, outcome)
+        return computed ? [computed.result] : []
+      })
+    : []
 
   const restart = () => dispatch({ type: 'RESTART', ...newRun() })
 
@@ -61,13 +67,17 @@ export function App() {
         )
       case 'keep':
         return (
-          <main className="rum-table">
+          <main className="rum-table rum-keep-screen">
             <h1>카드 한 장 보관</h1>
+            <p className="keep-instructions">
+              사용하지 않은 카드 중 한 장을 내일의 손패로 가져갈 수 있습니다.<br />
+              다음에 만들고 싶은 소문을 생각하며 선택하세요.
+            </p>
             <KeepPanel {...getKeepView(state, config)}
               onKeep={(id) => dispatch({ type: 'KEEP_CARD', id })}
             />
             <button className="table-action" type="button" onClick={() => dispatch({ type: 'GO_PAY' })}>
-              {state.storedCard ? '보관하고 납부로' : '보관 없이 납부로'}
+              {state.storedCard ? '선택한 카드 보관하고 납부하기' : '보관 없이 납부하기'}
             </button>
           </main>
         )
@@ -87,13 +97,20 @@ export function App() {
           <SelectScreen
             day={state.day}
             {...selectProps(state)}
-            info={<>
-              <MapPanel state={state} choose={id => dispatch({ type: 'SELECT_CARD', id })} />
-              <div className="day-info">{state.gold} G · 위험도 {state.risk}% · {clue}</div>
-              <div className="day-info">{outcomes.length
-                ? outcomes.map(o => '예상 수익 ' + o.income + ' G · 위험도 ' + o.riskAfter + '%').join(' 또는 ')
-                : '장소, 대상, 속성을 하나씩 고른 후 주민을 선택하세요.'}</div>
-            </>}
+            gold={state.gold}
+            risk={state.risk}
+            fee={getFee(state, config)}
+            collapseRisk={config.collapseRisk}
+            clue={clue}
+            preview={preview}
+            outcomes={outcomes}
+            bannedPlace={state.bannedPlaceToday}
+            map={<VillageMap {...mapView(state)}
+              selectedPlace={cardIds.place.find(id => id === state.selection.place)}
+              availablePlaces={cardIds.place.filter(id => state.hand.includes(id) && id !== state.bannedPlaceToday)}
+              onSelectPlace={id => {
+                if (state.selection.place !== id) dispatch({ type: 'SELECT_CARD', id })
+              }}/> }
             onConfirm={() => dispatch({ type: 'CONFIRM' })}
             onSelectResident={(id) => dispatch({ type: 'SELECT_RESIDENT', id })}
             onSelectCard={(id) => dispatch({ type: 'SELECT_CARD', id })}
