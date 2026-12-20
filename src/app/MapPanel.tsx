@@ -4,18 +4,27 @@ import VillageMap, { type VillageObject } from '../ui/components/VillageMap'
 
 export function mapView(state: GameState) {
   const result = state.phase === 'settlement' ? state.history.at(-1) : undefined
-  const objects: VillageObject[] = state.activeRumors.map(r => ({
-    slotId: r.slotId, recipeId: r.recipeId, quantity: r.quantity,
-    state: result && r.createdDay === state.day ? 'new' : 'active',
-  }))
+  const growth = state.history.at(-1)?.growthEvents ?? []
+  const objects: VillageObject[] = state.activeRumors.map(r => {
+    const pending = growth.some(event => event.rumorId === r.id && event.effectiveDay > state.day)
+    return {
+      slotId: r.slotId, recipeId: r.recipeId, quantity: pending ? r.quantity - 1 : r.quantity,
+      state: result && r.createdDay === state.day ? 'new' : 'active',
+    }
+  })
   if (result?.effectSlotId) {
     objects.push({ slotId: result.effectSlotId, recipeId: result.recipeId, quantity: 1, state: 'effect' })
   }
   const chains: [SlotId, SlotId][] = []
   for (const event of result?.comboEvents ?? []) {
-    for (const from of objects.filter(o => o.recipeId === event.from)) {
-      for (const to of objects.filter(o => o.recipeId === event.to)) {
+    const sources = objects.filter(o => o.recipeId === event.from)
+    const targets = objects.filter(o => o.recipeId === event.to)
+    const contributors = event.kind === 'convert' ? sources.slice(0, event.value) : sources
+    for (const from of contributors) {
+      for (const to of targets) {
         chains.push([from.slotId, to.slotId])
+        if (from.state === 'active') from.state = 'chain'
+        if (to.state === 'active') to.state = 'chain'
       }
     }
   }
@@ -35,7 +44,7 @@ export function MapPanel({ state, choose }: { state: GameState; choose?: (id: Pl
           if (choose && state.hand.includes(id) && selected !== id) choose(id)
           dialog.current?.close()
         }} />
-      <p>{choose ? '손패에 있는 장소 이름을 누르면 해당 카드가 선택됩니다.' : '오늘의 소문과 생산 연쇄'}</p>
+      <p>{choose ? '손패에 있는 장소 이름을 누르면 해당 카드가 선택됩니다.' : state.phase === 'shop' ? '현재 마을에 남아 있는 소문' : '오늘의 소문과 생산 연쇄'}</p>
       <form method="dialog"><button className="table-action">닫기</button></form>
     </dialog>
   </>

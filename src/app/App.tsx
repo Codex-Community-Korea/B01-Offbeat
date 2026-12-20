@@ -45,6 +45,7 @@ export function App() {
     case 'shop':
       return (
         <ShopScreen
+          map={<MapPanel state={state} />}
           gold={state.gold}
           risk={state.risk}
           fee={result.fee}

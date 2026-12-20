@@ -1,3 +1,8 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { existsSync } from 'node:fs'
+import { assetList } from '../src/assets/manifest'
+import VillageMap from '../src/ui/components/VillageMap'
 import { mapView } from '../src/app/MapPanel'
 import { expect, it } from 'vitest'
 import { gameReducer } from '../src/app/gameStore'
@@ -22,6 +27,21 @@ it('routes seven reference hands through app settlement, fallback, shop, payment
     state = gameReducer(state, { type: 'SELECT_RESIDENT', id: resident })
     state = gameReducer(state, { type: 'CONFIRM' })
     expect(state.phase).toBe('settlement')
+    const view = mapView(state)
+    const html = renderToStaticMarkup(createElement(VillageMap, view))
+    expect(html).toContain('/assets/map/map-base.png')
+    expect(html).toContain('/assets/objects/obj-' + id + '.png')
+    const pack = view.objects.find(o => o.recipeId === 'gold_eater')
+    if (state.day === 4) {
+      expect(pack?.quantity).toBe(1)
+      expect(view.chains).toHaveLength(2)
+    }
+    if (state.day === 5) {
+      expect(pack?.quantity).toBe(2)
+      expect(html).toContain('×2')
+    }
+    if (state.day === 6) expect(view.objects.some(o => o.state === 'effect')).toBe(true)
+    if (state.day === 7) expect(html).not.toContain('obj-tree_of_time.png')
     const request = buildRumorTextRequest(state.runId, state.history[i], state.activeRumors)!
     const text = getRumorFallback(request)
     const action = { type: 'TEXT', day: state.day, runId: state.runId, text } as const
@@ -79,4 +99,27 @@ it('settles before text arrives and accepts a late reply only for its original r
   expect(gameReducer(updated, reply)).toBe(updated)
   const restarted = gameReducer(tomorrow, { type: 'RESTART', seed: 8, runId: 'second' })
   expect(gameReducer(restarted, reply)).toBe(restarted)
+})
+
+it('loads the 25 declared assets and drops forgotten objects from the shop map', () => {
+  expect(assetList).toHaveLength(25)
+  for (const asset of assetList) expect(existsSync('public' + asset.path), asset.path).toBe(true)
+  const initial = createGame(1, defaultConfig, 'forget')
+  const selected = makeSelectState(1, initial.gold, initial.risk, [], initial,
+    { place: 'forest', entity: 'gold', property: 'multiply' }, 'merchant')
+  const settled = gameReducer(selected, { type: 'CONFIRM' })
+  const shop = gameReducer(settled, { type: 'OPEN_SHOP' })
+  expect(mapView(shop).objects).toHaveLength(1)
+  const removed = gameReducer(shop, { type: 'BUY', id: 'oblivion', targetRumorId: shop.activeRumors[0].id })
+  expect(mapView(removed)).toEqual({ objects: [], chains: [] })
+  expect(renderToStaticMarkup(createElement(VillageMap, mapView(removed)))).not.toContain('obj-golden_tree.png')
+})
+
+it('renders the cursed market for settlement only', () => {
+  const state = createGame(1, defaultConfig, 'market')
+  const selected = makeSelectState(1, state.gold, state.risk, [], state,
+    { place: 'market', entity: 'gold', property: 'curse' }, 'merchant')
+  const settled = gameReducer(selected, { type: 'CONFIRM' })
+  expect(renderToStaticMarkup(createElement(VillageMap, mapView(settled)))).toContain('obj-cursed_market.png')
+  expect(mapView(gameReducer(settled, { type: 'OPEN_SHOP' })).objects).toEqual([])
 })
