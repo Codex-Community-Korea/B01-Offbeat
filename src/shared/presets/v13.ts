@@ -20,7 +20,6 @@ export const v13 = freezePreset({
   totalDays: 7,
   handSize: 6,
   cardsPerCategory: 2,
-  maxStoredCards: 1,
   startGold,
   startRisk,
   fees,

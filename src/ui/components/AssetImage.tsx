@@ -4,7 +4,7 @@ import {cards,recipes} from './labels'
 import {Paper} from './Ornament'
 import '../../styles/assets.css'
 
-const names:Record<string,string>={...cards,...recipes,merchant:'상인',priest:'사제',child:'아이','map-base':'마을 지도'}
+const names:Record<string,string>={...cards,...recipes,merchant:'상인',priest:'사제',child:'아이','map-base':'마을 지도','map-base-v9':'마을 지도'}
 const cardIDs:readonly string[]=groups.cards.ids
 type Key=AssetKey|'obj-generic'
 type AssetImageProps = { asset: Key; fallback?: 'rumor-note' }

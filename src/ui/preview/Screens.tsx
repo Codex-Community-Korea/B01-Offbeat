@@ -2,7 +2,6 @@ import {useState,useEffect} from 'react'
 import {RumorNotebook} from '../components/RumorNotebook'
 import {createRoot} from 'react-dom/client'
 import Stage from '../components/Stage'
-import Card from '../components/Card'
 import {result,day3,clue,discovered} from './mock'
 import {TitleView,PaymentView,EndingView,TutorialView,PauseView} from '../components/LedgerViews'
 
@@ -10,7 +9,7 @@ const page=new URLSearchParams(location.search).get('screens')
 const go=(name:string)=>{location.search='?screens='+name}
 const start=()=>{location.search='?parts'}
 const fees=[50,100,200,400,700,1000,1500]
-function ExamplePayment(){return <PaymentView day={result.day} gold={result.goldAfterIncome} fee={result.fee} remaining={day3.afterPayment} fees={fees} keptName="고목" keptCard={<div inert><Card id={day3.keptId} state="kept"/></div>} onPay={start}/>}
+function ExamplePayment(){return <PaymentView day={result.day} gold={result.goldAfterIncome} fee={result.fee} remaining={day3.afterPayment} fees={fees} onPay={start}/>}
 function PauseExample(){
   const [panel,setPanel]=useState('pause')
   const [reduced,setReduced]=useState(false)
@@ -21,7 +20,7 @@ function PauseExample(){
     return ()=>document.removeEventListener('fullscreenchange',sync)
   },[])
   const back=()=>setPanel('pause')
-  if(panel==='help')return <TutorialView fees={fees} collapseRisk={100} maxStoredCards={1} label="돌아가기" onDone={back}/>
+  if(panel==='help')return <TutorialView fees={fees} collapseRisk={100} label="돌아가기" onDone={back}/>
   return <main className="lv" data-reduced={reduced}>
     <div inert={panel!=='resume'}><ExamplePayment/></div>
     {panel==='resume'&&<button type="button" style={{position:'absolute',right:48,top:32}} onClick={back}>일시정지</button>}
@@ -35,7 +34,7 @@ function PauseExample(){
 }
 function Example(){
   switch(page){
-    case "tutorial":return <TutorialView fees={fees} collapseRisk={100} maxStoredCards={1} onDone={start}/>
+    case "tutorial":return <TutorialView fees={fees} collapseRisk={100} onDone={start}/>
     case 'success':
     case 'bankruptcy':
     case 'collapse':{

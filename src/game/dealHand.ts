@@ -1,5 +1,5 @@
 import {
-  cardIds, cards, specialRecipeIds,
+  cardIds, specialRecipeIds,
   type BalanceConfig, type CardId, type GameState, type SpecialRecipeId,
 } from '../shared';
 import { startDay } from '../shared/fees';
@@ -8,20 +8,19 @@ import { countRumors } from './rumors';
 import { createRng } from './rng';
 
 // 카드 목록의 순서를 유지하므로 같은 조합의 순열은 생기지 않는다.
-function combinations(ids: readonly CardId[], size: number, held: CardId | null): CardId[][] {
+function combinations(ids: readonly CardId[], size: number): CardId[][] {
   let partial: CardId[][] = [[]];
   for (const id of ids) {
     const extended = partial.filter(group => group.length < size).map(group => [...group, id]);
-    partial = held === id ? extended : partial.concat(extended);
+    partial = partial.concat(extended);
   }
   return partial.filter(group => group.length === size);
 }
 
 export function enumerateHands(state: GameState, config: BalanceConfig): CardId[][] {
-  const { storedCard, bannedPlaceToday } = state;
+  const { bannedPlaceToday } = state;
   function choices(category: keyof typeof cardIds) {
-    const held = storedCard && cards[storedCard].category === category ? storedCard : null;
-    return combinations(cardIds[category], config.cardsPerCategory, held);
+    return combinations(cardIds[category], config.cardsPerCategory);
   }
   const places = choices('place');
   const entities = choices('entity');
@@ -78,7 +77,7 @@ export function filterHands(hands: CardId[][], state: GameState, config: Balance
 
 export function dealHand(state: GameState, config: BalanceConfig): CardId[] {
   const pool = filterHands(enumerateHands(state, config), state, config);
-  if (!pool.length) throw new RangeError('보관·금지 카드와 첫날 조건을 만족하는 손패가 없습니다.');
+  if (!pool.length) throw new RangeError('금지 카드와 첫날 조건을 만족하는 손패가 없습니다.');
   const draw = createRng(state.seed, state.day, 'hand');
   return pool[Math.floor(draw() * pool.length)];
 }

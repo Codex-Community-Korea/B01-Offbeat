@@ -12,7 +12,7 @@ import { result, preview, text, unused, discovered, clue } from './ui/preview/mo
 <Stage>{children}</Stage>
 ```
 
-Stage는 1440×810을 가운데 맞춘다. MapObject의 x, y는 position이 relative인 지도 안에서의 중심 좌표다. SettlementSheet의 text를 생략하면 기본 문장이 표시된다. KeepPanel의 onKeep(null)은 보관 취소다.
+Stage는 1440×810을 가운데 맞춘다. MapObject의 x, y는 position이 relative인 지도 안에서의 중심 좌표다. SettlementSheet의 text를 생략하면 기본 문장이 표시된다.
 
 미리보기는 개발 서버 전용으로, 기본 배포 빌드의 진입점은 팀의 index.html이다. 공용 타입이 생기면 src/ui/preview/types.tmp.ts에서 같은 이름으로 다시 내보낸다. 미리보기 전용 Parts.tsx는 현재 root에 직접 마운트하므로 기존 앱과 동시에 마운트하지 않는다.
 
@@ -20,7 +20,7 @@ Stage는 1440×810을 가운데 맞춘다. MapObject의 x, y는 position이 rela
 
 ```tsx
 import Card from './ui/components/Card'
-// type CardProps = { id: CardId; state: 'default'|'selected'|'locked'|'kept'; onSelect?: () => void }
+// type CardProps = { id: CardId; state: 'default'|'selected'|'locked'; onSelect?: () => void }
 <Card id="mine" state="selected" onSelect={() => selectCard("mine")} />
 ```
 
@@ -54,14 +54,6 @@ import ShopItem from './ui/components/ShopItem'
 import SettlementSheet from './ui/components/SettlementSheet'
 // type SettlementSheetProps = { result:TurnResult; preview?:TurnPreview; text?:TurnText }
 <SettlementSheet result={result} preview={preview} text={text} />
-```
-
-## KeepPanel
-
-```tsx
-import KeepPanel from './ui/components/KeepPanel'
-// type KeepPanelProps = { cards:CardId[]; keptId:CardId|null; onKeep:(id:CardId|null)=>void }
-<KeepPanel cards={unused} keptId={null} onKeep={setKeptId} />
 ```
 
 ## RumorNotebook

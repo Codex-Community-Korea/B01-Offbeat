@@ -13,8 +13,6 @@ const events = {
   OPEN_SHOP: { type: 'OPEN_SHOP' },
   SKIP_SHOP: { type: 'SKIP_SHOP' },
   BUY: { type: 'BUY', id: 'oblivion', targetRumorId: 'sample-rumor' },
-  GO_KEEP: { type: 'GO_KEEP' },
-  KEEP_CARD: { type: 'KEEP_CARD', id: null },
   GO_PAY: { type: 'GO_PAY' },
   PAY: { type: 'PAY' },
   RESTART: { type: 'RESTART', runId: 'next-run', seed: v13.totalDays },
@@ -50,8 +48,8 @@ it('공개 API를 앱에서 사용하는 인자와 반환 타입으로 호출할
   const unchanged: GameState[] = [
     game.startGame(s, v13), game.confirmTurn(s, v13), game.resolveDone(s, v13),
     game.openShop(s, v13), game.skipShop(s, v13), game.buy(s, 'echo', v13),
-    game.buy(s, 'oblivion', v13, 'sample-rumor'), game.goKeep(s, v13),
-    game.keepCard(s, null, v13), game.goPay(s, v13), game.pay(s, v13),
+    game.buy(s, 'oblivion', v13, 'sample-rumor'),
+    game.goPay(s, v13), game.pay(s, v13),
     game.attachTurnText(s, runId + '-stale', s.day, {
       rumorTitle: '', rumorText: '', residentDialogue: '', eventDescription: '', source: 'fallback',
     }),
@@ -60,22 +58,20 @@ it('공개 API를 앱에서 사용하는 인자와 반환 타입으로 호출할
   expectTypeOf(game.getHandView(s)).toEqualTypeOf<game.HandCardView[]>();
   expectTypeOf(game.getResidentViews(s, v13)).toEqualTypeOf<game.ResidentView[]>();
   expectTypeOf(game.getShopView(s, v13)).toEqualTypeOf<game.ShopItemView[]>();
-  expectTypeOf(game.getKeepView(s, v13)).toEqualTypeOf<game.KeepView>();
   expectTypeOf(game.getClue(hand, discoveredRecipes)).toEqualTypeOf<game.Clue | null>();
-  expect(game.getKeepView(s)).toEqual(game.getKeepView(s, v13));
   expect(game.getClue(s)).toEqual({ recipeId: 'golden_tree', place: 'forest', entity: 'gold', property: 'multiply' });
   expect(game.getClue(hand, discoveredRecipes)).toEqual(game.getClue(s));
   expectTypeOf(game.canBuy(s, 'echo', v13)).toEqualTypeOf<boolean>();
   expectTypeOf(game.getFee(s, v13)).toEqualTypeOf<number>();
 });
 
-it('손패 순서를 유지하고 잠금, 선택, 보관 순으로 표시한다', () => {
-  const kept: GameState = { ...sampleState, storedCard: 'gold' };
-  const views = game.getHandView(kept);
-  expect(views.map(v => v.id)).toEqual(kept.hand);
-  expect(views).toContainEqual({ id: 'gold', state: 'kept' });
+it('손패 순서를 유지하고 잠금, 선택, 기본 순으로 표시한다', () => {
+  const initial = sampleState;
+  const views = game.getHandView(initial);
+  expect(views.map(v => v.id)).toEqual(initial.hand);
+  expect(views).toContainEqual({ id: 'gold', state: 'default' });
   expect(views).toContainEqual({ id: 'forest', state: 'default' });
-  const chosen = game.selectCard(kept, 'gold').state;
+  const chosen = game.selectCard(initial, 'gold').state;
   expect(game.getHandView(chosen)).toContainEqual({ id: 'gold', state: 'selected' });
   expect(game.getHandView({ ...chosen, phase: 'resolving' })).toEqual(
     chosen.hand.map(id => ({ id, state: 'locked' })));

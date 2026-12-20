@@ -2,9 +2,9 @@ import AssetImage from './AssetImage'
 import '../../styles/parts.css'
 import type { CardId } from '../preview/types.tmp'
 import { cards } from './labels'
-export type CardProps = { id: CardId; state: 'default'|'selected'|'locked'|'kept'; onSelect?: () => void }
+export type CardProps = { id: CardId; state: 'default'|'selected'|'locked'; onSelect?: () => void }
 import {detail} from './labels'
-const labels={default:'기본',selected:'선택',locked:'잠김',kept:'어제 보관'}
+const labels={default:'기본',selected:'선택',locked:'잠김'}
 export function Card({id,state,onSelect}:CardProps) {
   const place=['forest','mine','well','market','tower'].includes(id)
   const entity=['gold','monster','gem','water','ancient_tree'].includes(id)
@@ -22,7 +22,6 @@ export function Card({id,state,onSelect}:CardProps) {
     {!place&&!entity&&<svg className="ru-gem" aria-hidden viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="var(--wax)" stroke="var(--ink)"/><circle cx="14" cy="14" r="9" stroke="var(--terracotta)" strokeWidth="2" fill="none"/><path d="M14 9L19 14L14 19L9 14Z" fill="var(--gold-light)"/></svg>}
     <strong>{cards[id]}</strong><span className="ru-detail">{detail[id]}</span><small>{kind}</small>
     {state==='selected'&&<b className="ru-check">✓</b>}
-    {state==='kept'&&<span className="ru-kept">어제 보관</span>}
     {state==='locked'&&<span className="ru-lock">잠김</span>}
   </button>
 }

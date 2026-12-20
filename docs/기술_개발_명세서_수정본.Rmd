@@ -14,7 +14,7 @@ OFFBEAT · 사전 참고 문서 (실행 코드 없음) · 기준: GDD V1.2 (팀 
 | --- | --- | --- |
 | 이예주 — AI | OpenAI API 연동 서버, 소문 문장·주민 대사·단서 수수께끼 프롬프트, 검증·타임아웃·폴백, UI와 AI 연결 훅. 소문·단서 문장과 폴백 처리. 기본 컴포넌트 5종(Button · Panel · Modal · Hud · RiskBar)과 ?gallery 화면 | server/ (POST /api/rumor-text, POST /api/clue-text), 폴백 문장 표, useRumorText · useClueText 훅, 기본 컴포넌트 5종 · ?gallery, AI 검증 · 단서 문장 테스트 |
 | 김수민 — 게임 로직 | shared 타입·설정, 단서 선택, game 순수 모듈(추첨 · 미리보기 · 정산 · 상점 · 납부 · 승패 · 엔딩 요약), 발견 기록 저장, 정산 · 상점 · 추첨 자동 테스트 | src/shared/, src/game/, 기준 경로 테스트 통과, AGENTS.md |
-| 한주원 — 디자인 · 프론트(시각) | 아트 디렉션, 이미지 에셋, 디자인 토큰, 에셋이 필요한 컴포넌트 7종(Card · ResidentCard · MapObject · ShopItem · SettlementSheet · KeepPanel · RumorNotebook, 입력은 props, 상태 없음), 지도 슬롯 좌표, 시각 효과, 디자인 검수 | src/ui/components/ (에셋 의존 7종), tokens.css, public/assets/, src/assets/manifest.ts, src/data/mapSlots.ts |
+| 한주원 — 디자인 · 프론트(시각) | 아트 디렉션, 이미지 에셋, 디자인 토큰, 에셋이 필요한 컴포넌트 6종(Card · ResidentCard · MapObject · ShopItem · SettlementSheet · RumorNotebook, 입력은 props, 상태 없음), 지도 슬롯 좌표, 시각 효과, 디자인 검수 | src/ui/components/ (에셋 의존 6종), tokens.css, public/assets/, src/assets/manifest.ts, src/data/mapSlots.ts |
 | 조여언 — 프론트(기능) | 앱 셸, phase별 화면 전환, 상태 저장소와 이벤트 연결, 카드·주민 선택, 확정·상점·납부 흐름, 지도에 오브젝트 그리기(데이터 → 컴포넌트), 최종 통합 | src/app/, src/ui/screens/, 상태 저장소, 통합 빌드 |
 | 공동 | 플레이 테스트, 밸런스, 버그 수정, 지원, 발표·제출 | — |
 
@@ -43,8 +43,8 @@ OFFBEAT · 사전 참고 문서 (실행 코드 없음) · 기준: GDD V1.2 (팀 
 ### 0-3. 컴포넌트 props 규격 (11:00까지 확정 — 둘 다 이것만 보고 병렬 작업)
 
 ```ts
-// src/ui/components — 소유: 한주원(Card · ResidentCard · MapObject · ShopItem · SettlementSheet · KeepPanel · RumorNotebook), 이예주(Button · Panel · Modal · Hud · RiskBar) / 사용: 조여언 // 단서 상자 높이는 고정하고, 로딩 표시 없이 장소 문장에서 수수께끼 문장으로 교체합니다.
- Card      { id: CardId; state: 'default' | 'selected' | 'locked' | 'kept'; onSelect?: () => void }
+// src/ui/components — 소유: 한주원(Card · ResidentCard · MapObject · ShopItem · SettlementSheet · RumorNotebook), 이예주(Button · Panel · Modal · Hud · RiskBar) / 사용: 조여언 // 단서 상자 높이는 고정하고, 로딩 표시 없이 장소 문장에서 수수께끼 문장으로 교체합니다.
+ Card      { id: CardId; state: 'default' | 'selected' | 'locked'; onSelect?: () => void }
            // 제목·유형 라벨·일러스트는 id로 조회. hover는 CSS
  ResidentCard  { id: ResidentId; state: 'default' | 'selected' | 'disabled';
              effectText: string; reason?: string; onSelect?: () => void }
@@ -59,7 +59,6 @@ OFFBEAT · 사전 참고 문서 (실행 코드 없음) · 기준: GDD V1.2 (팀 
  ShopItem  { id: UpgradeId; state: 'available' | 'owned' | 'sold' | 'insufficient';
              reason?: string; onBuy?: () => void }
  Modal     { open: boolean; onClose: () => void; children }
- KeepPanel { cards: CardId[]; keptId: CardId | null; onKeep: (id: CardId | null) => void }
  RumorNotebook { discovered: { id: RecipeId; description: string }[]; clue: string }   // 소문 수첩 6칸(미발견 ???, 발견 시 설명 한 줄 최대 60자) + 오늘의 단서(장소 단서를 먼저 표시하고, AI 수수께끼가 검증을 통과하면 교체. 없으면 '오늘은 새로운 특수 소문이 없습니다.')
 ```
 
@@ -130,7 +129,7 @@ ID 사용 규칙
 ## 4. 게임 상태 및 데이터 계약
 
 ```ts
-type Phase = 'title' | 'tutorial' | 'select' | 'resolving' | 'settlement' | 'shop' | 'keep' | 'payment' | 'ending';
+type Phase = 'title' | 'tutorial' | 'select' | 'resolving' | 'settlement' | 'shop' | 'payment' | 'ending';
 
  interface GameState {
    clueStatus: 'loading' | 'ai' | 'fallback'; // 날짜별 1회만 요청. 새 날엔 loading으로 초기화
@@ -146,7 +145,6 @@ type Phase = 'title' | 'tutorial' | 'select' | 'resolving' | 'settlement' | 'sho
    activeRumors: ActiveRumor[];
    lastResidentId: ResidentId | null;   // 전날 확정한 주민 (사제 연속 선택 금지)
    ownedGoldenTongue: boolean;
-   storedCard: CardId | null;   // 다음 날로 보관한 카드 1장
    discoveredRecipes: { id: RecipeId; description: string }[];   // 소문 수첩 (LocalStorage, 실패 시 세션 메모리). description은 첫 발견한 날의 현실화 묘사(AI 도착 시 채움, 실패 시 폴백 문장). 재도전 후에도 유지, 한도 초과로 일반 처리된 소문은 기록 안 함
    echoPending: boolean;   // 다음 날 생산에 적용
    echoBought: number; // 이번 run의 메아리 구매 횟수 (RESTART 시 0, 게임당 최대 2회)
@@ -219,8 +217,8 @@ type Phase = 'title' | 'tutorial' | 'select' | 'resolving' | 'settlement' | 'sho
 ```text
 title ─START→ (tutorial) → select ─CONFIRM→ resolving → settlement
  settlement ─(risk=100)→ ending(collapse)
- settlement ─OPEN_SHOP→ shop ─GO_KEEP→ keep ─GO_PAY→ payment      (day 7은 상점·보관 생략: settlement → payment)
- settlement ─SKIP_SHOP→ keep ─GO_PAY→ payment
+ settlement ─OPEN_SHOP→ shop ─GO_PAY→ payment      (day 7은 상점 생략: settlement → payment)
+ settlement ─SKIP_SHOP→ payment
  payment ─PAY(잔액 부족)→ ending(bankruptcy)
  payment ─PAY(day 7)→ ending(success)
  payment ─PAY→ select (day+1, 새 손패)
@@ -235,7 +233,7 @@ title ─START→ (tutorial) → select ─CONFIRM→ resolving → settlement
 | previewTurn(state) | select | 이벤트가 아닌 순수 함수. 3장이 모두 골라졌을 때만 호출 |
 | CONFIRM | select | 카드 3장과 유효한 주민이 있을 때 한 번만 처리. 정산은 원자적으로 즉시 계산되어 history에 쌓이고 phase는 resolving이 됨 |
 | RESOLVE_DONE | resolving | 연출(≤1초)이 끝나면 settlement로. AI 응답을 기다리지 않음 |
-| OPEN_SHOP / SKIP_SHOP / BUY(id, targetRumorId?) / GO_KEEP / KEEP_CARD(id \| null) / GO_PAY / PAY | 각 phase | §7 조건. 망각(oblivion)은 제거할 활성 소문의 targetRumorId가 필요함 |
+| OPEN_SHOP / SKIP_SHOP / BUY(id, targetRumorId?) / GO_PAY / PAY | 각 phase | §7 조건. 망각(oblivion)은 제거할 활성 소문의 targetRumorId가 필요함 |
 | RESTART | 전체 | 새 runId. 소문 수첩 발견 기록(discoveredRecipes)을 빼고 전부 초기화. 늦게 도착한 AI 응답은 runId가 달라 무시됨 |
 
 중복 클릭 방지
@@ -252,7 +250,7 @@ title ─START→ (tutorial) → select ─CONFIRM→ resolving → settlement
 
 ### 6-1. 손패 추첨 (dealHand(state, rng))
 
-1. 보관 카드(storedCard)가 없으면 유형별로 5장 중 2장을 고르는 경우의 수 10 × 10 × 10 = 1,000개 손패를 전부 나열합니다. 보관 카드가 있으면 그 카드 1장을 고정하고 같은 유형에서 1장, 나머지 두 유형에서 2장씩 고르는 4 × 10 × 10 = 400개를 나열합니다. bannedPlaceToday가 있으면 그 장소 카드는 제외합니다.
+1. 유형별로 5장 중 2장을 고르는 경우의 수 10 × 10 × 10 = 1,000개 손패를 전부 나열합니다. bannedPlaceToday가 있으면 그 장소 카드는 제외합니다.
 
 2. 오늘 실제로 만들 수 있는 특수 조합(수량 한도 반영)과, 그중 마을 상태에 유용한 조합(유용 후보)을 구합니다. 유용 후보: 나무 2그루 미만이면 golden_tree, 괴물 수가 나무보다 적으면 gold_eater, 괴물이 있고 수정 2개 미만이면 infinite_crystal, 우물이 없고 위험 30% 이상이면 sacred_well, 시장이 허용되면 cursed_market, 나무가 있으면 tree_of_time.
 
@@ -326,7 +324,7 @@ tree_of_time은 한도가 없어서 후보가 0개가 되는 일은 없습니다
 
 7. 위험 = 지속 오브젝트의 일일 위험 합(생성 당일 포함) + 1회성 위험 + 주민 효과 → 0\~100으로 자릅니다.
 
-8. 붕괴일에도 당일 수익을 한 번 지급한다(`goldAfterIncome = goldBefore + totalIncome`). 붕괴는 파산과 탈출보다 우선하며 먹이 판정·증식·상점·보관·납부를 생략한다. 엔딩의 최종 잔액, 누적 수익과 최고 연쇄 후보에 붕괴일을 포함한다. 위험도 100%이면 resolving → settlement 이후 첫 진행 이벤트에서 collapse로 종료한다.
+8. 붕괴일에도 당일 수익을 한 번 지급한다(`goldAfterIncome = goldBefore + totalIncome`). 붕괴는 파산과 탈출보다 우선하며 먹이 판정·증식·상점·납부를 생략한다. 엔딩의 최종 잔액, 누적 수익과 최고 연쇄 후보에 붕괴일을 포함한다. 위험도 100%이면 resolving → settlement 이후 첫 진행 이벤트에서 collapse로 종료한다.
 
 ○  최대 수량 미만일 때 T ≥ M이면 무리 전체의 fedStreak + 1, 아니면 0. 재제작 자체는 카운터를 초기화하지 않는다.
 
@@ -379,7 +377,7 @@ previewTurn 경고 규칙 (GDD V1.2): ① 최대 수량 초과로 일반 조합�
 
 ●  납부액: 50 → 100 → 200 → 400 → 700 → 1,000 → 1,500 (누적 3,950G). 황금은 개당 150G, 보석은 개당 320G로 당일 자동 판매합니다.
 
-●  판정 순서는 정산 → (위험 100이면 붕괴, 상점·보관 잠김) → 상점 → 카드 보관 → 납부입니다. 납부 시 잔액이 부족하면 파산, 7일차 납부에 성공하면 성공입니다.
+●  판정 순서는 정산 → (위험 100이면 붕괴, 상점 잠김) → 상점 → 납부입니다. 납부 시 잔액이 부족하면 파산, 7일차 납부에 성공하면 성공입니다.
 
 | 상품 | 가격 | 제한 | 효과<br> |
 | --- | --- | --- | --- |
@@ -391,9 +389,9 @@ previewTurn 경고 규칙 (GDD V1.2): ① 최대 수량 초과로 일반 조합�
 
 echo는 echoBought \< upgrades.ts의 maxPerRun(2)도 만족해야 합니다. 한도에 도달하면 ShopItem을 state='sold', reason='메아리는 게임당 2회'로 표시합니다.
 
-카드 보관: 정산 후 상점을 거친 뒤, 오늘 쓰지 않은 카드 3장 중 최대 1장을 storedCard로 보관할 수 있습니다. 다음 날에는 그 카드 1장과 신규 5장을 받고(유형별 2장·중복 금지 유지), 재보관과 미보관이 가능합니다. 7일차에는 보관하지 않습니다. cursed_market을 확정한 날에는 쓰지 않은 market 카드를 보관할 수 없습니다.
+매일 새 카드 6장을 지급하며, 상점에서 납부로 바로 이동합니다.
 
-7일차 상점·보관 생략 (GDD V1.2 6·8절 확정): 7일차에는 상점과 카드 보관 없이 정산 후 바로 납부합니다(망각 포함 모두 구매 불가). 정산 후의 위험 감소는 결과에 영향이 없고 보관할 다음 날도 없습니다. 상점과 보관을 건너뛰면 UI 작업과 테스트가 줄어듭니다.
+7일차 상점 생략 (GDD V1.2 6·8절 확정): 7일차에는 상점 없이 정산 후 바로 납부합니다(망각 포함 모두 구매 불가). 정산 후의 위험 감소는 결과에 영향이 없습니다. 상점을 건너뛰면 UI 작업과 테스트가 줄어듭니다.
 
 ## 8. AI API 계약
 
@@ -452,11 +450,11 @@ POST /api/rumor-text
 
 | 묶음 | 시나리오<br> |
 | --- | --- |
-| 추첨 | 1일차 golden_tree 가능 · 손패 중복 없음 · 유형별 2장 · 매일 특수 조합 1개 이상 · 보관 카드 1장 + 신규 5장(보관 카드와 같은 유형은 신규 1장) · 유용 후보 우선, 후보가 없으면 기본 특수 보장으로 복귀 · cursed_market 다음 날 market 없음, 당일 market 카드 보관 불가 |
+| 추첨 | 1일차 golden_tree 가능 · 손패 중복 없음 · 유형별 2장 · 매일 특수 조합 1개 이상 · 매일 새 손패 6장 · 유용 후보 우선, 후보가 없으면 기본 특수 보장으로 복귀 · cursed_market 다음 날 market 없음 |
 | 선택 | 같은 유형 교체 · 다시 눌러 해제 · 사제 + 황금 자동 해제 · 클릭 순서 무관 |
 | 계산 | 일반 조합 119종 계산값 · 황금 0개일 때 괴물은 위험만 증가 · 생성 당일 즉시 생산 · 소비한 황금은 판매하지 않음 · 수정 2개 ×4 · 메아리 + 시간 나무 중첩해도 ×2 · 먹이 공급 판정(T ≥ M)과 3일 연속 증식, 부족 시 초기화 · 괴물 재제작 시 quantity +1, 증식 포함 최대 2마리 · 한도 초과 시 generic + 확정 전 안내 · 시간의 나무 경고(지속 생산 0) · 일반·일회성 소문은 슬롯 비점유 |
 | 주민 | 상인 수익 10%(최소 50G)·황금 혀 20% · 사제 연속 선택 불가 · 사제 + 황금 불가 · 아이 결과가 history에 고정됨 |
-| 상점·납부 | 구매 후 납부액 유지 · 망각 대상 선택 · 망각 제거와 위험 −10 · 메아리 다음 날 적용 후 소모 · 메아리 게임당 2회 제한(3번째 구매 불가, ShopItem sold 표시, 재도전 시 echoBought 초기화) · 7일차 상점·보관 생략(정산 후 바로 납부) · 카드 보관(재보관·미보관 가능, 7일차 없음) |
+| 상점·납부 | 구매 후 납부액 유지 · 망각 대상 선택 · 망각 제거와 위험 −10 · 메아리 다음 날 적용 후 소모 · 메아리 게임당 2회 제한(3번째 구매 불가, ShopItem sold 표시, 재도전 시 echoBought 초기화) · 7일차 상점 생략(정산 후 바로 납부) |
 | 수첩·단서 (이예주) | 소문 수첩 6칸(미발견 ???) · 발견 기록 유지(LocalStorage 실패 시 세션 메모리) · 한도 초과로 일반 처리되면 기록 안 함 · 단서는 현재 손패 기준 미발견·유효 후보 우선, 장소 단서 먼저 표시 후 수수께끼로 교체, 수수께끼에 대상 이름이 나오면 폴백(장소 단서 유지), 없으면 "오늘은 새로운 특수 소문이 없습니다." · 수첩은 별도 AI 호출 없음(첫 발견일의 eventDescription 저장). 단서는 하루 1회 /api/clue-text · 첫 발견 시 설명 저장(AI 실패 시 폴백 문장) · 재도전 후에도 설명 유지<br>· 로딩 중 장소 문장 표시 · 타임아웃 시 장소 문장 유지 · 확정 후 도착한 응답 무시 · RESTART 후 도착한 응답 무시 · 같은 날 재렌더링 시 재호출 없음 |
 | AI 검증 (이예주) | 스키마 오류 · 글자 수 초과(문자 기준) · 숫자 · % · 골드 포함 · 3초 초과 · 서버 오류 → 전부 폴백, 진행은 막지 않음 |
 | 밸런스 회귀 | 고정 프리셋 v12로 4,099G / 56%, 기본 프리셋 v13으로 4,899G / 56% 일치 · 프리셋을 바꿔도 기준 경로 테스트가 깨지지 않음 |
@@ -473,7 +471,7 @@ POST /api/rumor-text
 | 10:30–11:00 킥오프 | 전원: 이 문서로 ID · 상태 · props · 파일명 확정, §11 결정, 레포 · Vercel 프로젝트 생성. 김수민: AGENTS.md 작성 |  |  |  |
 | 11:00–12:30 | 서버 라우트(/api/rumor-text, /api/clue-text), 검증, 3초 타임아웃, 폴백 문장 표. 단서 문장 훅 | shared 타입·설정, dealHand, previewTurn, confirmTurn | 11:00–11:30 tokens.css + 레이아웃 셸 + 컴포넌트 껍데기(Codex) → 11:30– 지도 그리기 | Vite 앱 셸, phase 라우팅, 상태 저장소(가짜 game 함수), 손패·선택 UI |
 | 12:30–13:00 | 점심 (교대 가능) |  |  |  |
-| 13:00–14:00 | 프롬프트 v1, useRumorText 훅, endingSummary.ts, 기본 컴포넌트 5종(tokens.css 기준) · ?gallery | 상점 · 카드 보관 · 납부 · 엔딩 판정 · 아이 RNG · 증식 + 기준 경로(4,899G / 56%) 테스트 통과 | 지도 마무리 → mapSlots.ts → 특수 오브젝트 6종 | 실제 game 모듈 연결, 정산·상점·보관·납부 패널(기본 스타일) |
+| 13:00–14:00 | 프롬프트 v1, useRumorText 훅, endingSummary.ts, 기본 컴포넌트 5종(tokens.css 기준) · ?gallery | 상점 · 카드 보관 · 납부 · 엔딩 판정 · 아이 RNG · 증식 + 기준 경로(4,899G / 56%) 테스트 통과 | 지도 마무리 → mapSlots.ts → 특수 오브젝트 6종 | 실제 game 모듈 연결, 정산·상점·납부 패널(기본 스타일) |
 | 14:00 체크포인트 | 못생겨도 1\~7일 클릭으로 완주 가능 (Walking skeleton) |  |  |  |
 | 14:00–15:00 | AI ↔ UI 연결, 실패 경로, AI 검증 · 단서 문장 테스트 | §9 테스트 추가(정산 · 상점 · 추첨), 버그 수정 | 카드 일러스트 15장 | 지도 오브젝트 그리기, AI 문장 표시, 비활성 사유, 소문 수첩·단서 |
 | 15:00–15:30 | 프롬프트 다듬기, (시간이 남으면) TypeScript 시뮬레이터 | 밸런스 확인 (§6-6 후보를 설정에서 바꿔 시험) | 주민 3명 → 에셋 내보내기 · manifest | 에셋 연결, 통합 빌드 |
@@ -512,7 +510,7 @@ POST /api/rumor-text
 | D4 | cursed_market 한도 · 지도 표식 | 확정 — 한도 없음(일회성), 다음 날 market 카드 지급 제외, 슬롯 비점유 · market_1 위 이펙트(GDD V1.2) |
 | D5 | tree_of_time 지도 표시 | 일회성: 슬롯을 쓰지 않고 tower_1 위 이펙트 후 제거 (GDD V1.2). 정산 후 소멸 |
 | D6 | 황금 혀 효과 | 확정 — 상인 보너스 10%를 20%로 강화(최소 50G, 위험 +5 유지). GDD V1.2 |
-| D7 | 7일차 상점 | 확정 — 7일차 상점·카드 보관 생략 (GDD V1.2 6·8절) |
+| D7 | 7일차 상점 | 확정 — 7일차 상점 생략 (GDD V1.2 6·8절) |
 | D8 | 망각으로 괴물 제거 시 | 확정 — 무리 전체 제거, 증식 카운터 초기화 (GDD V1.2) |
 | D9 | 일반 소문 지도 표시 | 일반 소문: 슬롯 비점유, 대표 슬롯(F1 · M1 · W1 · S1 · T1) 위 이펙트 후 제거 (GDD V1.2). "소문 쪽지" 표식은 삭제 |
 | D10 | 엔딩 "최고 연쇄 조합" 정의 | 지속 수익이 가장 높았던 날의 조합(일자 · 금액) |
@@ -542,7 +540,7 @@ POST /api/rumor-text
 
 ○  연쇄 계산이 기준 경로(4,899G / 56%)와 일치
 
-○  주민 · 상점 · 카드 보관 효과가 적용됨
+○  주민 · 상점 효과가 적용됨
 
 ○  3개 엔딩 판정
 

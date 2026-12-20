@@ -13,7 +13,7 @@ export function isCollapsed(state: GameState, config: BalanceConfig): boolean {
   return (result?.riskAfter ?? state.risk) >= config.collapseRisk;
 }
 
-// 정산 연출 뒤에는 네 가지 진행 이벤트 중 어느 것이 먼저 와도 붕괴가 우선이다.
+// 정산 연출 뒤에는 진행 이벤트 중 어느 것이 먼저 와도 붕괴가 우선이다.
 function collapseAfterSettlement(state: GameState, config: BalanceConfig): GameState | null {
   if (state.phase !== 'settlement' || !isCollapsed(state, config)) return null;
   return { ...state, phase: 'ending', ending: 'collapse' };
@@ -27,26 +27,14 @@ export function openShop(state: GameState, config: BalanceConfig): GameState {
   return { ...state, phase: 'shop' };
 }
 
-function enterKeep(state: GameState, config: BalanceConfig): GameState {
-  const phase = state.day === config.totalDays ? 'payment' : 'keep';
-  return { ...state, phase, storedCard: null };
-}
-
 export function skipShop(state: GameState, config: BalanceConfig): GameState {
   if (state.phase !== 'settlement') return wrongPhase(state, 'SKIP_SHOP');
-  return collapseAfterSettlement(state, config) ?? enterKeep(state, config);
-}
-
-export function goKeep(state: GameState, config: BalanceConfig): GameState {
-  if (state.phase === 'settlement') return collapseAfterSettlement(state, config) ?? wrongPhase(state, 'GO_KEEP');
-  if (state.phase !== 'shop') return wrongPhase(state, 'GO_KEEP');
-  if (isCollapsed(state, config)) return state;
-  return enterKeep(state, config);
+  return collapseAfterSettlement(state, config) ?? { ...state, phase: 'payment' };
 }
 
 export function goPay(state: GameState, config: BalanceConfig): GameState {
   if (state.phase === 'settlement') return collapseAfterSettlement(state, config) ?? wrongPhase(state, 'GO_PAY');
-  if (state.phase !== 'keep') return wrongPhase(state, 'GO_PAY');
+  if (state.phase !== 'shop') return wrongPhase(state, 'GO_PAY');
   if (isCollapsed(state, config)) return state;
   return { ...state, phase: 'payment' };
 }

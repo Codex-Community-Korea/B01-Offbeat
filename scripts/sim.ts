@@ -1,7 +1,7 @@
 // npm run sim -- v13 [다른 프리셋 ...] 또는 npm run sim -- all
 import { assertInvariants } from '../src/game/invariants';
 import { argv } from 'node:process';
-import { createGame, createRng, getKeepView, reduce, selectResident } from '../src/game';
+import { createGame, createRng, reduce, selectResident } from '../src/game';
 import {
   cardIds, cards, residents, v12, v13, type BalanceConfig, type EndingId,
   type GameEvent, type GameState, type ResidentId,
@@ -42,11 +42,6 @@ function play(seed: number, config: BalanceConfig): EndingId {
     dispatch({ type: 'RESOLVE_DONE' });
     const skipped = dispatch({ type: 'SKIP_SHOP' });
     if (skipped.ending) return skipped.ending;
-    if (skipped.phase === 'keep') {
-      const options = getKeepView(skipped, config).cards;
-      if (options.length) dispatch({ type: 'KEEP_CARD', id: pick(options) });
-      dispatch({ type: 'GO_PAY' });
-    }
     const paid = dispatch({ type: 'PAY' });
     if (paid.ending) return paid.ending;
   }

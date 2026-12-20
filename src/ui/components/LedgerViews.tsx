@@ -27,9 +27,9 @@ const roman=['I','II','III','IV','V','VI','VII']
 const number=(value:number)=>value.toLocaleString('ko-KR')
 type PaymentProps={
   day:number; fees:readonly number[]; gold:number; fee:number; remaining?:number
-  shortage?:number; keptCard?:ReactNode; keptName?:string; onPay:()=>void
+  shortage?:number; onPay:()=>void
 }
-export function PaymentView({day,fees,gold,fee,remaining,shortage,keptCard,keptName,onPay}:PaymentProps){
+export function PaymentView({day,fees,gold,fee,remaining,shortage,onPay}:PaymentProps){
   const last=day===fees.length
   const insufficient=gold<fee
   const amount=insufficient?shortage:remaining
@@ -52,8 +52,6 @@ export function PaymentView({day,fees,gold,fee,remaining,shortage,keptCard,keptN
       <strong>{amount==null?(insufficient?'납부 불가':'—'):<>{number(amount)} <em>G</em></>}</strong>
       {insufficient?<p>납부액이 부족해 여기서 게임이 끝납니다.</p>:!last&&<>
         <p>내일 납부액 {number(fees[day])} G</p>
-        {keptCard&&<><p>보관 카드 · {keptName} → 내일 손패</p>
-          <div className="lv-kept"><div>내일 손에 남는 카드<strong>{keptName}</strong></div>{keptCard}</div></>}
       </>}
     </section>
     <button className="lv-seal" type="button" onClick={onPay}><SealLabel label={insufficient?'결과 보기':last?'납부하고 탈출하기':'납부하기'}/></button>
@@ -93,15 +91,15 @@ export function EndingView({ending,headline,daysPlayed,finalGold,risk,fees,recor
 }
 
 type TutorialProps={
-  fees:readonly number[]; collapseRisk:number; maxStoredCards:number
+  fees:readonly number[]; collapseRisk:number
   onDone:()=>void; label?:string
 }
-export function TutorialView({fees,collapseRisk,maxStoredCards,onDone,label='시작하기'}:TutorialProps){
+export function TutorialView({fees,collapseRisk,onDone,label='시작하기'}:TutorialProps){
   const steps=[
     ['조합','장소 · 대상 · 속성 카드를 한 장씩 골라 소문을 만듭니다.'],
     ['주민','누구에게 퍼뜨릴지 고릅니다. 주민마다 효과가 다릅니다.'],
     ['현실화 · 연쇄','소문이 지도에 나타나고, 이전 소문과 이어지면 수익이 커집니다.'],
-    ['보관 · 납부',`쓰지 않은 카드 ${maxStoredCards}장을 내일로 보관할 수 있습니다. 매일 저주 납부액을 내야 하고, 납부액은 점점 커집니다(${fees[0]} → ${number(fees[fees.length-1])} G).`]
+    ['상점 · 납부',`정산 후 상점을 이용할 수 있습니다. 매일 저주 납부액을 내야 하고, 납부액은 점점 커집니다(${fees[0]} → ${number(fees[fees.length-1])} G).`]
   ]
   return <main className="lv screen-tutorial">
     <article className="lv-spread">

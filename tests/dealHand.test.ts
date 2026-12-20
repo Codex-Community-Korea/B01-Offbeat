@@ -25,7 +25,7 @@ const well: CardId[] = ['mine', 'well', 'water', 'monster', 'heal', 'curse'];
 const market: CardId[] = ['market', 'tower', 'gold', 'water', 'curse', 'duplicate'];
 const time: CardId[] = ['mine', 'tower', 'ancient_tree', 'water', 'curse', 'duplicate'];
 
-it('전체 1,000개와 모든 보관 카드별 400개를 중복 없이 나열한다', () => {
+it('전체 1,000개를 중복 없이 나열한다', () => {
   const hands = enumerateHands(later, v13);
   expect(hands).toHaveLength(1000);
   expect(new Set(hands.map(hand => hand.join('/'))).size).toBe(1000);
@@ -34,15 +34,6 @@ it('전체 1,000개와 모든 보관 카드별 400개를 중복 없이 나열한
     expect(hand.map(id => cards[id].category)).toEqual([
       'place', 'place', 'entity', 'entity', 'property', 'property',
     ]);
-  }
-  for (const storedCard of Object.values(cardIds).flat()) {
-    const state = { ...later, storedCard };
-    const pool = enumerateHands(state, v13);
-    expect(pool).toHaveLength(400);
-    expect(pool).toEqual(hands.filter(hand => hand.includes(storedCard)));
-    const drawn = dealHand(state, v13);
-    expect(drawn).toContain(storedCard);
-    expect(drawn.filter(id => cards[id].category === cards[storedCard].category && id !== storedCard)).toHaveLength(1);
   }
 });
 
@@ -57,11 +48,11 @@ it('START는 황금 나무를 만들 수 있는 첫날 손패 64개 중에서 �
   expect(title.hand).toEqual([]);
 });
 
-it('금지된 시장을 제외하고 보관 카드는 유지한다', () => {
-  const state: GameState = { ...later, bannedPlaceToday: 'market', storedCard: 'tower' };
+it('금지된 시장을 제외한다', () => {
+  const state: GameState = { ...later, bannedPlaceToday: 'market' };
   const pool = enumerateHands(state, v13);
-  expect(pool).toHaveLength(300);
-  expect(pool.every(hand => !hand.includes('market') && hand.includes('tower'))).toBe(true);
+  expect(pool).toHaveLength(600);
+  expect(pool.every(hand => !hand.includes('market'))).toBe(true);
   expect(dealHand(state, v13)).not.toContain('market');
 });
 

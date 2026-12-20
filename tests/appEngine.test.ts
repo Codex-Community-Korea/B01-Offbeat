@@ -29,7 +29,7 @@ it('routes seven reference hands through app settlement, fallback, shop, payment
     expect(state.phase).toBe('settlement')
     const view = mapView(state)
     const html = renderToStaticMarkup(createElement(VillageMap, view))
-    expect(html).toContain('/assets/map/map-base.png')
+    expect(html).toContain('/assets/map/map-base-v9.png')
     expect(html).toContain('/assets/objects/obj-' + id + '.png')
     const pack = view.objects.find(o => o.recipeId === 'gold_eater')
     if (state.day === 4) {
@@ -52,7 +52,6 @@ it('routes seven reference hands through app settlement, fallback, shop, payment
     if (i === 6) state = gameReducer(state, { type: 'SKIP_SHOP' })
     else {
       state = gameReducer(state, { type: 'OPEN_SHOP' })
-      state = gameReducer(state, { type: 'GO_KEEP' })
       state = gameReducer(state, { type: 'GO_PAY' })
     }
     expect(state.phase).toBe('payment')
@@ -95,8 +94,8 @@ it('settles before text arrives and accepts a late reply only for its original r
   const resolved = gameReducer(settled, { type: 'TEXT', runId: 'first', day: 1, text: ai })
   expect(notebookEntries(resolved)[0].description).toBe(ai.eventDescription)
   const reply = { type: 'TEXT', runId: 'first', day: 1, text: ai } as const
-  const keep = gameReducer(settled, { type: 'SKIP_SHOP' })
-  const tomorrow = gameReducer(gameReducer(keep, { type: 'GO_PAY' }), { type: 'PAY' })
+  const payment = gameReducer(settled, { type: 'SKIP_SHOP' })
+  const tomorrow = gameReducer(payment, { type: 'PAY' })
   expect(tomorrow.day).toBe(2)
   expect(gameReducer(tomorrow, { ...reply, day: 2 })).toBe(tomorrow)
   const updated = gameReducer(tomorrow, reply)

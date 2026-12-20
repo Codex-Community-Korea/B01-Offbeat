@@ -13,7 +13,7 @@ it('START는 title에서 select로 전환하고 단서 로딩을 시작한다', 
   expect(startGame(next, v13)).toBe(next);
 });
 
-const phases: Phase[] = ['title', 'tutorial', 'select', 'resolving', 'settlement', 'shop', 'keep', 'payment', 'ending'];
+const phases: Phase[] = ['title', 'tutorial', 'select', 'resolving', 'settlement', 'shop', 'payment', 'ending'];
 it.each(phases)('%s에서 유효하지 않은 호출은 같은 상태를 돌려준다', phase => {
   const s = { ...sample, phase };
   if (phase !== 'title') expect(startGame(s, v13)).toBe(s);

@@ -11,7 +11,7 @@ it('createGame은 전달받은 설정과 발견 기록으로 §4 필드 전체�
     runId: 'run-test', seed: 42, day: 1, phase: 'title', clueStatus: 'loading',
     gold: 234, risk: 12, hand: [], selection: { place: null, entity: null, property: null },
     residentId: null, lastResidentId: null, activeRumors: [], ownedGoldenTongue: false,
-    storedCard: null, discoveredRecipes: discovered, echoPending: false, echoBought: 0,
+    discoveredRecipes: discovered, echoPending: false, echoBought: 0,
     bannedPlaceToday: null, shopPurchases: [], history: [], turnTexts: {}, ending: null,
   } satisfies GameState);
   expect(state.discoveredRecipes).not.toBe(discovered);

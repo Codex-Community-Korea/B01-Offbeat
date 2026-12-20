@@ -3,13 +3,14 @@ import AssetImage from './AssetImage'
 import MapObject, {type MapObjectProps} from './MapObject'
 import {Paper} from './Ornament'
 import {cards} from './labels'
-import {mapSlots,type SlotId,type SlotPositions} from '../../data/mapSlots'
+import {mapSlots,placeLabels,sharedEffectSlots,type SlotId,type SlotPositions} from '../../data/mapSlots'
 import '../../styles/village.css'
 
-const labels={forest:[110,350],mine:[780,201],well:[495,316],market:[642,360],tower:[908,65]}
-export type PlaceId=keyof typeof labels
+export type PlaceId=keyof typeof placeLabels
 export type VillageObject=Omit<MapObjectProps,'x'|'y'> & {slotId:SlotId}
 export interface VillageMapProps {
+  risk?:number
+  revealPlace?:PlaceId|null
   availablePlaces?:PlaceId[]
   slots?:SlotPositions
   objects?:VillageObject[]
@@ -19,27 +20,41 @@ export interface VillageMapProps {
   onPosition?:(x:number,y:number)=>void
   children?:ReactNode
 }
-export function VillageMap({availablePlaces,slots=mapSlots,objects=[],selectedPlace,onSelectPlace,chains=[],onPosition,children}:VillageMapProps){
+export function VillageMap({risk=0,revealPlace,availablePlaces,slots=mapSlots,objects=[],selectedPlace,onSelectPlace,chains=[],onPosition,children}:VillageMapProps){
   function position(e:MouseEvent<HTMLDivElement>){
     const rect=e.currentTarget.getBoundingClientRect()
     onPosition?.((e.clientX-rect.left)/rect.width*100,(e.clientY-rect.top)/rect.height*100)
   }
-  return <div className="village">
+  function objectPoint(object: VillageObject) {
+    const shared=object.state==='effect' && objects.some(other=>other.slotId===object.slotId&&other.state!=='effect')
+    return shared ? sharedEffectSlots[object.slotId] ?? slots[object.slotId] : slots[object.slotId]
+  }
+  const revealedObject = objects.find(object=>object.state==='new'||object.state==='effect')
+  const revealPoint = revealPlace ? (revealedObject ? objectPoint(revealedObject) : placeLabels[revealPlace]) : null
+  const tone=risk>=85?"critical":risk>=60?"high":risk>=30?"uneasy":"calm"
+  return <div className="village" data-risk-tone={tone} data-realizing={Boolean(revealPlace)}>
     <Paper/>
     <div className="village-image" onClick={position}>
-      <AssetImage asset="map-base"/>
+      <AssetImage asset="map-base-v9"/>
+      <div className="village-weather" aria-hidden="true"/>
+      {selectedPlace&&!revealPlace&&<div key={selectedPlace} className="village-selection" aria-hidden="true" style={{left:placeLabels[selectedPlace].x+"%",top:placeLabels[selectedPlace].y+"%"}}/>}
+      {revealPoint&&<div className="village-reveal" aria-hidden="true" style={{left:revealPoint.x+"%",top:revealPoint.y+"%"}}/>}
       <svg className="village-links" viewBox="0 0 1000 452" aria-hidden>
         {chains.map(([a,b],i)=><line key={i} x1={slots[a].x+'%'} y1={slots[a].y+'%'} x2={slots[b].x+'%'} y2={slots[b].y+'%'}/>)}
       </svg>
-      {(Object.keys(labels) as PlaceId[]).map(id=>
-        <button type="button" className="village-name" key={id} style={{left:labels[id][0],top:labels[id][1]}}
+      {(Object.keys(placeLabels) as PlaceId[]).map(id=>
+        <button type="button" className="village-name" key={id} style={{left:placeLabels[id].x+'%',top:placeLabels[id].y+'%'}}
           disabled={availablePlaces && !availablePlaces.includes(id)} aria-pressed={selectedPlace===id} onClick={e=>{e.stopPropagation();onSelectPlace?.(id)}}>{cards[id]}</button>)}
       <div className="village-objects">
-        {objects.map(({slotId,...props})=><MapObject key={slotId + props.state} {...props} x={slots[slotId].x*10 + (props.state==='effect' && objects.some(o => o.slotId===slotId && o.state!=='effect') ? (slotId==="well_1" ? -160 : 160) : 0)} y={slots[slotId].y*4.52}/>)}
+        {objects.map(object=>{
+          const {slotId,...props}=object
+          const point=objectPoint(object)
+          return <MapObject key={slotId+props.state} {...props} x={point.x*10} y={point.y*4.52}/>
+        })}
       </div>
       {children}
     </div>
-    <i/><i/>
+
   </div>
 }
 export default VillageMap

@@ -38,7 +38,7 @@ export function MapPanel({ state, choose }: { state: GameState; choose?: (id: Pl
     <button type="button" className="table-action map-open" onClick={() => dialog.current?.showModal()}>마을 지도</button>
     <dialog ref={dialog} className="map-panel" aria-label="마을 지도">
       <h2>{state.day}일차 · 마을 지도</h2>
-      <VillageMap {...mapView(state)} selectedPlace={selected}
+      <VillageMap {...mapView(state)} risk={state.risk} selectedPlace={selected}
         availablePlaces={choose ? cardIds.place.filter(id => state.hand.includes(id)) : []}
         onSelectPlace={id => {
           if (choose && state.hand.includes(id) && selected !== id) choose(id)

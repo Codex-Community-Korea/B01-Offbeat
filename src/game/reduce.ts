@@ -1,6 +1,6 @@
-import { resolveDone, openShop, skipShop, goKeep, goPay, restart } from './flow';
+import { resolveDone, openShop, skipShop, goPay, restart } from './flow';
 import { buy } from './shop';
-import { keepCard, pay } from './payment';
+import { pay } from './payment';
 import { confirmTurn } from './turn';
 import type { BalanceConfig, GameEvent, GameState } from '../shared';
 import { startGame } from './createGame';
@@ -26,10 +26,6 @@ export function reduce(state: GameState, event: GameEvent, config: BalanceConfig
       return { state: skipShop(state, config) };
     case 'BUY':
       return { state: buy(state, event.id, config, event.targetRumorId) };
-    case 'GO_KEEP':
-      return { state: goKeep(state, config) };
-    case 'KEEP_CARD':
-      return { state: keepCard(state, event.id, config) };
     case 'GO_PAY':
       return { state: goPay(state, config) };
     case 'PAY':

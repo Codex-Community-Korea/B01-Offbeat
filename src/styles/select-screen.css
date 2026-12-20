@@ -97,3 +97,5 @@
 .screen-select button:focus-visible { outline: 2px solid var(--wax); outline-offset: 3px; }
 .game-content:has(.screen-select) > .pause-open { left: 964px; right: auto; top: 23px; padding: 8px 9px; font-size: 12px; }
 .game-content:has(.screen-select) > .notebook-open { left: auto; right: 29px; top: 18px; padding: 6px 9px; font-size: 12px; z-index: 2; }
+
+.s03-reveal-skip{position:absolute;z-index:4;bottom:16px;right:16px;border:1px solid var(--sepia);background:var(--ink-dark);color:var(--gold-light);padding:8px 14px;font:700 14px var(--font-title);box-shadow:var(--shadow-paper);cursor:pointer}

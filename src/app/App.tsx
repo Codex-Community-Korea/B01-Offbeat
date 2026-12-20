@@ -1,39 +1,79 @@
+import { useCallback, useState } from 'react'
 import { EndingReport } from './EndingReport'
 import { MapPanel, mapView } from './MapPanel'
-import { KeepScreen } from '../ui/screens/KeepScreen'
 import SettlementSheet, { DiscoveryContext } from '../ui/components/SettlementSheet'
 import { SelectScreen } from '../ui/screens/SelectScreen'
 import { ShopScreen } from '../ui/screens/ShopScreen'
 import { GameMenu } from './GameMenu'
 import { newRun, useGameStore } from './gameStore'
-import { computeTurn, getFee, getKeepView, getShopView, previewTurn } from '../game'
-import { defaultConfig as config, cards, upgrades, cardIds } from '../shared'
+import { computeTurn, getFee, getShopView, previewTurn } from '../game'
+import { defaultConfig as config, cards, upgrades, cardIds, type GameState } from '../shared'
 import { useClueText } from '../ai/useClueText'
 import { selectProps } from './gameViews'
-import Card from '../ui/components/Card'
 import VillageMap from '../ui/components/VillageMap'
 import { PaymentView } from '../ui/components/LedgerViews'
 
 export function App() {
   const { state, dispatch, text, startDiscovered, notebook } = useGameStore()
 
+  const [selectionSnapshot, setSelectionSnapshot] = useState<GameState | null>(null)
+  const finishReveal = useCallback(() => setSelectionSnapshot(null), [])
+  const realizing = state.phase === 'settlement' && selectionSnapshot?.runId === state.runId && selectionSnapshot.day === state.day
+  const selectionState = realizing ? selectionSnapshot : state
+
   const clue = useClueText(state)?.clueText ?? ''
   const result = state.history.at(-1)!
   const finalDay = config.totalDays
   const last = state.shopPurchases.at(-1)
   const skip = state.day === finalDay && config.skipDay7Shop
-  const preview = state.phase === 'select' ? previewTurn(state, config) : null
+  const preview = selectionState.phase === 'select' ? previewTurn(selectionState, config) : null
   // The existing read-only engine returns the exact post-settlement gold, including collapse.
   const outcomes = preview
-    ? (state.residentId === 'child' ? ['gold', 'risk'] as const : [null]).flatMap(outcome => {
-        const computed = computeTurn(state, config, outcome)
+    ? (selectionState.residentId === 'child' ? ['gold', 'risk'] as const : [null]).flatMap(outcome => {
+        const computed = computeTurn(selectionState, config, outcome)
         return computed ? [computed.result] : []
       })
     : []
 
-  const restart = () => dispatch({ type: 'RESTART', ...newRun() })
+  const restart = () => {
+    finishReveal()
+    dispatch({ type: 'RESTART', ...newRun() })
+  }
+
+  function renderSelect() {
+    return <SelectScreen
+      day={state.day}
+      dealKey={state.runId + ":" + state.day}
+      {...selectProps(selectionState)}
+      gold={selectionState.gold}
+      risk={selectionState.risk}
+      fee={getFee(selectionState, config)}
+      collapseRisk={config.collapseRisk}
+      clue={clue}
+      preview={preview}
+      outcomes={outcomes}
+      bannedPlace={selectionState.bannedPlaceToday}
+      realizing={realizing}
+      onRevealDone={finishReveal}
+      map={<VillageMap {...mapView(state)} risk={state.risk}
+        revealPlace={realizing ? cardIds.place.find(id => id === result.cards.place) : undefined}
+        selectedPlace={cardIds.place.find(id => id === selectionState.selection.place)}
+        availablePlaces={cardIds.place.filter(id => selectionState.hand.includes(id) && id !== selectionState.bannedPlaceToday)}
+        onSelectPlace={id => {
+          if (!realizing && state.selection.place !== id) dispatch({ type: 'SELECT_CARD', id })
+        }}/>}
+      onConfirm={() => {
+        if (state.phase !== 'select') return
+        setSelectionSnapshot(state)
+        dispatch({ type: 'CONFIRM' })
+      }}
+      onSelectResident={id => dispatch({ type: 'SELECT_RESIDENT', id })}
+      onSelectCard={id => dispatch({ type: 'SELECT_CARD', id })}
+    />
+  }
 
   function renderPhase() {
+    if (realizing) return renderSelect()
     switch (state.phase) {
       case 'resolving':
         return <main className="rum-table"><h1 role="status">마을에 소문이 퍼지고 있습니다…</h1></main>
@@ -64,13 +104,6 @@ export function App() {
             purchases={state.shopPurchases}
             targets={state.activeRumors}
             onBuy={(id, targetRumorId) => dispatch({ type: 'BUY', id, targetRumorId })}
-            onContinue={() => dispatch({ type: 'GO_KEEP' })}
-          />
-        )
-      case 'keep':
-        return (
-          <KeepScreen {...getKeepView(state, config)}
-            onKeep={id => dispatch({ type: 'KEEP_CARD', id })}
             onContinue={() => dispatch({ type: 'GO_PAY' })}
           />
         )
@@ -79,41 +112,16 @@ export function App() {
           <PaymentView day={result.day} fees={config.fees} fee={result.fee} gold={state.gold}
             remaining={Math.max(0, state.gold - result.fee)}
             shortage={Math.max(0, result.fee - state.gold)}
-            keptName={state.storedCard ? cards[state.storedCard].name : undefined}
-            keptCard={state.storedCard && <div inert><Card id={state.storedCard} state="default" /></div>}
             onPay={() => dispatch({ type: 'PAY' })} />
         )
       case 'ending':
         return <EndingReport state={state} initial={startDiscovered} onRestart={restart} />
-      case 'select':
-        return (
-          <SelectScreen
-            day={state.day}
-            {...selectProps(state)}
-            gold={state.gold}
-            risk={state.risk}
-            fee={getFee(state, config)}
-            collapseRisk={config.collapseRisk}
-            clue={clue}
-            preview={preview}
-            outcomes={outcomes}
-            bannedPlace={state.bannedPlaceToday}
-            map={<VillageMap {...mapView(state)}
-              selectedPlace={cardIds.place.find(id => id === state.selection.place)}
-              availablePlaces={cardIds.place.filter(id => state.hand.includes(id) && id !== state.bannedPlaceToday)}
-              onSelectPlace={id => {
-                if (state.selection.place !== id) dispatch({ type: 'SELECT_CARD', id })
-              }}/> }
-            onConfirm={() => dispatch({ type: 'CONFIRM' })}
-            onSelectResident={(id) => dispatch({ type: 'SELECT_RESIDENT', id })}
-            onSelectCard={(id) => dispatch({ type: 'SELECT_CARD', id })}
-          />
-        )
+      case 'select': return renderSelect()
     }
   }
 
   return (
-    <GameMenu phase={state.phase} day={state.day} notebook={notebook} clue={clue}
+    <GameMenu phase={realizing ? 'select' : state.phase} day={state.day} notebook={notebook} clue={clue}
       onStart={() => dispatch({ type: 'START' })} onRestart={restart}>
       {renderPhase()}
     </GameMenu>

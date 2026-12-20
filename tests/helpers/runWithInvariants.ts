@@ -10,7 +10,6 @@ import {
 function checkHand(hand: CardId[], state: GameState, config: BalanceConfig) {
   expect(hand).toHaveLength(config.handSize);
   expect(new Set(hand).size).toBe(config.handSize);
-  if (state.storedCard) expect(hand).toContain(state.storedCard);
   if (state.bannedPlaceToday) expect(hand).not.toContain(state.bannedPlaceToday);
   const playable = specialRecipeIds.filter(id => {
     const { cards: required, maxQuantity } = config.recipes[id];
@@ -93,7 +92,7 @@ export function runWithInvariants<A extends unknown[], R>(fn: (...args: A) => R)
   };
 }
 
-export type { Clue, HandCardView, KeepView, ReduceResult, ResidentView, ShopItemView } from '../../src/game';
+export type { Clue, HandCardView, ReduceResult, ResidentView, ShopItemView } from '../../src/game';
 export const createGame = runWithInvariants(game.createGame);
 export const startGame = runWithInvariants(game.startGame);
 export const createRng = runWithInvariants(game.createRng);
@@ -134,8 +133,6 @@ export const openShop = runWithInvariants(game.openShop);
 export const skipShop = runWithInvariants(game.skipShop);
 export const buy = runWithInvariants(game.buy);
 export const canBuy = runWithInvariants(game.canBuy);
-export const goKeep = runWithInvariants(game.goKeep);
-export const keepCard = runWithInvariants(game.keepCard);
 export const goPay = runWithInvariants(game.goPay);
 export const pay = runWithInvariants(game.pay);
 export const restart = runWithInvariants(game.restart);
@@ -144,7 +141,6 @@ export const getFee = runWithInvariants(game.getFee);
 export const getHandView = runWithInvariants(game.getHandView);
 export const getResidentViews = runWithInvariants(game.getResidentViews);
 export const getShopView = runWithInvariants(game.getShopView);
-export const getKeepView = runWithInvariants(game.getKeepView);
 export const getClue = runWithInvariants(game.getClue);
 export const enumerateHands = runWithInvariants(hands.enumerateHands);
 export const filterHands = runWithInvariants(hands.filterHands);

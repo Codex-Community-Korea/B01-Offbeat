@@ -3,7 +3,7 @@ import { cards, defaultConfig, residents, type GameState } from '../shared'
 
 export function selectProps(state: GameState) {
   const hand = getHandView(state).map(({ id, state: status }) => ({
-    id, ...cards[id], selected: status === 'selected', kept: status === 'kept',
+    id, ...cards[id], selected: status === 'selected',
   }))
   const people = getResidentViews(state, defaultConfig).map(view => ({
     ...view, name: residents[view.id].name, selected: view.state === 'selected',

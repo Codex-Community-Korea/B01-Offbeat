@@ -2,11 +2,12 @@ import type { ReactNode } from 'react'
 import Card from '../components/Card'
 import ResidentCard from '../components/ResidentCard'
 import { Paper } from '../components/Ornament'
+import { CardBack, DateTransition, DealingCard, useDayDeal, useRevealTimer } from '../components/Presentation'
 import { recipes } from '../components/labels'
 import type { ResidentId, CardId, TurnPreview, TurnResult } from '../preview/types.tmp'
 
 type CardCategory = 'place' | 'entity' | 'property'
-type HandCard = { id: CardId; name: string; category: CardCategory; selected: boolean; kept: boolean }
+type HandCard = { id: CardId; name: string; category: CardCategory; selected: boolean }
 type Resident = { id: ResidentId; name: string; selected: boolean; reason?: string; effectText: string }
 import '../../styles/select-screen.css'
 
@@ -16,6 +17,9 @@ const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII']
 type Outcome = Pick<TurnResult, 'totalIncome' | 'goldAfterIncome' | 'riskAfter'>
 
 type Props = {
+  dealKey?: string
+  realizing?: boolean
+  onRevealDone?: () => void
   day: number
   gold: number
   fee: number
@@ -38,8 +42,12 @@ const signed = (value: number) => (value > 0 ? '+' : value < 0 ? '−' : '') + f
 const subjectParticle = (name?: string) => name && (name.charCodeAt(name.length - 1) - 44032) % 28 === 0 ? '가' : '이'
 const propertyEndings: Partial<Record<CardId, string>> = { greed: '을 부린다더라.', curse: '를 받는다더라.' }
 
-export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, preview, outcomes,
+export function SelectScreen({ dealKey, realizing=false, onRevealDone, day, gold, fee, risk, collapseRisk, clue, map, preview, outcomes,
   bannedPlace, hand, residents, onSelectCard, onSelectResident, onConfirm }: Props) {
+  const {dealing,showDate,busy:dealingBusy,finish}=useDayDeal(dealKey,day)
+  useRevealTimer(realizing,onRevealDone)
+  const busy = dealingBusy || realizing
+  const orderedHand=cardCategories.flatMap(category=>hand.filter(card=>card.category===category))
   const selected = cardCategories.flatMap(category => hand.filter(card => card.selected && card.category === category))
   const complete = selected.length === cardCategories.length
   const resident = residents.find(item => item.selected && !item.reason)
@@ -52,7 +60,7 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
   const predictedRisk = values(outcome => outcome.riskAfter + '%')
 
   return (
-    <main className="screen-select rum-select">
+    <main className="screen-select rum-select" data-realizing={realizing}>
       <header className="s03-header" aria-label="오늘의 정보">
         <div className="s03-day"><span>{roman[day - 1]}</span><div>{day}일차
           <div className="s03-days" aria-label={day + '일차 / 7일'}>{roman.map((mark, i) => <i key={mark} data-done={i < day}>◆</i>)}</div>
@@ -67,24 +75,28 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
           </div>
         </div>
       </header>
-      <div className="s03-map">{map}</div>
+      <div className="s03-map">
+        <div inert={busy}>{map}</div>
+        {realizing && <button className="s03-reveal-skip" type="button" onClick={onRevealDone}>소문 현실화 중 · 정산 보기</button>}
+      </div>
       <section className="s03-hand" aria-label="손패">
         <p>손에 든 소문 · 유형마다 한 장 <span>{selected.length} / 3장 선택</span></p>
-        <div className="s03-cards">
+        <div className="s03-cards" inert={busy}>
           {cardCategories.map(category => (
             <fieldset key={category}>
               <legend>{categoryLabels[category]}</legend>
-              {hand.filter(card => card.category === category).map(card => (
-                <Card key={card.id} id={card.id}
-                  state={card.id === bannedPlace ? 'locked' : card.selected ? 'selected' : card.kept ? 'kept' : 'default'}
-                  onSelect={() => onSelectCard(card.id)}/>
-              ))}
+              {hand.filter(card => card.category === category).map(card => {
+                const face=<Card key={card.id} id={card.id}
+                  state={card.id === bannedPlace ? 'locked' : card.selected ? 'selected' : 'default'}
+                  onSelect={() => { if(!busy) onSelectCard(card.id) }}/>
+                return showDate ? <div className="deal-slot" key={card.id}><CardBack/></div> : dealing ? <DealingCard key={card.id} index={orderedHand.indexOf(card)}>{face}</DealingCard> : face
+              })}
             </fieldset>
           ))}
         </div>
       </section>
 
-      <article className="s03-ledger" aria-label="오늘의 소문 장부">
+      <article className="s03-ledger" aria-label="오늘의 소문 장부" inert={busy}>
         <Paper shape="page"/>
         <header className="s03-ledger-heading"><h1>제 {roman[day - 1]} 일 · 오늘의 소문</h1></header>
         <p className="s03-clue" aria-label="오늘의 단서" aria-live="polite" aria-atomic="true">{clue}</p>
@@ -120,7 +132,7 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
             {residents.map(({ id, selected, reason, effectText }) => (
               <div className="s03-person" key={id} data-selected={selected && !reason}>
                 <ResidentCard id={id} state={reason ? 'disabled' : selected ? 'selected' : 'default'}
-                  effectText={effectText} reason={reason} onSelect={() => onSelectResident(id)}/>
+                  effectText={effectText} reason={reason} onSelect={() => { if(!busy) onSelectResident(id) }}/>
                 <p>{effectText}</p>
                 {reason && <small>{reason}</small>}
                 {selected && !reason && <small className="s03-chosen">선택함</small>}
@@ -128,10 +140,12 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
             ))}
           </div>
         </section>
-        <button className="s03-confirm" type="button" disabled={!complete || !resident || !preview} onClick={onConfirm}>
-          <Paper/><span aria-hidden="true">R</span>소문 퍼뜨리기
+        <button className="s03-confirm" type="button" disabled={busy || !complete || !resident || !preview} onClick={() => { if(!busy) onConfirm() }}>
+          <Paper/><span aria-hidden="true">R</span>{realizing ? "소문 현실화 중" : "소문 퍼뜨리기"}
         </button>
       </article>
+      {showDate&&<DateTransition day={day} onSkip={finish}/>}
+      {dealing&&<button className="deal-skip-layer" type="button" onClick={e=>{e.stopPropagation();finish()}}><span>카드 지급 중 · 클릭하여 건너뛰기</span></button>}
     </main>
   )
 }

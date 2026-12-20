@@ -27,7 +27,7 @@ const route: CardId[][] = [
   ['forest', 'gem', 'duplicate'],
 ]
 
-it('plays seven days, carries a card, pays once per day and restarts after escape', () => {
+it('plays seven days, pays once per day and restarts after escape', () => {
   const { send, turn } = play(0.1)
   for (const [index, cards] of route.entries()) {
     const day = index + 1
@@ -35,12 +35,6 @@ it('plays seven days, carries a card, pays once per day and restarts after escap
     if (day < 7) {
       expect(next.phase).toBe('shop')
       if (day === 3) expect(send({ type: 'BUY', id: 'echo' })).toMatchObject({ echoToday: true })
-      send({ type: 'GO_KEEP' })
-      if (day === 1) {
-        expect(send({ type: 'KEEP_CARD', id: 'forest' })).toMatchObject({ keptId: null })
-        send({ type: 'KEEP_CARD', id: 'mine' })
-      }
-      if (day === 3) send({ type: 'KEEP_CARD', id: 'tower' })
       send({ type: 'GO_PAY' })
     } else expect(next.phase).toBe('payment')
     const paid = send({ type: 'PAY' })
@@ -49,8 +43,6 @@ it('plays seven days, carries a card, pays once per day and restarts after escap
       expect(paid).toMatchObject({ phase: 'select', day: day + 1 })
       if (paid.phase === 'select') {
         expect(new Set(paid.hand).size).toBe(6)
-        if (day === 1) expect(paid.hand).toContain('mine')
-        if (day === 3) expect(paid.hand).toContain('tower')
       }
     } else expect(paid).toMatchObject({ phase: 'ending', reason: 'complete', day: 7, gold: 166 })
   }
@@ -65,7 +57,6 @@ it('ends immediately when risk reaches 100', () => {
       expect(next.reason).toBe('collapse')
       return
     }
-    send({ type: 'GO_KEEP' })
     send({ type: 'GO_PAY' })
     send({ type: 'PAY' })
   }
@@ -76,7 +67,6 @@ it('ends when the fee exceeds the balance', () => {
   const { send, turn } = play(0.9)
   for (const cards of [['mine','gem','duplicate'], ['tower','water','heal']] as const) {
     turn([...cards], 'child')
-    send({ type: 'GO_KEEP' })
     send({ type: 'GO_PAY' })
     send({ type: 'PAY' })
   }

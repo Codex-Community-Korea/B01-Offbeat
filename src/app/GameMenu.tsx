@@ -4,6 +4,7 @@ import { PauseView, TutorialView } from '../ui/components/LedgerViews'
 import RumorNotebook from '../ui/components/RumorNotebook'
 import { TitleScreen } from '../ui/screens/TitleScreen'
 import { StoryIntro } from '../ui/components/StoryIntro'
+import { MotionPreference } from '../ui/components/Presentation'
 
 type Props = {
   children: ReactNode
@@ -63,7 +64,7 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
   }, [panel, playing])
 
   return (
-    <div className="game-stage" data-reduced={reduced}>
+    <MotionPreference.Provider value={reduced}><div className="game-stage" data-reduced={reduced}>
       <div className="game-content" inert={panel !== null}>
         {phase === 'title'
           ? <TitleScreen onStart={() => setPanel('intro')} onTutorial={() => setPanel('tutorial')} />
@@ -85,7 +86,7 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
       )}
       {panel === 'tutorial' && (
         <div className="tutorial-layer" ref={tutorial}>
-          <TutorialView fees={config.fees} maxStoredCards={config.maxStoredCards}
+          <TutorialView fees={config.fees}
             collapseRisk={config.collapseRisk} label={playing ? '돌아가기' : '시작하기'}
             onDone={() => {
               setPanel(playing ? 'pause' : 'intro')
@@ -106,6 +107,6 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
         <RumorNotebook discovered={notebook} clue={clue} />
         <form method="dialog"><button className="table-action">닫기</button></form>
       </dialog>
-    </div>
+    </div></MotionPreference.Provider>
   )
 }

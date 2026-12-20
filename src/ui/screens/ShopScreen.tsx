@@ -65,7 +65,7 @@ export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee,
       </section>
       <button className="shop-continue" type="button" onClick={onContinue}>
         <Paper/><span className="shop-seal" aria-hidden="true">R</span>
-        {purchases.length ? '카드 보관으로' : '상점 건너뛰기'}
+        납부하러 가기
       </button>
     </main>
   )
