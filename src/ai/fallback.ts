@@ -1,8 +1,8 @@
 // 서버와 브라우저에서 함께 사용한다. 조합 판정은 게임에서 받은 recipeId를 따른다.
 // src/shared 설정이 합쳐지면 카드 이름과 ID 타입은 그쪽에서 가져온다.
-const places = { forest: '숲', mine: '광산', well: '우물', market: '시장', tower: '탑' } as const
-const entities = { gold: '황금', monster: '괴물', gem: '보석', water: '물', ancient_tree: '고목' } as const
-const properties = {
+export const places = { forest: '숲', mine: '광산', well: '우물', market: '시장', tower: '탑' } as const
+export const entities = { gold: '황금', monster: '괴물', gem: '보석', water: '물', ancient_tree: '고목' } as const
+export const properties = {
   multiply: '눈 깜짝할 새 불어난다더라.',
   greed: '주변의 귀한 것들을 모조리 끌어당긴대.',
   duplicate: '거울에 비친 것처럼 똑같은 모습으로 또 나타난대.',
@@ -10,7 +10,7 @@ const properties = {
   curse: '밤마다 불길한 그림자를 드리운대.',
 } as const
 
-const special = {
+export const special = {
   golden_tree: {
     rumorTitle: '황금 나무',
     rumorText: '숲에서 잎사귀 대신 금화가 돋아난대. 아침마다 가지가 무거워진다더라.',
@@ -79,7 +79,7 @@ export function getRumorPreview({ recipeId, cards, risk }: Rumor) {
   return { ...text, eventDescription: text.eventDescription + unease }
 }
 
-const reactions = {
+export const reactions = {
   merchant: {
     high: '장사가 제법 잘됐는데',
     normal: '오늘 흥정은 무난했는데',
