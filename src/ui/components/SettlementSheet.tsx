@@ -1,21 +1,31 @@
+import {createContext,useContext} from 'react'
+import {LedgerText} from './LedgerText'
 import AssetImage from './AssetImage'
 import '../../styles/parts.css'
 import type { TurnResult, TurnPreview, TurnText } from '../preview/types.tmp'
 import { recipes } from './labels'
 export type SettlementSheetProps = { result:TurnResult; collapsed?:boolean; preview?:TurnPreview; text?:TurnText }
+// 첫 발견은 부모가 확인한 경우에만 노출한다.
+export const DiscoveryContext=createContext<{id:TurnResult['recipeId'];number:number}|null>(null)
 const gold = (n:number) => n.toLocaleString('en-US') + ' G'
 export function SettlementSheet({result:r,preview,text,collapsed=false}: SettlementSheetProps) {
+  const discovery=useContext(DiscoveryContext)
+  const resident={merchant:'상인',child:'아이',priest:'사제'}[r.residentId]
   const total = preview?.dayTotal
-  const sign=(n:number)=>(n>0?'+':'')+n
+  const sign=(n:number)=>(n>0?'+':'')+n.toLocaleString('en-US')
   return <article className="rum-sheet">
     <Paper shape="spread"/>
     <section className="ru-income">
-      <small>제 {['','I','II','III','IV','V','VI','VII'][r.day]} 일 · 결산</small>
+      <small>제 {['','I','II','III','IV','V','VI','VII'][r.day]} 일 · 결산 · {text?.rumorTitle || recipes[r.recipeId]}</small>
       <h2>오늘의 장부</h2>
       <div className="ru-speech"><div data-art={'resident-'+r.residentId}><AssetImage asset={`resident-${r.residentId}`}/>{({merchant:'상인',child:'아이',priest:'사제'})[r.residentId]}</div>
-      <q><Paper/>{text?.residentDialogue||'오늘 장부를 살펴볼까요?'}</q></div>
+      <q><Paper/><LedgerText value={text?.residentDialogue||''} limit={50}/></q></div>
       <h3>수익</h3>
-      <div className="ru-lines">{r.incomeBreakdown.map((line,i)=><div key={i}>{line.source}<hr/><b>{sign(line.amount)}</b></div>)}</div>
+      <div className="ru-lines">
+        <div>지도 생산<hr/><b>{sign(r.productionIncome)}</b></div>
+        {r.instantIncome!==0&&<div>즉시 수익<hr/><b>{sign(r.instantIncome)}</b></div>}
+        <div>{resident} 보너스<hr/><b>{sign(r.residentBonus)}</b></div>
+      </div>
       <footer>오늘 수익 <b>{sign(r.totalIncome)} <em>G</em></b></footer>
     </section>
     <section className="ru-account">
@@ -25,9 +35,14 @@ export function SettlementSheet({result:r,preview,text,collapsed=false}: Settlem
       <h3>금고</h3>
       <div className="ru-total">{r.goldBefore.toLocaleString('en-US')} <span>{sign(r.totalIncome)}</span> = <b>{r.goldAfterIncome.toLocaleString('en-US')}</b> <em>G</em></div>
       {collapsed ? <div>오늘 수익은 지급됐습니다. 마을 붕괴로 납부를 생략합니다.</div> : <div>오늘 바칠 몫 {gold(r.fee)}</div>}
-      <div className="ru-entry"><Paper/>{r.recipeId !== 'generic' && <AssetImage asset={`obj-${r.recipeId}`}/>}<small>{r.recipeId === 'generic' ? '일반 소문' : '수첩에 기록된 소문'}</small><strong>{text?.rumorTitle||recipes[r.recipeId]}</strong>{combination[r.recipeId].join(' · ')}</div>
-      <div className="ru-event">{text?.eventDescription || recipes[r.recipeId]+' 소문을 장부에 기록했습니다.'}</div>
-      <small>{text?.rumorText || '오늘의 소문이 마을에 퍼졌습니다.'}</small>
+      <div className="entry-space">
+        {discovery?.id===r.recipeId&&r.recipeId!=='generic'&&<div className="ru-entry">
+          <Paper/><b>{discovery.number}</b><small>수첩에 새로 적힘</small>
+          <strong>{recipes[r.recipeId]}</strong>{combination[r.recipeId].join(' · ')} — {discovery.number} / 6
+        </div>}
+      </div>
+      <div className="ru-event"><LedgerText value={text?.eventDescription||recipes[r.recipeId]+' 소문을 장부에 기록했습니다.'} limit={60}/></div>
+      <small><LedgerText value={text?.rumorText||'오늘의 소문이 마을에 퍼졌습니다.'} limit={70}/></small>
       {total&&<small>예상 {('a' in total?[total.a,total.b]:[total]).map(t=>gold(t.income)+' · '+t.riskAfter+'%').join(' / ')}</small>}
     </section>
   </article>

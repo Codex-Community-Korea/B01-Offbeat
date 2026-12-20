@@ -10,7 +10,7 @@ export function ShopItem({id,state,reason,onBuy,boughtToday}:ShopItemProps){
     <span data-art={'shop-'+id}><Emblem id={id}/></span>{(state==='owned'||state==='sold')&&<b>{state==='owned'?'보유 중':boughtToday?'오늘 구매함':'구매 불가'}</b>}
     <strong>{names[id]}</strong>{effect}<small>{limit}</small>
     <span className="ru-price"><Paper shape="tag"/>{price} <em>G</em></span>
-    {state==='available'?<u>구매</u>:reason||({owned:'',sold:'',insufficient:'구매하면 납부액이 부족합니다'})[state]}
+    {state==='available'?<u>구매</u>:<span className="shop-reason">{reason||(state==="insufficient"?"구매하면 납부액이 부족합니다":"")}</span>}
   </button>
 }
 export default ShopItem

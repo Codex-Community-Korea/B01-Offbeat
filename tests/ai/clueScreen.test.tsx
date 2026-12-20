@@ -11,7 +11,8 @@ test('카드 선택 화면의 단서 영역과 수첩에 기본 장소 단서를
   const html = renderToStaticMarkup(<App />)
   const clue = '오늘 손패에 숲의 소문이 숨어 있습니다.'
   expect(html).toContain('<span aria-live="polite" aria-atomic="true"><strong>오늘의 단서</strong> ' + clue + '</span>')
-  expect(html).toContain('<div class="ru-clue">' + clue + '</div>')
+  const notebookClue = html.split('class="rum-book"')[1].split('class="today-clue"')[1].split("</div>")[0]
+  expect(notebookClue.replace(/<[^>]+>/g, "")).toContain(clue)
 })
 
 test('조합 가능한 특수 소문이 없는 손패에는 안내 문장을 표시한다', () => {

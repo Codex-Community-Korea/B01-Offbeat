@@ -2,7 +2,7 @@
 .parts header,.parts nav{display:flex;position:absolute;align-items:center;top:14px;height:40px;left:36px;right:36px;justify-content:space-between}
 .parts nav{justify-content:center;z-index:2;left:340px;right:340px}
 .parts h1{font:800 20px var(--font-title);margin:0}
-.parts i{font:24px var(--font-date);color:var(--gold-light)}
+.parts h1 i{font:24px var(--font-date);color:var(--gold-light)}
 .parts output{max-width:320px;font-size:13px;color:var(--paper)}
 .parts nav button,.parts .row-label button{background:none;color:var(--paper);border:0;padding:6px 14px;font:600 16px var(--font-title);cursor:pointer}
 .parts :is(nav,.row-label) button:is(:hover,[aria-pressed=true]){color:var(--gold-light);text-decoration:underline;text-underline-offset:6px}
@@ -54,3 +54,5 @@
 .asset-grid .asset-card{background:var(--paper-light)}
 .asset-grid .asset-map b{font-size:12px}
 .cards-all{position:absolute;inset:80px 120px 26px;display:grid;grid-template-columns:repeat(5,144px);justify-content:space-evenly;align-content:space-between}
+.overview [data-row="4"] .samples{transform:scale(.56)}
+.focus [data-row="4"] .samples{background:var(--ink-dark);outline:2px dashed var(--sage);outline-offset:-14px;border-radius:3% 4% 2% 3%;padding:45px 34px;gap:22px}

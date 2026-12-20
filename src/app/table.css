@@ -148,16 +148,6 @@
 .settlement .ru-risk > div + div div { line-height: 20px; }
 .settlement .ru-risk > div + div b { font: 18px/20px var(--font-number); }
 .settlement .ru-scale { margin-bottom: 30px; }
-.settlement .ru-entry { margin-top: 10px; width: 360px; }
-.settlement .ru-entry .asset-obj {
-  position: absolute;
-  left: 19px;
-  top: 20px;
-  width: 50px;
-  height: 50px;
-}
-.settlement .ru-entry:not(:has(.asset-obj)) { padding-left: 14px; }
-.settlement .ru-entry:not(:has(.asset-obj))::before { display: none; }
 .settlement .ru-account > small { color: var(--ink); font-size: 14px; }
 .settlement .ru-speech q { height: auto; min-height: 60px; align-self: flex-start; }
 .rum-market .rum-shop svg:not(.ru-paper) { width: 100%; height: 100%; }
@@ -200,7 +190,7 @@
   gap: 4px 18px;
   align-items: center;
 }
-.game-notebook .ru-clue {
+.game-notebook .today-clue {
   position: static;
   grid-column: span 2;
   width: auto;

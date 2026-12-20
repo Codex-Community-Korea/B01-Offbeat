@@ -1,7 +1,7 @@
 import { EndingReport } from './EndingReport'
 import { MapPanel } from './MapPanel'
 import KeepPanel from '../ui/components/KeepPanel'
-import SettlementSheet from '../ui/components/SettlementSheet'
+import SettlementSheet, { DiscoveryContext } from '../ui/components/SettlementSheet'
 import { SelectScreen } from '../ui/screens/SelectScreen'
 import { ShopScreen } from '../ui/screens/ShopScreen'
 import { GameMenu } from './GameMenu'
@@ -38,7 +38,9 @@ export function App() {
           <main className="rum-table settlement">
             <h1>{Object.values(result.cards).map(id => cards[id].name).join(' · ')}</h1>
             <MapPanel state={state} />
-            <SettlementSheet collapsed={state.risk >= config.collapseRisk} result={result} text={text ?? undefined} />
+            <DiscoveryContext.Provider value={result.firstDiscovery ? { id: result.recipeId, number: notebook.length } : null}>
+              <SettlementSheet collapsed={state.risk >= config.collapseRisk} result={result} text={text ?? undefined} />
+            </DiscoveryContext.Provider>
             <button className="table-action" type="button" onClick={() => dispatch({ type: skip ? 'SKIP_SHOP' : 'OPEN_SHOP' })}>
               {state.risk >= config.collapseRisk ? '결과 보기' : skip ? '납부로' : '상점으로'}
             </button>
