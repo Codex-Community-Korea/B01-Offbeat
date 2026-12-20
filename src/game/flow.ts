@@ -1,5 +1,6 @@
 import { defaultConfig, type BalanceConfig, type GameState } from '../shared';
 import { createGame } from './createGame';
+import { fillPendingDescriptions } from './notebook';
 
 export function resolveDone(state: GameState, _config?: BalanceConfig): GameState {
   return state.phase === 'resolving' ? { ...state, phase: 'settlement' } : state;
@@ -49,5 +50,5 @@ export function goPay(state: GameState, config: BalanceConfig): GameState {
 export function restart(
   state: GameState, runId: string, seed: number, config: BalanceConfig = defaultConfig,
 ): GameState {
-  return createGame(seed, config, runId, state.discoveredRecipes);
+  return createGame(seed, config, runId, fillPendingDescriptions(state.discoveredRecipes, state.history));
 }

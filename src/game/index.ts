@@ -2,7 +2,7 @@ import { defaultConfig, residents } from '../shared';
 import { selectResident } from './selection';
 import { keepableCards } from './payment';
 import type {
-  BalanceConfig, CardId, GameState, ResidentId, SpecialRecipeId, TurnResult,
+  BalanceConfig, CardId, GameState, ResidentId,
 } from '../shared';
 export { createGame, startGame } from './createGame';
 export { selectCard } from './selection';
@@ -22,7 +22,6 @@ export type ResidentView = {
   reason?: string;
 };
 export type KeepView = { cards: CardId[]; keptId: CardId | null };
-export type Clue = TurnResult['cards'] & { recipeId: SpecialRecipeId };
 
 export { previewTurn } from './previewTurn';
 
@@ -54,12 +53,7 @@ export function getKeepView(state: GameState, config: BalanceConfig = defaultCon
   return { cards: keepableCards(state, config), keptId: state.storedCard };
 }
 
-// 이예주의 notebook.ts 구현이 준비되면 교체한다.
-export function getClue(
-  ..._args: [state: GameState] | [hand: CardId[], discovered: GameState['discoveredRecipes']]
-): Clue | null {
-  return null;
-}
+export { getClue, loadDiscoveredRecipes, saveDiscoveredRecipes, type Clue } from './notebook';
 
 export { confirmTurn, computeTurn, getFee } from './turn';
 export { dealHand } from './dealHand';

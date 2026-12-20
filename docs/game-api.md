@@ -6,7 +6,7 @@
 
 - **호출 수정 필요** — `attachTurnText(state, day, text)`에 요청 당시의 runId를 추가해 `attachTurnText(state, runId, day, text)`로 호출한다. 응답이 도착한 시점의 새 실행 ID를 넣으면 이전 응답을 걸러낼 수 없다.
 - **기존 호출 호환** — `resolveDone(state, config?)`는 config 생략 가능. `restart(state, runId, seed, config = defaultConfig)`는 실험용 설정을 네 번째 인자로 받는다. RESTART 이벤트에는 runId와 seed만 보낸다.
-- **호출 방식 추가** — `getKeepView(state)`는 기본 설정을 사용한다. 기존 `getKeepView(state, config)`도 유지한다. `getClue(state)`와 기존 `getClue(hand, discovered)`를 모두 지원한다. 단서 구현은 이예주 연동 대기 중이다.
+- **호출 방식 추가** — `getKeepView(state)`는 기본 설정을 사용한다. 기존 `getKeepView(state, config)`도 유지한다. `getClue(state, config?)`는 손패와 수량 한도를 확인한다. `getClue(hand, discovered)`는 손패만 있는 호출을 지원한다.
 - **계약 유지** — `canBuy`는 boolean이다. 사유는 `getShopView`에서 읽는다. `getHandView`와 `getResidentViews`는 같은 타입으로 실제 화면 데이터를 반환한다. reduce와 GameEvent는 변경이 없다.
 
 ## 조여언용 화면 연결
@@ -124,7 +124,8 @@ export function useGame(runId: string, seed: number) {
 - `canBuy`는 boolean을 반환한다. 망각은 유효한 대상 ID를 넘겨야 한다. 상점 표시와 한도 사유는 `getShopView`에서 읽는다.
 - 전날 보관 카드는 상점까지 유지한다. SKIP_SHOP 또는 GO_KEEP로 keep에 들어갈 때 비운다. 보관 여부를 정한 뒤 GO_PAY → PAY로 납부한다. 저주받은 시장 확정일에는 market을 보관할 수 없으며 다음 날 손패 지급 직후 금지를 해제한다.
 - 마지막 날은 SKIP_SHOP으로 바로 payment에 진입한다. skipDay7Shop이 false이면 상점에 들어갈 수 있지만 모든 구매가 차단된다. GO_KEEP 역시 payment로 이동한다.
-- 응답이 도착하면 요청 당시의 runId를 `attachTurnText`에 전달한다. 이전 실행의 응답은 무시한다. 설명이 비어 있는 재도전 이월 항목의 한계는 [확인 목록](ISSUES.md)을 참조한다.
+- 응답이 도착하면 요청 당시의 runId를 `attachTurnText`에 전달한다. 이전 실행의 응답은 무시한다. 재도전 시 아직 응답을 못 받은 발견 설명에는 첫 발견 당시의 기본 묘사를 채운다.
+- 앱은 처음 시작할 때 `loadDiscoveredRecipes()`의 결과를 `createGame`의 네 번째 인자로 전달하고, 발견 기록이 바뀔 때 `saveDiscoveredRecipes(state.discoveredRecipes)`를 호출한다. 브라우저 저장소를 사용할 수 없으면 현재 세션 메모리에 유지한다.
 
 ## v13 샘플 JSON
 

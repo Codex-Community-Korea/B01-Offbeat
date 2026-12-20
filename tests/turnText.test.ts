@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { attachTurnText, confirmTurn, restart } from './helpers/runWithInvariants';
 import { v13, type GameState, type TurnText } from '../src/shared';
 import { sampleState } from './fixtures/sampleState';
+import { special } from '../src/ai/fallback';
 
 const first = confirmTurn({ ...sampleState, residentId: 'merchant',
   selection: { place: 'forest', entity: 'gold', property: 'multiply' } }, v13);
@@ -44,14 +45,14 @@ it('일회성 소문도 설명을 기록하며 재도전 후 기존 설명은 �
   expect(attachTurnText(repeated, next.runId, 1, later).discoveredRecipes).toEqual(saved.discoveredRecipes);
 });
 
-it('재도전 후 이전 실행의 늦은 응답과 이번 실행의 다른 조합은 이월된 빈 설명을 채우지 않는다', () => {
+it('재도전 시 빈 설명은 첫 발견의 기본 문장으로 남고 이전 실행의 응답은 무시한다', () => {
   const reset = restart(first, 'new', 28);
   const current = confirmTurn({ ...reset, phase: 'select', residentId: 'merchant',
     selection: { place: 'well', entity: 'water', property: 'heal' } }, v13);
   expect(attachTurnText(current, first.runId, first.day, text)).toBe(current);
   const updated = attachTurnText(current, current.runId, current.day, later);
   expect(updated.discoveredRecipes).toEqual([
-    { id: 'golden_tree', description: '' },
+    { id: 'golden_tree', description: special.golden_tree.eventDescription },
     { id: 'sacred_well', description: later.eventDescription },
   ]);
 });
