@@ -25,7 +25,7 @@ export function SettlementSheet({result:r,preview,text}: SettlementSheetProps) {
       <h3>금고</h3>
       <div className="ru-total">{r.goldBefore.toLocaleString('en-US')} <span>{sign(r.totalIncome)}</span> = <b>{r.goldAfterIncome.toLocaleString('en-US')}</b> <em>G</em></div>
       <div>오늘 바칠 몫 {gold(r.fee)}</div>
-      <div className="ru-entry"><Paper/><small>수첩에 새로 적힘</small><strong>{text?.rumorTitle||recipes[r.recipeId]}</strong>{combination[r.recipeId].join(' · ')}</div>
+      <div className="ru-entry"><Paper/><small>{r.recipeId === 'generic' ? '일반 소문' : '수첩에 기록된 소문'}</small><strong>{text?.rumorTitle||recipes[r.recipeId]}</strong>{combination[r.recipeId].join(' · ')}</div>
       <div className="ru-event">{text?.eventDescription || recipes[r.recipeId]+' 소문을 장부에 기록했습니다.'}</div>
       <small>{text?.rumorText || '오늘의 소문이 마을에 퍼졌습니다.'}</small>
       {total&&<small>예상 {('a' in total?[total.a,total.b]:[total]).map(t=>gold(t.income)+' · '+t.riskAfter+'%').join(' / ')}</small>}

@@ -115,3 +115,13 @@ it('applies one child outcome to a generic rumor', () => {
     gold: 140, purchased: ['echo'],
   })
 })
+
+it('distinguishes unavailable items from purchases made today', () => {
+  const render = (purchases: ('oblivion')[]) => renderToStaticMarkup(
+    <ShopScreen gold={360} risk={13} fee={50} purchases={purchases}
+      items={[{ id: 'oblivion', state: 'sold', reason: '제거할 활성 소문이 없습니다' }]}
+      purchaseMessage="" onBuy={() => {}} onContinue={() => {}} />)
+  expect(render([])).not.toContain('오늘 구매함')
+  expect(render([])).toContain('구매 불가')
+  expect(render(['oblivion'])).toContain('오늘 구매함')
+})

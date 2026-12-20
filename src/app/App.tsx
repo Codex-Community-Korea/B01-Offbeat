@@ -47,6 +47,7 @@ export function App() {
           fee={result.fee}
           items={getShopView(state, config)}
           purchaseMessage={last ? upgrades[last].name + ' 구매 완료' : ''}
+          purchases={state.shopPurchases}
           targets={state.activeRumors}
           onBuy={(id, targetRumorId) => dispatch({ type: 'BUY', id, targetRumorId })}
           onContinue={() => dispatch({ type: 'GO_KEEP' })}
