@@ -48,3 +48,18 @@
 .ru-art[data-art="card-water"] { --art-x: 44%; }
 .ru-art[data-art="card-ancient_tree"] { --art-x: 56%; }
 .ru-art[data-art="card-greed"] { --art-x: 38%; }
+
+.rum-object .object-art{position:relative}
+.rum-object .object-art:has([data-status=ready]){
+  outline:none;
+  box-shadow:none;
+  filter:drop-shadow(0 2px 2px var(--ink));
+}
+.rum-object .object-art:has(.object-count) .asset-obj{
+  position:absolute;bottom:0;left:-19%;width:83%;height:83%;
+}
+.rum-object .object-art .asset-obj:nth-child(2){left:36%}
+.object-count{
+  position:absolute;right:-10px;top:0;padding:1px 5px;border-radius:10px;
+  background:var(--ink-dark);color:var(--gold-light);font:16px var(--font-number);
+}

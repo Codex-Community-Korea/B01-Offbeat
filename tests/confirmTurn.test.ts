@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { computeTurn, confirmTurn, createGame, reduce, selectCard } from './helpers/runWithInvariants';
+import { previewTurn, startGame, computeTurn, confirmTurn, createGame, reduce, selectCard } from './helpers/runWithInvariants';
 import { v13, type GameState, type ResidentId, type SpecialRecipeId } from '../src/shared';
 import { makeSelectState, settleAndAdvance } from './helpers/baselineRunner';
 
@@ -28,7 +28,8 @@ it('불완전한 선택과 잘못된 phase는 무시하고 hand와 무관하게 
     select('gold_eater', { ...initial, lastResidentId: 'priest' }, 'priest')]) {
     expect(confirmTurn(invalid, v13)).toBe(invalid);
   }
-  const next = reduce(s, { type: 'CONFIRM' }, v13).state;
+  expect(() => reduce(s, { type: 'CONFIRM' }, v13)).toThrow(/hand/);
+  const next = confirmTurn(s, v13);
   expect(next.phase).toBe('resolving');
   expect(next.hand).toEqual([]);
   expect(confirmTurn(next, v13)).toBe(next);
@@ -190,4 +191,39 @@ it('수정은 광산의 최소 번호 빈 슬롯을 사용하고 우물은 well_
   const restored = advance('infinite_crystal', { ...both, activeRumors });
   const next = confirmTurn(select('sacred_well', restored), v13);
   expect(next.activeRumors.map(r => r.slotId)).toEqual(['mine_2', 'mine_1', 'well_1']);
+});
+
+it('실험 설정의 생산량과 소비 한도, 변환율을 미리보기와 정산에 함께 적용한다', () => {
+  const config = {
+    ...v13, recipes: {
+      ...v13.recipes,
+      golden_tree: { ...v13.recipes.golden_tree, goldPerTree: 3 },
+      gold_eater: { ...v13.recipes.gold_eater, goldPerMonster: 2, gemsPerGold: 3 },
+    },
+  };
+  const s = select('gold_eater', advance('golden_tree'));
+  const preview = previewTurn(s, config);
+  const result = last(confirmTurn(s, config));
+  expect(result).toMatchObject({
+    producedGoldResource: 3, consumedGoldResource: 2, producedGems: 6, productionIncome: 2070,
+  });
+  expect(preview?.newRumorEffect.incomeText).toContain('보석 6개');
+  expect(preview?.dayTotal).toEqual({ income: result.totalIncome, riskAfter: result.riskAfter });
+  const limited = { ...config, recipes: { ...config.recipes, golden_tree: v13.recipes.golden_tree } };
+  expect(last(confirmTurn(s, limited))).toMatchObject({
+    producedGoldResource: 1, consumedGoldResource: 1, producedGems: 3, productionIncome: 960,
+  });
+});
+
+it('설정에서 보장한 손패의 조합을 정산에도 적용한다', () => {
+  const config = structuredClone(v13);
+  // 기본 프리셋의 리터럴 타입은 유지하고 런타임 설정만 바꾼다.
+  Object.assign(config.recipes.golden_tree, { cards: ['forest', 'water', 'multiply'] });
+  const state = startGame(initial, config);
+  expect(state.hand).toEqual(expect.arrayContaining(['forest', 'water', 'multiply']));
+  const input = { ...state, residentId: 'merchant' as const,
+    selection: { place: 'forest', entity: 'water', property: 'multiply' } as const };
+  expect(previewTurn(input, config)?.recipeId).toBe('golden_tree');
+  expect(last(confirmTurn(input, config)).recipeId).toBe('golden_tree');
+  expect(last(confirmTurn(select('golden_tree'), config)).recipeId).toBe('generic');
 });

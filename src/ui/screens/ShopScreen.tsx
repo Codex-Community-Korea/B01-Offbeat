@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { getShopView } from '../../game'
 import ShopItem, { type ShopItemProps } from '../components/ShopItem'
 
 type Props = {
+  map?: ReactNode
   targets?: { id: string; title: string; createdDay: number }[]
   purchases?: ShopItemProps['id'][]
   gold: number
@@ -14,12 +15,13 @@ type Props = {
   onContinue: () => void
 }
 
-export function ShopScreen({ targets = [], purchases = [], gold, risk, fee, items, purchaseMessage, onBuy, onContinue }: Props) {
+export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee, items, purchaseMessage, onBuy, onContinue }: Props) {
   const [target, setTarget] = useState('')
   const active = targets.find(item => item.id === target) ?? targets[0]
   return (
     <main className="rum-table rum-market">
       <h1>상점</h1>
+      {map}
       <p>보유 골드 {gold.toLocaleString('ko-KR')} G · 오늘 납부액 {fee} G · 위험도 {risk}%</p>
       <div className="shop-row" role="group" aria-label="구매할 아이템">
         {items.map((item) => (

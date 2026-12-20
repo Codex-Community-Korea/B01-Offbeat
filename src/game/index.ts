@@ -23,6 +23,7 @@ export type ResidentView = {
 };
 export type KeepView = { cards: CardId[]; keptId: CardId | null };
 
+
 export { previewTurn } from './previewTurn';
 
 export { resolveDone, openShop, skipShop, goKeep, goPay, restart } from './flow';
@@ -54,7 +55,7 @@ export function getKeepView(state: GameState, config: BalanceConfig = defaultCon
 }
 
 export { getClue, loadDiscoveredRecipes, saveDiscoveredRecipes, type Clue } from './notebook';
-
 export { confirmTurn, computeTurn, getFee } from './turn';
 export { dealHand } from './dealHand';
+export { buildEndingSummary } from './endingSummary';
 export { buildRumorTextRequest } from './rumorTextContext';

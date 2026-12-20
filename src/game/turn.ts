@@ -1,3 +1,4 @@
+import { wrongPhase } from './devWarn';
 import {
   cards, residents, type BalanceConfig, type EntityId, type GameState, type PersistentRecipeId,
   type PropertyId, type ResidentId, type TurnResult,
@@ -50,14 +51,17 @@ function production(
   counts: ReturnType<typeof countRumors>, timeTree: boolean, echo: boolean, config: BalanceConfig,
 ) {
   const { golden_tree: trees, gold_eater: monsters, infinite_crystal: crystals } = counts;
-  const converted = Math.min(trees, monsters);
+  const { golden_tree, gold_eater } = config.recipes;
+  const producedGoldResource = trees * golden_tree.goldPerTree;
+  const converted = Math.min(producedGoldResource, monsters * gold_eater.goldPerMonster);
+  const producedGems = converted * gold_eater.gemsPerGold;
   const gemMultiplier = config.crystalMultiplierBase ** crystals;
   const productionMultiplier = Math.min(config.maxProductionMultiplier, Math.max(
     timeTree ? config.recipes.tree_of_time.multiplier : baseMultiplier,
     echo ? config.echoMultiplier : baseMultiplier,
   ));
-  const gold = (trees - converted) * config.goldSalePrice;
-  const gems = converted * config.gemSalePrice * gemMultiplier;
+  const gold = (producedGoldResource - converted) * config.goldSalePrice;
+  const gems = producedGems * config.gemSalePrice * gemMultiplier;
   const productionIncome = Math.floor((gold + gems) * productionMultiplier);
   const goldIncome = Math.floor(gold * productionMultiplier);
   const gemIncome = productionIncome - goldIncome;
@@ -68,7 +72,7 @@ function production(
   const comboEvents: TurnResult['comboEvents'] = [];
   if (converted) {
     comboEvents.push({ kind: 'convert', from: 'golden_tree', to: 'gold_eater', value: converted });
-    if (gemMultiplier > baseMultiplier) {
+    if (producedGems && gemMultiplier > baseMultiplier) {
       comboEvents.push({ kind: 'amplify', from: 'infinite_crystal', to: 'gold_eater', value: gemMultiplier });
     }
   }
@@ -76,7 +80,7 @@ function production(
     comboEvents.push({ kind: 'double', from: timeTree ? 'tree_of_time' : 'echo', value: productionMultiplier });
   }
   return {
-    producedGoldResource: trees, consumedGoldResource: converted, producedGems: converted,
+    producedGoldResource, consumedGoldResource: converted, producedGems,
     gemMultiplier, productionMultiplier, productionIncome, incomeBreakdown, comboEvents,
   };
 }
@@ -145,6 +149,7 @@ export function computeTurn(
 }
 
 export function confirmTurn(state: GameState, config: BalanceConfig): GameState {
+  if (state.phase !== 'select') return wrongPhase(state, 'CONFIRM');
   if (!validSelection(state)) return state;
   const outcome = state.residentId === 'child'
     ? (createRng(state.seed, state.day, 'child')() < config.residents.child.chance ? 'gold' : 'risk')

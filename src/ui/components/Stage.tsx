@@ -16,7 +16,7 @@ export function Stage({ children }: { children: ReactNode }) {
     observer.observe(outer)
     return () => observer.disconnect()
   }, [])
-  return <div ref={frame} style={{position:'fixed', inset:0, overflow:'hidden', background:'var(--desk)', display:'flex', alignItems:'center', justifyContent:'center'}}>
+  return <div ref={frame} style={{position:'fixed', inset:0, overflow:'clip', background:'var(--desk)', display:'flex', alignItems:'center', justifyContent:'center'}}>
     <div ref={canvas} style={{position:'relative', flex:'none', width:'var(--stage-width)', height:'var(--stage-height)', color:'var(--paper-light)', fontFamily:'var(--font-body)', fontSize:'var(--font-size-body)'}}>
       {children}
     </div>

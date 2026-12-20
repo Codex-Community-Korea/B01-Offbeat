@@ -1,8 +1,8 @@
 import {
-  lookupRecipe, slotsByPlace, type ActiveRumor, type BalanceConfig, type GameState,
+  slotsByPlace, type ActiveRumor, type BalanceConfig, type GameState,
   type PersistentRecipeId, type PlaceId, type ResidentId, type SlotId, type TurnResult,
 } from '../shared';
-import { dayStep, emptyRumorCounts, initialFedStreak, initialQuantity } from '../shared/recipes';
+import { dayStep, emptyRumorCounts, initialFedStreak, initialQuantity, lookupRecipeIn } from '../shared/recipes';
 
 export function countRumors(rumors: readonly ActiveRumor[]) {
   const counts: Record<PersistentRecipeId, number> = { ...emptyRumorCounts };
@@ -14,7 +14,7 @@ type Placement = Pick<TurnResult, 'recipeId' | 'genericReason' | 'newRumorId' | 
   activeRumors: ActiveRumor[];
 };
 
-const slots = {
+export const slots = {
   golden_tree: ['forest_1', 'forest_2'],
   gold_eater: ['forest_3'],
   infinite_crystal: slotsByPlace.mine,
@@ -26,7 +26,7 @@ export function placeRumor(
 ): Placement {
   const { activeRumors, day, runId } = state;
   const { place, entity, property } = cards;
-  const recipeId = lookupRecipe(place, entity, property);
+  const recipeId = lookupRecipeIn(config.recipes, place, entity, property);
   const [effectSlotId] = slotsByPlace[place as PlaceId];
   const transient = { activeRumors, effectSlotId, newRumorId: null };
   if (recipeId === 'generic') return { ...transient, recipeId, genericReason: 'not_recipe' };

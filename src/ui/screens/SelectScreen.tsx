@@ -17,11 +17,10 @@ type Props = {
   onSelectResident: (id: ResidentId) => void
   hand: ReturnType<typeof selectProps>['hand']
   onSelectCard: (id: CardId) => void
-  onRestart: () => void
   onConfirm: () => void
 }
 
-export function SelectScreen({ info, day, hand, residents, onSelectCard, onSelectResident, onRestart, onConfirm }: Props) {
+export function SelectScreen({ info, day, hand, residents, onSelectCard, onSelectResident, onConfirm }: Props) {
   const selected = hand.filter((card) => card.selected)
   const resident = residents.find((item) => item.selected)
   const complete = selected.length === cardCategories.length
@@ -66,7 +65,6 @@ export function SelectScreen({ info, day, hand, residents, onSelectCard, onSelec
       <button className="table-action confirm" type="button" disabled={!complete || !resident} onClick={onConfirm}>
         소문 확정
       </button>
-      <button className="table-action restart" type="button" onClick={onRestart}>시작 화면으로</button>
     </main>
   )
 }

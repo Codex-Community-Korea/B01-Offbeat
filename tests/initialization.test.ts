@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createGame, createRng } from './helpers/runWithInvariants';
-import { makeRunId } from '../src/game/runId';
+import { makeRunId } from '../src/app/runId';
 import { v13, type GameState } from '../src/shared';
 
 it('createGame은 전달받은 설정과 발견 기록으로 §4 필드 전체를 초기화한다', () => {

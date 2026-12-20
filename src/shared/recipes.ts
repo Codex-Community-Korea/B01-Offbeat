@@ -56,8 +56,15 @@ export const propertyEffects = {
 
 // 조합 식별만 한다. 수량 초과 판정은 마을 상태와 config를 받는 쪽에서 한다.
 export function lookupRecipe(place: CardId, entity: CardId, property: CardId): RecipeId {
+  return lookupRecipeIn(recipes, place, entity, property);
+}
+
+export function lookupRecipeIn(
+  table: Record<SpecialRecipeId, Pick<Recipe, 'cards'>>,
+  place: CardId, entity: CardId, property: CardId,
+): RecipeId {
   return specialRecipeIds.find(id => {
-    const [p, e, a] = recipes[id].cards;
+    const [p, e, a] = table[id].cards;
     return place === p && entity === e && property === a;
   }) ?? 'generic';
 }
@@ -73,3 +80,4 @@ export const noIncome = 0;
 export const noRiskChange = 0;
 export const baseMultiplier = 1;
 export const dayStep = 1;
+export const lastTurnIndex = -1;

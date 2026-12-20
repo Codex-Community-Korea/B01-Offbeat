@@ -1,3 +1,4 @@
+import { wrongPhase } from './devWarn';
 import { upgrades, type BalanceConfig, type GameState, type UpgradeId } from '../shared';
 import { purchaseStep } from '../shared/upgrades';
 import { isCollapsed } from './flow';
@@ -47,6 +48,7 @@ export function canBuy(
 export function buy(
   state: GameState, id: UpgradeId, config: BalanceConfig, targetRumorId?: string,
 ): GameState {
+  if (state.phase !== 'shop') return wrongPhase(state, 'BUY');
   if (!canBuy(state, id, config, targetRumorId)) return state;
   const purchased = {
     ...state, gold: state.gold - config.upgrades[id].price,
