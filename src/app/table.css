@@ -48,8 +48,33 @@
   color: var(--gold-light);
 }
 
+.rum-select .table-action {
+  position: absolute;
+  top: 48px;
+  right: 54px;
+  padding: 10px 20px;
+  font-size: 16px;
+}
+
+.rum-select .hand-row {
+  margin-top: 10px;
+}
+
+.resident-row {
+  display: flex;
+  gap: 88px;
+  min-height: 226px;
+}
+
+.resident-row .rum-resident small {
+  width: 174px;
+  font-size: 14px;
+  color: var(--paper-light);
+  text-wrap: balance;
+}
+
 .rum-table [role="status"] {
-  margin: 38px 0;
+  margin: 24px 0;
   font: 28px var(--font-rumor);
 }
 
