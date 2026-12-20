@@ -7,8 +7,8 @@ import '../../styles/assets.css'
 const names:Record<string,string>={...cards,...recipes,merchant:'상인',priest:'사제',child:'아이','map-base':'마을 지도'}
 const cardIDs:readonly string[]=groups.cards.ids
 type Key=AssetKey|'obj-generic'
-type AssetImageProps = { asset: Key; fallback?: 'rumor-note' }
-function Slot({asset, fallback}:AssetImageProps){
+type AssetImageProps = { asset: Key; animation?: string; fallback?: 'rumor-note' }
+function Slot({asset, fallback, animation}:AssetImageProps){
   const [status,setStatus]=useState<'loading'|'ready'|'missing'>(asset==='obj-generic'?'missing':'loading')
   const id=asset.replace(/^(obj|card|resident)-/,'')
   const name=names[id]
@@ -22,9 +22,12 @@ function Slot({asset, fallback}:AssetImageProps){
       {kind==='obj'&&<b>{name[0]}</b>}
     </>)}
     {asset!=='obj-generic'&&status!=='missing'&&<img alt="" src={manifest[asset]} onLoad={()=>setStatus('ready')} onError={()=>setStatus('missing')} style={{visibility:status==='ready'?'visible':'hidden'}}/>}
+    {animation && <img key={animation} alt="" src={animation} style={{visibility:'hidden'}}
+      onLoad={event => { event.currentTarget.style.visibility = 'visible' }}
+      onError={event => { event.currentTarget.style.visibility = 'hidden' }}/> }
   </span>
 }
-export function AssetImage({asset, fallback}:AssetImageProps){return <Slot key={asset} asset={asset} fallback={fallback}/>}
+export function AssetImage({asset, fallback, animation}:AssetImageProps){return <Slot key={asset} asset={asset} fallback={fallback} animation={animation}/>}
 export default AssetImage
 
 function RumorSlip() {
