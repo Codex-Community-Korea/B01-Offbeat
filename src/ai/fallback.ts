@@ -1,63 +1,62 @@
-// 서버와 브라우저에서 함께 사용한다. 조합 판정은 게임에서 받은 recipeId를 따른다.
-// src/shared 설정이 합쳐지면 카드 이름과 ID 타입은 그쪽에서 가져온다.
-export const places = { forest: '숲', mine: '광산', well: '우물', market: '시장', tower: '탑' } as const
-export const entities = { gold: '황금', monster: '괴물', gem: '보석', water: '물', ancient_tree: '고목' } as const
+import { cardIds } from '../shared/ids.ts'
+import type { CardCategory, PlaceId, PropertyId, RecipeId, ResidentId, SpecialRecipeId } from '../shared/ids.ts'
+import { cards as cardCatalog } from '../shared/cards.ts'
+import { recipes } from '../shared/recipes.ts'
+import type { RumorCards, TodayResult } from '../shared/ai.ts'
+
+function cardNames<C extends CardCategory>(category: C) {
+  const entries = cardIds[category].map(id => [id, cardCatalog[id].name])
+  return Object.fromEntries(entries) as Record<typeof cardIds[C][number], string>
+}
+
+export const places = cardNames('place')
+export const entities = cardNames('entity')
 export const properties = {
   multiply: '눈 깜짝할 새 불어난다더라.',
   greed: '주변의 귀한 것들을 모조리 끌어당긴대.',
   duplicate: '거울에 비친 것처럼 똑같은 모습으로 또 나타난대.',
   heal: '지친 사람들의 기운을 북돋운다더라.',
   curse: '밤마다 불길한 그림자를 드리운대.',
-} as const
+} as const satisfies Record<PropertyId, string>
 
 export const special = {
   golden_tree: {
-    rumorTitle: '황금 나무',
+    rumorTitle: recipes.golden_tree.name,
     rumorText: '숲에서 잎사귀 대신 금화가 돋아난대. 아침마다 가지가 무거워진다더라.',
     eventDescription: '숲길을 따라 황금빛 가지가 고개를 숙였다.',
   },
   gold_eater: {
-    rumorTitle: '황금 포식자',
+    rumorTitle: recipes.gold_eater.name,
     rumorText: '숲에 사는 괴물이 황금을 삼키면 이빨 사이로 보석이 굴러 나온대.',
     eventDescription: '덤불 너머로 금빛 송곳니가 번뜩였다.',
   },
   infinite_crystal: {
-    rumorTitle: '무한 수정',
+    rumorTitle: recipes.infinite_crystal.name,
     rumorText: '광산에 돋은 수정에 보석을 비추면 상인들이 앞다퉈 값을 올려 부른대.',
     eventDescription: '광산 벽을 뚫고 투명한 수정이 피어났다.',
   },
   sacred_well: {
-    rumorTitle: '신성한 우물',
+    rumorTitle: recipes.sacred_well.name,
     rumorText: '우물가에서 맑은 물소리를 들으면 서로를 의심하던 마음이 누그러진대.',
     eventDescription: '우물가에 둘러앉은 이들의 표정이 한결 부드러워졌다.',
   },
   cursed_market: {
-    rumorTitle: '저주받은 시장',
+    rumorTitle: recipes.cursed_market.name,
     rumorText: '시장에 검은 금화가 쏟아진대. 내일은 장사꾼들이 문을 걸어 잠근다더라.',
     eventDescription: '좌판마다 낯선 금화가 쌓이자 상인들이 눈치를 살폈다.',
   },
   tree_of_time: {
-    rumorTitle: '시간의 나무',
+    rumorTitle: recipes.tree_of_time.name,
     rumorText: '탑 위 고목의 그림자가 거꾸로 돌면 오늘의 수확이 되풀이된대.',
     eventDescription: '해가 지기 전 탑의 그림자가 아침으로 되돌아갔다.',
   },
-} as const
+} as const satisfies Record<SpecialRecipeId, { rumorTitle: string; rumorText: string; eventDescription: string }>
 
-type Cards = {
-  place: keyof typeof places
-  entity: keyof typeof entities
-  property: keyof typeof properties
-}
 type Rumor = {
-  recipeId: keyof typeof special | 'generic'
-  cards: Cards
+  recipeId: RecipeId
+  cards: RumorCards
   risk?: number
 }
-type Result = {
-  income: 'high' | 'normal' | 'low'
-  riskChange: 'up' | 'same' | 'down'
-}
-type Resident = 'merchant' | 'priest' | 'child'
 
 function subject(name: string) {
   const last = name.charCodeAt(name.length - 1) - 0xac00
@@ -104,9 +103,9 @@ export const reactions = {
     same: '내일은 내가 먼저 해 볼래',
     down: '다들 이제 마음이 놓이나 봐',
   },
-} as const
+} as const satisfies Record<ResidentId, Record<TodayResult['income'] | TodayResult['riskChange'], string>>
 
-export function getRumorFallback(input: Rumor & { residentId: Resident; todayResult: Result }) {
+export function getRumorFallback(input: Rumor & { residentId: ResidentId; todayResult: TodayResult }) {
   const lines = reactions[input.residentId]
   const { income, riskChange } = input.todayResult
   const child = input.residentId === 'child'
@@ -115,7 +114,7 @@ export function getRumorFallback(input: Rumor & { residentId: Resident; todayRes
   return { ...getRumorPreview(input), residentDialogue, source: 'fallback' as const }
 }
 
-export function getClueFallback(place: Cards['place'] | null): string {
+export function getClueFallback(place: PlaceId | null): string {
   return place === null
     ? '오늘은 새로운 특수 소문이 없습니다.'
     : `오늘 손패에 ${places[place]}의 소문이 숨어 있습니다.`

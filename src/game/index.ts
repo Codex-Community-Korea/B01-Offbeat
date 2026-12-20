@@ -100,3 +100,4 @@ export function canBuy(
 
 export { confirmTurn, computeTurn, getFee } from './turn';
 export { dealHand } from './dealHand';
+export { buildRumorTextRequest } from './rumorTextContext';
