@@ -11,7 +11,7 @@
 .village-name{position:absolute;transform:translate(-50%,-50%);padding:2px 6px;font:900 18px var(--font-title);color:var(--ink-dark);text-shadow:0 0 3px var(--paper-light),0 0 5px var(--paper-light);background:none;border:none;cursor:pointer}
 .village-name[aria-pressed=true],.village-name:hover{background:var(--paper-light);outline:2px dashed var(--wax);outline-offset:3px;color:var(--wax);filter:var(--glow);z-index:2}
 .village-objects .rum-object{pointer-events:auto;width:max-content;max-width:150px}
-.village-objects .rum-object > .object-caption{display:block;white-space:nowrap;max-width:138px;overflow:hidden;text-overflow:ellipsis}
+.village-objects .rum-object > .object-caption{display:block;white-space:normal;max-width:138px;word-break:keep-all;line-height:16px}
 .village-objects .rum-object:hover{z-index:1}
 
 /* 슬롯은 그림의 바닥 중심을 가리킨다. 설명은 그 아래에 띄운다. */

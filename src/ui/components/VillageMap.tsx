@@ -6,7 +6,7 @@ import {cards} from './labels'
 import {mapSlots,type SlotId,type SlotPositions} from '../../data/mapSlots'
 import '../../styles/village.css'
 
-const labels={forest:[69,300],mine:[805,226],well:[495,284],market:[642,330],tower:[893,81]}
+const labels={forest:[110,350],mine:[780,201],well:[495,316],market:[642,360],tower:[908,65]}
 export type PlaceId=keyof typeof labels
 export type VillageObject=Omit<MapObjectProps,'x'|'y'> & {slotId:SlotId}
 export interface VillageMapProps {
@@ -35,7 +35,7 @@ export function VillageMap({availablePlaces,slots=mapSlots,objects=[],selectedPl
         <button type="button" className="village-name" key={id} style={{left:labels[id][0],top:labels[id][1]}}
           disabled={availablePlaces && !availablePlaces.includes(id)} aria-pressed={selectedPlace===id} onClick={e=>{e.stopPropagation();onSelectPlace?.(id)}}>{cards[id]}</button>)}
       <div className="village-objects">
-        {objects.map(({slotId,...props})=><MapObject key={slotId + props.state} {...props} x={slots[slotId].x*10 + (props.state==='effect' && objects.some(o => o.slotId===slotId && o.state!=='effect') ? 84 : 0)} y={slots[slotId].y*4.52}/>)}
+        {objects.map(({slotId,...props})=><MapObject key={slotId + props.state} {...props} x={slots[slotId].x*10 + (props.state==='effect' && objects.some(o => o.slotId===slotId && o.state!=='effect') ? (slotId==="well_1" ? -160 : 160) : 0)} y={slots[slotId].y*4.52}/>)}
       </div>
       {children}
     </div>
