@@ -8,7 +8,7 @@ import { StoryIntro } from '../ui/components/StoryIntro'
 import { MotionPreference, useReducedMotion } from '../ui/components/Presentation'
 
 type Props = {
-  sound: { volume: number; onVolume: (value: number) => void }
+  sound: { onSpeech?: () => void; onBook?: (fresh: boolean) => void; onClosePanel?: () => void; volume: number; onVolume: (value: number) => void }
   children: ReactNode
   phase: GameState['phase']
   risk: number
@@ -20,9 +20,9 @@ type Props = {
 }
 
 export function GameMenu({ risk, sound, children, phase, day, notebook, clue, onStart, onRestart }: Props) {
-  const music=useGameMusic(phase,risk)
   const [unfoldSelection,setUnfoldSelection]=useState(false)
   const [panel, setPanel] = useState<'pause' | 'tutorial' | 'intro' | null>(null)
+  const music = useGameMusic(phase, risk, panel === 'intro')
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const systemReduced=useReducedMotion()
   const effectiveReduced=reduced||systemReduced
@@ -74,6 +74,7 @@ export function GameMenu({ risk, sound, children, phase, day, notebook, clue, on
 
   function resume() {
     if(closeTimer.current!==undefined)return
+    sound.onClosePanel?.()
     function done(){
       closeTimer.current=undefined
       setClosing(false)
@@ -87,6 +88,7 @@ export function GameMenu({ risk, sound, children, phase, day, notebook, clue, on
 
   function openNotebook(){
     if(book.current?.open)return
+    sound.onBook?.(!!pendingDiscovery.current)
     setHighlight(pendingDiscovery.current)
     pendingDiscovery.current=undefined
     setBookClosing(false)
@@ -135,7 +137,7 @@ export function GameMenu({ risk, sound, children, phase, day, notebook, clue, on
         <span className="parchment-roll parchment-roll-right"/>
       </div>}
       {panel === 'intro' && (
-        <StoryIntro reducedMotion={effectiveReduced} onComplete={() => {
+        <StoryIntro onSpeech={sound.onSpeech} reducedMotion={effectiveReduced} onComplete={() => {
           setPanel(null)
           startGame()
         }}/>

@@ -1,8 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { GameState } from '../shared'
 
 const levels = { card_select: .45, card_combine: .31, rumor_create: .27,
-  gold_gain: .33, risk_up: .23, success: .34, failure: .34 }
+  gold_gain: .33, risk_up: .23, success: .34, failure: .34,
+  card_shuffle: .24, map_unfold: .26, special_rumor: .29, shop_buy: .39,
+  day_start: .22, payment_stamp: .34, risk_down: .32, card_deselect: .38,
+  notebook_open: .33, quill_write: .29, npc_tick: .21, village_murmur: .17,
+  danger_heartbeat: .34, village_collapse: .31, shop_enter: .31,
+  settlement_scroll: .25, ui_hover: .18, ui_click: .31, ui_invalid: .32, ui_close: .28,
+}
 type Sample = keyof typeof levels
 // Short, softly attacked notes leave the longer recorded effects in the foreground.
 const notes = {
@@ -21,36 +27,40 @@ export function gameSounds(old: GameState, state: GameState): SoundEvent[] {
   if (old.runId !== state.runId || state.phase === 'title') return []
   if (state.ending) {
     if (old.ending) return []
-    return state.ending === 'success' ? [['stamp'], ['success', 160]] : [[state.ending], ['failure', 180]]
+    if (state.ending === 'success') return [['payment_stamp'], ['success', 260]]
+    if (state.ending === 'collapse') return [['village_collapse'], ['failure', 820]]
+    return [['bankruptcy'], ['failure', 240]]
   }
   if (state.history.length > old.history.length) {
     const turn = state.history.at(-1)!
-    const cues: SoundEvent[] = [['rumor_create', 250]]
-    if (turn.firstDiscovery) cues.push(['discovery', 460])
-    else if (turn.growthEvents.length) cues.push(['growth', 460])
-    else if (turn.comboEvents.length) cues.push(['chain', 460])
+    const cues: SoundEvent[] = [['rumor_create', 210]]
+    if (turn.firstDiscovery) cues.push(['special_rumor', 430])
+    else if (turn.growthEvents.length || turn.comboEvents.length) cues.push(['village_murmur', 440])
     if (state.gold > old.gold) cues.push(['gold_gain', 780])
-    if (state.risk > old.risk) cues.push(['risk_up', 1100])
-    if (state.risk < old.risk) cues.push(['relief', 1100])
+    if (old.risk < 80 && state.risk >= 80) cues.push(['danger_heartbeat', 1020])
+    else if (state.risk > old.risk) cues.push(['risk_up', 1020])
+    else if (state.risk < old.risk) cues.push(['risk_down', 1020])
     return cues
   }
   if (old.phase !== state.phase) {
     switch (state.phase) {
-      case 'select': return old.phase === 'payment' ? [['stamp'], ['deal', 180]] : [['deal']]
-      case 'shop': return [['shop']]
-      case 'payment': return [[state.gold < state.history.at(-1)!.fee ? 'warning' : 'stamp']]
+      case 'select': return old.phase === 'payment'
+        ? [['payment_stamp'], ['day_start', 270], ['card_shuffle', 850]]
+        : [['map_unfold'], ['card_shuffle', 510]]
+      case 'shop': return [['shop_enter']]
+      case 'payment': return state.gold < state.history.at(-1)!.fee ? [['ui_invalid']] : []
     }
   }
   if (state.phase === 'select') {
     const key = (['place','entity','property'] as const).find(k => state.selection[k] !== old.selection[k])
     if (key) {
-      if (!state.selection[key]) return [['back']]
+      if (!state.selection[key]) return [['card_deselect']]
       return Object.values(state.selection).every(Boolean) ? [['card_select'], ['ready', 85]] : [['card_select']]
     }
     if (old.residentId !== state.residentId) return [[state.residentId ?? 'back']]
   }
   if (state.phase === 'shop' && state.shopPurchases.length > old.shopPurchases.length)
-    return state.shopPurchases.at(-1) === 'oblivion' ? [['buy'], ['remove', 170]] : [['buy'], ['gold_gain', 140]]
+    return state.shopPurchases.at(-1) === 'oblivion' ? [['shop_buy'], ['remove', 330]] : [['shop_buy']]
   return []
 }
 
@@ -71,6 +81,11 @@ const pending = new Set<Sample>()
 const fallback: Record<Sample, keyof typeof notes> = {
   card_select: 'tick', card_combine: 'ready', rumor_create: 'chain',
   gold_gain: 'buy', risk_up: 'warning', success: 'discovery', failure: 'collapse',
+  card_shuffle: 'deal', map_unfold: 'open', special_rumor: 'discovery', shop_buy: 'buy',
+  day_start: 'open', payment_stamp: 'stamp', risk_down: 'relief', card_deselect: 'back',
+  notebook_open: 'open', quill_write: 'tick', npc_tick: 'tick', village_murmur: 'chain',
+  danger_heartbeat: 'warning', village_collapse: 'collapse', shop_enter: 'shop',
+  settlement_scroll: 'open', ui_hover: 'tick', ui_click: 'tick', ui_invalid: 'warning', ui_close: 'back',
 }
 
 // Cache decoded clips across remounts. A late download must never replay a stale cue.
@@ -211,7 +226,7 @@ function createPlayer(initial: number) {
   return { play, unlock, stop, setVolume, dispose() { stop(); void ctx?.close() } }
 }
 
-export function useGameSfx(state: GameState) {
+export function useGameSfx(state: GameState, revealing = false) {
   const previous = useRef(state)
   const player = useRef<ReturnType<typeof createPlayer> | null>(null)
   const [volume, setVolume] = useState(initialVolume)
@@ -223,21 +238,30 @@ export function useGameSfx(state: GameState) {
     function interact(e: Event) {
       const el = e.target
       if (!(el instanceof Element) || !el.closest('.game-stage')) return
-      if (e.type === 'pointerdown' || e.type === 'keydown') return audio.unlock()
-      if (e.type === 'close') return audio.play('back')
-      if (e.type === 'change' && el.matches('select,input[type=checkbox]')) return audio.play('tick')
+      if (e.type === 'pointerdown' || e.type === 'keydown') {
+        audio.unlock()
+        if (e.type === 'pointerdown' && el.closest('button:disabled') &&
+            !el.closest('[inert], .story-intro')) audio.play('ui_invalid')
+        return
+      }
+      if (e.type === 'close') {
+        if (el.matches('.game-notebook')) audio.stop()
+        return audio.play('ui_close')
+      }
+      if (e.type === 'change' && el.matches('select,input[type=checkbox]')) return audio.play('ui_click')
       const button = el.closest('button:enabled')
       if (!button) return
       if (e.type === 'pointerover' || e.type === 'focusin') {
         if (e instanceof MouseEvent && e.relatedTarget instanceof Node && button.contains(e.relatedTarget)) return
         if (performance.now() - lastTick < 140 || (e.type === 'focusin' && !button.matches(':focus-visible'))) return
         lastTick = performance.now()
-        audio.play('tick')
+        audio.play('ui_hover')
       } else if (e.type === 'click') {
-        if (button.matches('.s03-confirm') && document.querySelector('.rum-warning[open]')) audio.play('warning')
-        else if (button.matches('.pause-open')) { audio.stop(); audio.play('open') }
-        else if (button.matches('.map-open,.notebook-open,.lv-link')) audio.play('open')
-        else if (button.closest('.screen-pause,.tutorial-layer')) audio.play('tick')
+        if (button.matches('.s03-confirm') && document.querySelector('.rum-warning[open]')) audio.play('ui_invalid')
+        else if (button.matches('.pause-open')) { audio.stop(); audio.play('ui_click') }
+        else if (button.matches('.map-open')) audio.play('open')
+        else if (!document.querySelector('.game-notebook[open]') &&
+          button.closest('.screen-pause,.tutorial-layer,.story-intro,.lv-link')) audio.play('ui_click')
       }
     }
     const events = ['pointerdown','keydown','pointerover','focusin','change','click','close']
@@ -257,12 +281,23 @@ export function useGameSfx(state: GameState) {
     if ((old.phase !== state.phase && state.phase !== 'settlement') || old.runId !== state.runId) player.current?.stop()
     for (const [cue, delay] of gameSounds(old, state)) player.current?.play(cue, delay)
   }, [state])
+  // Show the ledger only once, after the reveal animation or its skip.
+  const ledgerVisible = state.phase === 'settlement' && !revealing
+  useEffect(() => {
+    if (ledgerVisible) player.current?.play('settlement_scroll')
+  }, [ledgerVisible])
+  const onSpeech = useCallback(() => player.current?.play('npc_tick'), [])
+  const onBook = useCallback((fresh: boolean) => {
+    player.current?.play('notebook_open')
+    if (fresh) player.current?.play('quill_write', 820)
+  }, [])
+  const onClosePanel = useCallback(() => player.current?.play('ui_close'), [])
   function playCombination() {
     // Start before the settlement render. The warning dialog calls this only after acceptance.
     player.current?.stop()
     player.current?.play('card_combine')
   }
-  return { volume, playCombination, onVolume(value: number) {
+  return { volume, playCombination, onSpeech, onBook, onClosePanel, onVolume(value: number) {
     setVolume(value)
     player.current?.setVolume(value)
     try { localStorage.setItem(volumeKey, String(value)) } catch { /* Session only. */ }
