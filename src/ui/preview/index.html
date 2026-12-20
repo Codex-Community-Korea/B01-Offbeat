@@ -9,6 +9,7 @@
   <div id="root"></div>
   <script type="module">
     if (new URLSearchParams(location.search).has("slots")) import("./Slots.tsx")
+    else if (new URLSearchParams(location.search).has("screens")) import("./Screens.tsx")
     else import("./Parts.tsx")
   </script>
 </body>
