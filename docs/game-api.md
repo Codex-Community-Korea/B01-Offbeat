@@ -6,8 +6,8 @@
 
 - **호출 수정 필요** — `attachTurnText(state, day, text)`에 요청 당시의 runId를 추가해 `attachTurnText(state, runId, day, text)`로 호출한다. 응답이 도착한 시점의 새 실행 ID를 넣으면 이전 응답을 걸러낼 수 없다.
 - **기존 호출 호환** — `resolveDone(state, config?)`는 config 생략 가능. `restart(state, runId, seed, config = defaultConfig)`는 실험용 설정을 네 번째 인자로 받는다. RESTART 이벤트에는 runId와 seed만 보낸다.
-- **호출 방식 추가** — `getKeepView(state)`는 기본 설정을 사용한다. 기존 `getKeepView(state, config)`도 유지한다. `getClue(state)`와 기존 `getClue(hand, discovered)`를 모두 지원한다. 실험 설정은 두 번째 인자로 전달한다.
-- **계약 유지** — `canBuy`는 boolean이다. 사유는 `getShopView`에서 읽는다. `getHandView`와 `getResidentViews`는 같은 타입으로 실제 화면 데이터를 반환한다. reduce와 GameEvent는 변경이 없다.
+- **호출 방식 추가** — `getClue(state)`와 기존 `getClue(hand, discovered)`를 모두 지원한다. 실험 설정은 두 번째 인자로 전달한다.
+- **계약 유지** — `canBuy`는 boolean이다. 사유는 `getShopView`에서 읽는다. `getHandView`와 `getResidentViews`는 같은 타입으로 실제 화면 데이터를 반환한다.
 
 ## 조여언용 화면 연결
 
@@ -42,15 +42,13 @@ export function useGame(runId: string, seed: number) {
 | CONFIRM | select | 유효한 세 장과 주민이 있으면 history에 기록하고 resolving |
 | RESOLVE_DONE | resolving | AI 응답과 무관하게 settlement |
 | OPEN_SHOP | settlement | shop. 기본 마지막 날은 상태 유지 |
-| SKIP_SHOP | settlement | keep. 마지막 날은 payment |
+| SKIP_SHOP | settlement | payment |
 | BUY { id: UpgradeId, targetRumorId?: string } | shop | 구매 후 shop 유지. 망각은 활성 소문 ID 필수 |
-| GO_KEEP | shop | keep. 마지막 날은 payment |
-| KEEP_CARD { id: CardId 또는 null } | keep | 보관 카드 지정 또는 해제 |
-| GO_PAY | keep | payment |
+| GO_PAY | shop | payment |
 | PAY | payment | 다음 날 select 또는 ending. 잔액 부족 시 bankruptcy, 마지막 납부 성공 시 success |
 | RESTART { runId: string, seed: number } | 전체 | 발견 목록과 설명만 유지하고 title |
 
-**붕괴일**에도 CONFIRM → resolving → RESOLVE_DONE → settlement 순으로 정산 화면을 보여 준다. 붕괴일에도 당일 수익을 한 번 지급한다(`goldAfterIncome = goldBefore + totalIncome`). 붕괴는 파산과 탈출보다 우선하며 먹이 판정·증식·상점·보관·납부를 생략한다. 엔딩의 최종 잔액, 누적 수익과 최고 연쇄 후보에 붕괴일을 포함한다. 정산의 ‘다음’ 버튼이 OPEN_SHOP 또는 SKIP_SHOP을 보내면 즉시 ending으로 이동하고 ending 값은 collapse다. 이때 GO_KEEP와 GO_PAY도 동일하게 종료한다. 마지막 날 생략 규칙보다 붕괴가 우선이다.
+**붕괴일**에도 CONFIRM → resolving → RESOLVE_DONE → settlement 순으로 정산 화면을 보여 준다. 붕괴일에도 당일 수익을 한 번 지급한다(`goldAfterIncome = goldBefore + totalIncome`). 붕괴는 파산과 탈출보다 우선하며 먹이 판정·증식·상점·납부를 생략한다. 엔딩의 최종 잔액, 누적 수익과 최고 연쇄 후보에 붕괴일을 포함한다. 정산의 ‘다음’ 버튼이 OPEN_SHOP 또는 SKIP_SHOP을 보내면 즉시 ending으로 이동하고 ending 값은 collapse다. 이때 GO_PAY도 동일하게 종료한다. 마지막 날 생략 규칙보다 붕괴가 우선이다.
 
 **거부 처리**는 유효하지 않은 phase에서 기존 state 참조를 유지하며 reason을 생략한다. 선택 함수와 reduce는 손패 밖 카드, 금지 장소, 사제 제한에 reason을 반환한다. 사제를 고른 뒤 황금을 선택하면 카드 선택은 반영하고 사제를 해제하며 사유도 반환한다. 따라서 reason이 있어도 반환된 state를 사용한다. BUY 등 나머지 이벤트는 사유를 반환하지 않는다.
 
@@ -81,10 +79,7 @@ export function useGame(runId: string, seed: number) {
 | `getShopView(state, config)` | ShopItemView[] | shop |
 | `canBuy(state, id: UpgradeId, config, targetRumorId?: string)` | boolean | shop |
 | `buy(state, id: UpgradeId, config, targetRumorId?: string)` | GameState | shop, 망각은 대상 필수 |
-| `goKeep(state, config)` | GameState | shop |
-| `getKeepView(state, config = defaultConfig)` | KeepView | keep |
-| `keepCard(state, id: CardId 또는 null, config)` | GameState | keep |
-| `goPay(state, config)` | GameState | keep |
+| `goPay(state, config)` | GameState | shop |
 | `pay(state, config)` | GameState | payment |
 | `getFee(state, config)` | number | 현재 일자 HUD·정산·상점·납부 |
 | `reduce(state, event: GameEvent, config)` | ReduceResult | §5 이벤트별 phase |
@@ -107,10 +102,9 @@ finalGold는 실제 잔액이고 totalIncome은 납부·구매 차감 전 지급
 
 | 타입 | 필드 | 화면에 적용하는 방법 |
 | --- | --- | --- |
-| HandCardView | id: CardId, state | 손패 순서 유지. select 밖은 locked, 선택한 카드는 selected, 보관 카드는 kept, 나머지는 default. 앞 조건부터 적용한다. |
+| HandCardView | id: CardId, state | 손패 순서 유지. select 밖은 locked, 선택한 카드는 selected, 나머지는 default. 앞 조건부터 적용한다. |
 | ResidentView | id: ResidentId, state, effectText: string, reason?: string | select 밖은 disabled. select 안에서는 selectResident의 거부 사유가 있으면 disabled와 같은 reason을 표시하고 나머지는 selected 또는 default다. 효과 문구는 전달한 config를 사용한다. |
 | ShopItemView | id: UpgradeId, state, reason?: string | available은 구매 가능, owned는 이미 보유, sold는 한도·대상 부재·구매 불가 시점, insufficient는 구매 후 납부액 부족이다. shop 밖에서는 sold다. |
-| KeepView | cards: CardId[], keptId: CardId 또는 null | cards는 오늘 쓰지 않은 보관 가능 카드다. keep 밖이나 마지막 날은 빈 배열이다. keptId는 현재 storedCard다. |
 
 상점의 세 함수는 같은 상품 판정을 사용한다. 망각은 활성 소문이 없으면 sold다. available이면 대상 선택 창을 열 수 있다. `canBuy(state, 'oblivion', config, targetRumorId)`는 대상이 없거나 이미 사라졌으면 false다. `buy`는 실행 시 canBuy로 최종 검증하고 실패하면 원래 상태를 반환한다. HUD 납부액은 모든 phase에서 `getFee(state, config)`로 읽는다.
 
@@ -118,7 +112,7 @@ finalGold는 실제 잔액이고 totalIncome은 납부·구매 차감 전 지급
 
 `RngPurpose`는 `'hand' | 'child'`다. 같은 날짜와 용도에서 같은 인덱스는 같은 값을 반환한다. 인덱스를 생략하면 첫 값이다.
 
-명세서 §6-1의 `dealHand(state, rng)` 대신 `dealHand(state, config)`를 사용한다. 지급할 날짜의 상태를 전달하면 내부에서 `createRng(state.seed, state.day, 'hand')`를 생성한다. 반환 순서는 장소·대상·속성이다. 보관 카드와 금지 장소를 반영한 뒤 2일차부터 유용한 특수 조합이 있는 손패, 가능한 특수 조합이 있는 손패, 전체 손패 순으로 첫 비어 있지 않은 집합에서 균등 추첨한다. 보관 카드와 금지 장소가 같아 손패가 존재하지 않는 등 조건이 모순되면 RangeError가 발생한다.
+명세서 §6-1의 `dealHand(state, rng)` 대신 `dealHand(state, config)`를 사용한다. 지급할 날짜의 상태를 전달하면 내부에서 `createRng(state.seed, state.day, 'hand')`를 생성한다. 반환 순서는 장소·대상·속성이다. 금지 장소를 반영한 뒤 2일차부터 유용한 특수 조합이 있는 손패, 가능한 특수 조합이 있는 손패, 전체 손패 순으로 첫 비어 있지 않은 집합에서 균등 추첨한다. 조건에 맞는 손패가 존재하지 않으면 RangeError가 발생한다.
 
 ## 정산 계산
 
@@ -136,11 +130,11 @@ D17은 나무 수 T ≥ 괴물 수 M일 때만 무리 전체의 공급을 인정
 
 ## 연결 시 주의 사항
 
-- [reduce](../src/game/reduce.ts)는 GameEvent 13종만 받는다. 조회 함수는 직접 호출한다. `attachTurnText`는 앱의 별도 액션에서 호출해 반환 상태를 저장한다. turnTexts[day]에 응답을 저장하고 그날 생성한 활성 소문의 빈 설명을 eventDescription으로 채운다. 수첩은 아래의 최초 발견 규칙을 따른다. 호출 측에서 응답의 runId와 requestId를 검증한다.
+- [reduce](../src/game/reduce.ts)는 GameEvent 11종만 받는다. 조회 함수는 직접 호출한다. `attachTurnText`는 앱의 별도 액션에서 호출해 반환 상태를 저장한다. turnTexts[day]에 응답을 저장하고 그날 생성한 활성 소문의 빈 설명을 eventDescription으로 채운다. 수첩은 아래의 최초 발견 규칙을 따른다. 호출 측에서 응답의 runId와 requestId를 검증한다.
 - `Clue`는 `{ recipeId: SpecialRecipeId, place: CardId, entity: CardId, property: CardId }`이다. 앱은 getClue(state, config)를 사용한다. 기존 손패 전용 호출은 마을 정보가 없어 수량 한도와 금지 장소를 판정할 수 없다.
 - `canBuy`는 boolean을 반환한다. 망각은 유효한 대상 ID를 넘겨야 한다. 상점 표시와 한도 사유는 `getShopView`에서 읽는다.
-- 전날 보관 카드는 상점까지 유지한다. SKIP_SHOP 또는 GO_KEEP로 keep에 들어갈 때 비운다. 보관 여부를 정한 뒤 GO_PAY → PAY로 납부한다. 저주받은 시장 확정일에는 market을 보관할 수 없으며 다음 날 손패 지급 직후 금지를 해제한다.
-- 마지막 날은 SKIP_SHOP으로 바로 payment에 진입한다. skipDay7Shop이 false이면 상점에 들어갈 수 있지만 모든 구매가 차단된다. GO_KEEP 역시 payment로 이동한다.
+- 상점에서 GO_PAY, 상점 생략 시 SKIP_SHOP으로 납부 화면에 진입한다. PAY는 매일 새 손패 6장을 지급하며 저주받은 시장의 금지는 다음 날 지급 직후 해제한다.
+- 마지막 날은 SKIP_SHOP으로 바로 payment에 진입한다. skipDay7Shop이 false이면 상점에 들어갈 수 있지만 모든 구매가 차단된다. GO_PAY 역시 payment로 이동한다.
 - 응답이 도착하면 요청 당시의 runId를 `attachTurnText`에 전달한다. 이전 실행의 응답은 무시한다. 확정되지 않은 날짜 또는 전달된 requestId가 맞지 않으면 상태를 유지한다.
 
 - 기존 수첩 API와 v1 저장소 호환은 유지한다. 앱은 v2 저장소를 사용하며 pendingDescription은 저장하지 않는다. 응답 출처는 해당 턴의 firstDiscovery로 확인한다.
@@ -207,7 +201,6 @@ D17은 나무 수 T ≥ 괴물 수 M일 때만 무리 전체의 공급을 인정
   "lastResidentId": null,
   "activeRumors": [],
   "ownedGoldenTongue": false,
-  "storedCard": null,
   "bannedPlaceToday": null,
   "echoPending": false,
   "echoBought": 0,

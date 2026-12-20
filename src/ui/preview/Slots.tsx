@@ -6,7 +6,7 @@ import {mapSlots,slotIds,type SlotPositions,type SlotId} from '../../data/mapSlo
 import {cards} from '../components/labels'
 import './slots.css'
 
-const storageKey='rumor.v6.preview.slots'
+const storageKey='rumor.v9.ground.slots'
 function restore():SlotPositions{
   try{
     const saved=JSON.parse(localStorage.getItem(storageKey)??'null')

@@ -4,14 +4,14 @@ import AssetImage from './AssetImage'
 import '../../styles/parts.css'
 import type { RecipeId } from '../preview/types.tmp'
 import { recipes } from './labels'
-export type RumorNotebookProps = { discovered:{id:RecipeId;description:string}[]; clue:string }
-export function RumorNotebook({discovered,clue}: RumorNotebookProps) {
+export type RumorNotebookProps = { discovered:{id:RecipeId;description:string}[]; clue:string; highlightId?:RecipeId }
+export function RumorNotebook({discovered,clue,highlightId}: RumorNotebookProps) {
   return <article className="rum-book"><Paper shape="page"/>
     <strong>소문 수첩</strong><div>발견한 소문　<b>{discovered.length} / 6</b></div>
     <TodayClue clue={clue}/>
     {Array.from({length:6},(_,i)=>{
       const item=discovered[i]
-      return <div className="ru-slip" key={i}><Paper/>{item?<>
+      return <div className="ru-slip" key={i} data-new={Boolean(item&&item.id===highlightId)}><Paper/>{item?<>
         <span data-art={'obj-'+item.id}><AssetImage asset={`obj-${item.id}`}/></span><strong>{recipes[item.id]}</strong>
         <div>{combination[item.id].map(c=><i key={c}>{c}</i>)}</div>{notebookEffects[item.id]}
         <div className="note-description"><LedgerText value={item.description} limit={60}/></div></>:<b><i aria-hidden="true"/>???</b>}</div>

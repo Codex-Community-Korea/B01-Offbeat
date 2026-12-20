@@ -11,12 +11,10 @@ it('distinguishes card completion, deselection and resident choice', () => {
   expect(gameSounds(full, { ...full, residentId: 'child' })).toEqual([['child']])
 })
 
-it('only plays purchase and keep sounds for changed state', () => {
+it('only plays purchase sounds for changed state', () => {
   const shop: GameState = { ...state, phase: 'shop' }
   expect(gameSounds(shop, { ...shop })).toEqual([])
   expect(gameSounds(shop, { ...shop, shopPurchases: ['oblivion'] })[1][0]).toBe('remove')
-  const keep: GameState = { ...state, phase: 'keep' }
-  expect(gameSounds(keep, { ...keep, storedCard: 'gold' })).toEqual([['keep']])
 })
 
 it.each(['success','bankruptcy','collapse'] as const)('plays %s once, including late text updates', ending => {

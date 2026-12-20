@@ -1,6 +1,5 @@
 import type { CardId, TurnPreview, TurnResult, TurnText, RecipeId } from './types.tmp'
 export const hand: CardId[] = ['mine','tower','gem','ancient_tree','duplicate','curse']
-export const unused: CardId[] = ['tower','ancient_tree','curse']
 export const clue = '오늘 손패에 광산의 소문이 숨어 있습니다.'
 export const discovered: {id:RecipeId; description:string}[] = [
   {id:'golden_tree',description:'황금 생산'},
@@ -26,6 +25,6 @@ export const text:TurnText = {
   rumorTitle:'무한 수정', rumorText:'광산의 보석이 밤새 늘어났대요.',
   residentDialogue:'내일은 더 큰 저울이 필요하겠군.', eventDescription:'수정이 보석의 빛을 증폭했습니다.', source:'ai'
 }
-export const day3 = {hand,unused,clue,discovered,result,preview,text,afterPayment:974,keptId:'ancient_tree',
+export const day3 = {hand,clue,discovered,result,preview,text,afterPayment:974,
   before:['forest_1','forest_3'],after:['forest_1','forest_3','mine_1'],
   child:{a:{income:832,riskAfter:37},b:{income:640,riskAfter:47},chance:0.5}} as const

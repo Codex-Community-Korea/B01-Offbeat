@@ -1,6 +1,5 @@
-import { defaultConfig, residents } from '../shared';
+import { residents } from '../shared';
 import { selectResident } from './selection';
-import { keepableCards } from './payment';
 import type {
   BalanceConfig, CardId, GameState, ResidentId,
 } from '../shared';
@@ -13,7 +12,7 @@ export { reduce, type ReduceResult } from './reduce';
 
 export type HandCardView = {
   id: CardId;
-  state: 'default' | 'selected' | 'locked' | 'kept';
+  state: 'default' | 'selected' | 'locked';
 };
 export type ResidentView = {
   id: ResidentId;
@@ -21,14 +20,13 @@ export type ResidentView = {
   effectText: string;
   reason?: string;
 };
-export type KeepView = { cards: CardId[]; keptId: CardId | null };
 
 
 export { previewTurn } from './previewTurn';
 
-export { resolveDone, openShop, skipShop, goKeep, goPay, restart } from './flow';
+export { resolveDone, openShop, skipShop, goPay, restart } from './flow';
 export { buy, canBuy, getGoldAfterPurchase, getShopView, type ShopItemView } from './shop';
-export { keepCard, pay } from './payment';
+export { pay } from './payment';
 export { attachTurnText } from './turnText';
 
 export function getHandView(state: GameState): HandCardView[] {
@@ -36,7 +34,7 @@ export function getHandView(state: GameState): HandCardView[] {
   return state.hand.map(id => {
     if (state.phase !== 'select') return { id, state: 'locked' };
     if (selected.includes(id)) return { id, state: 'selected' };
-    return { id, state: id === state.storedCard ? 'kept' : 'default' };
+    return { id, state: 'default' };
   });
 }
 
@@ -48,10 +46,6 @@ export function getResidentViews(state: GameState, config: BalanceConfig): Resid
     if (reason) return { ...view, state: 'disabled', reason };
     return { ...view, state: id === state.residentId ? 'selected' : 'default' };
   });
-}
-
-export function getKeepView(state: GameState, config: BalanceConfig = defaultConfig): KeepView {
-  return { cards: keepableCards(state, config), keptId: state.storedCard };
 }
 
 export { getClue, loadDiscoveredRecipes, saveDiscoveredRecipes, type Clue } from './notebook';

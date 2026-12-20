@@ -79,8 +79,8 @@ test.each([
     expect(settlement.phase).toBe('settlement');
     const skipped = reduce(settlement, { type: 'SKIP_SHOP' }, config).state;
     const finalDay = settled.day === config.totalDays;
-    expect(skipped.phase).toBe(finalDay ? 'payment' : 'keep');
-    const payment = finalDay ? skipped : reduce(skipped, { type: 'GO_PAY' }, config).state;
+    expect(skipped.phase).toBe('payment');
+    const payment = skipped;
     expect(payment.phase).toBe('payment');
     state = reduce(payment, { type: 'PAY' }, config).state;
     expect(state).toMatchObject({ gold: after[i], risk: riskAfter, lastResidentId: residentId });

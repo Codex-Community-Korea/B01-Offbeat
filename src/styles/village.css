@@ -15,16 +15,82 @@
 .village-objects .rum-object:hover{z-index:1}
 
 /* 슬롯은 그림의 바닥 중심을 가리킨다. 설명은 그 아래에 띄운다. */
-.village-objects .rum-object{height:0;width:150px;--size:64px}
-.village-objects .rum-object[data-recipe=golden_tree]{--size:86px}
-.village-objects .rum-object[data-recipe=gold_eater]{--size:74px}
-.village-objects .rum-object[data-recipe=sacred_well]{--size:58px}
-.village-objects .rum-object[data-recipe=cursed_market]{--size:76px}
-.village-objects .rum-object[data-recipe=tree_of_time]{--size:78px}
+.village-objects .rum-object{height:0;width:94px;--size:43px}
+.village-objects .rum-object[data-recipe=golden_tree]{--size:66px}
+.village-objects .rum-object[data-recipe=gold_eater]{--size:48px}
+.village-objects .rum-object[data-recipe=sacred_well]{--size:42px}
+.village-objects .rum-object[data-recipe=cursed_market]{--size:53px}
+.village-objects .rum-object[data-recipe=tree_of_time]{--size:52px}
 .village-objects .rum-object .object-art{
   position:absolute;bottom:0;left:50%;transform:translateX(-50%);
   width:var(--size);height:var(--size);
 }
 .village-objects .rum-object[data-state=chain] .object-art{filter:var(--glow)}
 .village-objects .rum-object[data-state=removing]:before{top:calc(-1 * var(--size));z-index:1}
-.village-name:last-of-type{translate:58px 0}
+/* Small paper nameplates stay legible over the denser replacement drawing. */
+.village-name{isolation:isolate;white-space:nowrap;z-index:2}
+.village-name:not([aria-pressed=true])::before{
+  content:'';position:absolute;inset:1px -3px;z-index:-1;
+  background:color-mix(in srgb,var(--paper-light) 88%,transparent);
+  clip-path:polygon(2% 8%,23% 2%,43% 6%,67% 1%,98% 7%,96% 93%,75% 98%,53% 94%,24% 100%,1% 93%);
+}
+
+/* The V9 drawing already includes its decorative border. */
+.village-image{box-shadow:none;overflow:hidden}
+.village-reveal,.village-weather{position:absolute;pointer-events:none}
+.village-reveal{width:210px;height:160px;margin:-80px 0 0 -105px;background:radial-gradient(ellipse,#f5d99599,transparent 70%);animation:reveal-light 1.05s ease-out both}
+.village-reveal::after{content:'';position:absolute;inset:25%;background:radial-gradient(circle at 18% 58%,var(--sepia) 1px,transparent 3px),radial-gradient(circle at 36% 42%,var(--gold) 2px,transparent 4px),radial-gradient(circle at 66% 64%,var(--sepia) 2px,transparent 4px),radial-gradient(circle at 78% 23%,var(--gold) 1px,transparent 3px);animation:reveal-dust .85s ease-out both}
+@keyframes reveal-light{0%{opacity:0;transform:scale(.7)}35%{opacity:1}100%{opacity:0;transform:scale(1.25)}}
+@keyframes reveal-dust{0%{opacity:0;transform:scale(.45) translateY(8px)}30%{opacity:.75}100%{opacity:0;transform:scale(1.5) translateY(-12px)}}
+.village[data-realizing=true] .rum-object:is([data-state=new],[data-state=effect]) .object-art{transform-origin:bottom center;animation:object-emerge .72s ease-out both}
+.village[data-realizing=true] .rum-object[data-recipe=golden_tree][data-state=new] .object-art{animation:tree-emerge .72s ease-out both}
+.village[data-realizing=true] .rum-object[data-recipe=gold_eater][data-state=new] .object-art{animation:eater-leap .76s ease-out both}
+.village[data-realizing=true] .rum-object[data-state=chain] .object-art{animation:chain-response .7s ease-in-out}
+@keyframes object-emerge{0%{opacity:0;transform:translateX(-50%) scale(.65)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
+@keyframes tree-emerge{0%{opacity:0;transform:translateX(-50%) scale(.22)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
+@keyframes eater-leap{0%{opacity:0;transform:translateX(-50%) translateY(8px) scale(.65)}45%{opacity:1;transform:translateX(-50%) translateY(-13px) scale(1.03)}100%{transform:translateX(-50%)}}
+@keyframes chain-response{50%{transform:translateX(-50%) scale(1.08)}}
+.village .rum-object .asset-obj img{transform-origin:bottom center}
+.village .rum-object[data-recipe=golden_tree] .asset-obj img{animation:tree-sway 7s ease-in-out infinite}
+.village .rum-object[data-recipe=gold_eater] .asset-obj img{animation:eater-breathe 4.7s ease-in-out infinite}
+.village .rum-object[data-recipe=tree_of_time] .asset-obj img{animation:tree-sway 10s 1.2s ease-in-out infinite}
+.village .rum-object:is([data-recipe=golden_tree],[data-recipe=infinite_crystal],[data-recipe=sacred_well],[data-recipe=cursed_market]) .object-art::after{content:'';position:absolute;inset:12%;pointer-events:none;opacity:0}
+.village .rum-object[data-recipe=golden_tree] .object-art::after{background:radial-gradient(circle at 22% 50%,var(--gold-light) 1px,transparent 3px),radial-gradient(circle at 70% 25%,var(--gold) 1px,transparent 3px);animation:gold-fall 7s 1s infinite}
+.village .rum-object[data-recipe=infinite_crystal] .object-art::after{background:radial-gradient(ellipse at 50% 42%,#fff1c5b3,transparent 42%);animation:object-shimmer 6s 2s infinite}
+.village .rum-object[data-recipe=sacred_well] .object-art::after{background:radial-gradient(ellipse at 50% 70%,#c6e1df77,transparent 40%);animation:object-shimmer 8s 3s infinite}
+.village .rum-object[data-recipe=cursed_market] .object-art::after{background:radial-gradient(ellipse at 50% 65%,#783d2d66,transparent 70%);animation:object-shimmer 9s 4s infinite}
+@keyframes tree-sway{0%,100%{transform:rotate(-.7deg)}50%{transform:rotate(.7deg)}}
+@keyframes eater-breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.035)}}
+@keyframes gold-fall{0%,75%,100%{opacity:0;transform:translateY(-6px)}80%{opacity:.75}96%{transform:translateY(12px);opacity:0}}
+@keyframes object-shimmer{0%,70%,100%{opacity:0;transform:scale(.8)}83%{opacity:.8;transform:scale(1)}}
+.village-image>.asset-map img{transition:filter .6s ease}
+.village-weather{inset:0;overflow:hidden;transition:box-shadow .6s,background-color .6s;box-shadow:inset 0 0 0 transparent}
+.village[data-risk-tone=uneasy] .asset-map img{filter:saturate(.88) hue-rotate(8deg) brightness(.96)}
+.village[data-risk-tone=uneasy] .village-weather{box-shadow:inset 0 0 35px #30251b44}
+.village[data-risk-tone=high] .asset-map img{filter:saturate(.68) hue-rotate(8deg) brightness(.89)}
+.village[data-risk-tone=high] .village-weather{box-shadow:inset 0 0 75px #30251b88}
+.village[data-risk-tone=critical] .asset-map img{filter:sepia(.32) saturate(.78) hue-rotate(-15deg) brightness(.82)}
+.village[data-risk-tone=critical] .village-weather{box-shadow:inset 0 0 95px #522119b3;background-color:#6e2c231b}
+.village-weather::after{content:'';position:absolute;inset:-15%;background:radial-gradient(ellipse at 30% 45%,#e9d8b43a,transparent 35%),radial-gradient(ellipse at 80% 70%,#e9d8b44a,transparent 40%);opacity:0;transition:opacity .6s;animation:village-fog 18s ease-in-out infinite alternate}
+.village[data-risk-tone=high] .village-weather::after{opacity:.7}
+.village[data-risk-tone=critical] .village-weather::after{opacity:.85}
+@keyframes village-fog{from{transform:translateX(-10%)}to{transform:translateX(10%)}}
+[data-reduced=true] .village *,[data-reduced=true] .village *::after{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.village *, .village *::after{animation:none!important;transition:none!important}}
+
+/* Ground-anchored sprites have compact nameplates; full effects open at the focused object. */
+.village-objects .rum-object{max-width:94px}
+.village-objects .rum-object > .object-caption{position:absolute;top:0;left:50%;transform:translateX(-50%);width:max-content;max-width:94px;padding:2px 5px;line-height:15px}
+.village-objects .object-caption strong{font-size:12px;line-height:16px;white-space:nowrap}
+.village-objects .object-caption .object-effect{display:none}
+.village-objects .rum-object:is(:hover,:focus-within){z-index:5}
+.village-objects .rum-object:is(:hover,:focus-within) > .object-caption{max-width:142px;width:142px}
+.village-objects .rum-object:is(:hover,:focus-within) .object-effect{display:block;background:transparent;color:var(--paper-light);white-space:normal}
+.village-objects .rum-object[data-recipe=gold_eater] .object-art:has(.object-count){width:85px}
+.village-objects .rum-object[data-recipe=gold_eater] .object-art:has(.object-count) .asset-obj{left:0;width:48px;height:48px}
+.village-objects .rum-object[data-recipe=gold_eater] .object-art:has(.object-count) .asset-obj:nth-child(2){left:40px}
+.village-objects .rum-object[data-recipe=tree_of_time] > .object-caption{left:15px}
+.village-objects .rum-object[data-recipe=tree_of_time]:is(:hover,:focus-within) > .object-caption{left:auto;right:0;transform:none}
+
+.village-selection{position:absolute;width:120px;height:88px;transform:translate(-50%,-50%);background:radial-gradient(ellipse,var(--gold-light),transparent 72%);opacity:.36;pointer-events:none;animation:place-highlight .24s ease-out both}
+@keyframes place-highlight{from{opacity:0;transform:translate(-50%,-50%) scale(.8)}to{opacity:.36;transform:translate(-50%,-50%) scale(1)}}

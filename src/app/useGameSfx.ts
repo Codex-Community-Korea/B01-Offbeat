@@ -7,7 +7,7 @@ type Sample = keyof typeof levels
 // Short, softly attacked notes leave the longer recorded effects in the foreground.
 const notes = {
   tick: [740], back: [440, 330], open: [392, 523], warning: [294, 220, 196],
-  deal: [330, 392, 494, 659], ready: [523, 659, 784], keep: [587, 880],
+  deal: [330, 392, 494, 659], ready: [523, 659, 784],
   child: [659, 988], merchant: [392, 587], priest: [294, 440, 587],
   shop: [659, 880, 784], buy: [988, 1319], remove: [494, 330, 247],
   stamp: [196, 98], relief: [523, 392, 330], discovery: [784, 988, 1175, 1568],
@@ -38,7 +38,6 @@ export function gameSounds(old: GameState, state: GameState): SoundEvent[] {
     switch (state.phase) {
       case 'select': return old.phase === 'payment' ? [['stamp'], ['deal', 180]] : [['deal']]
       case 'shop': return [['shop']]
-      case 'keep': return [['open']]
       case 'payment': return [[state.gold < state.history.at(-1)!.fee ? 'warning' : 'stamp']]
     }
   }
@@ -52,7 +51,6 @@ export function gameSounds(old: GameState, state: GameState): SoundEvent[] {
   }
   if (state.phase === 'shop' && state.shopPurchases.length > old.shopPurchases.length)
     return state.shopPurchases.at(-1) === 'oblivion' ? [['buy'], ['remove', 170]] : [['buy'], ['gold_gain', 140]]
-  if (state.phase === 'keep' && old.storedCard !== state.storedCard) return [[state.storedCard ? 'keep' : 'back']]
   return []
 }
 

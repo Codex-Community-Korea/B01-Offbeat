@@ -43,7 +43,6 @@ type Run = {
 
 type SettledDay = Run & {
   result: TurnResult
-  unused: CardId[]
 }
 
 type ShopState = SettledDay & {
@@ -55,7 +54,6 @@ type SelectState = Run & {
   phase: 'select'
   day: number
   hand: CardId[]
-  keptId: CardId | null
   selection: SelectedCards
   residentId: ResidentId | null
 }
@@ -99,7 +97,7 @@ export type GameState =
   | (SettledDay & { phase: 'settlement'; combination: string })
   | ShopState
   | SelectState
-  | (SettledDay & { phase: 'keep' | 'payment'; keptId: CardId | null })
+  | (SettledDay & { phase: 'payment' })
   | { phase: 'ending'; day: number; gold: number; reason: 'complete' | 'unpaid' | 'collapse' }
 
 export type GameEvent =
@@ -107,8 +105,6 @@ export type GameEvent =
   | { type: 'CONFIRM'; roll: number }
   | { type: 'OPEN_SHOP' }
   | { type: 'BUY'; id: UpgradeId }
-  | { type: 'GO_KEEP' }
-  | { type: 'KEEP_CARD'; id: CardId | null }
   | { type: 'GO_PAY' }
   | { type: 'PAY' }
   | { type: 'SELECT_CARD'; id: CardId }
@@ -124,18 +120,16 @@ const deck = {
 const fees = [50, 100, 200, 400, 700, 1000, 1500]
 export const finalDay = fees.length
 
-function startDay(day: number, keptId: CardId | null, run: Run): SelectState {
+function startDay(day: number, run: Run): SelectState {
   const hand = cardCategories.flatMap((category) => {
     const pool: readonly CardId[] = deck[category]
     const offset = (day - 1) % pool.length
     const rotated = [...pool.slice(offset), ...pool.slice(0, offset)]
-    return keptId && cards[keptId].category === category
-      ? [keptId, ...rotated.filter((id) => id !== keptId).slice(0, 1)]
-      : rotated.slice(0, 2)
+    return rotated.slice(0, 2)
   })
   const { gold, risk, rumors, goldenTongue, echoesBought, echoToday, previousResident } = run
   return {
-    phase: 'select', day, hand, keptId, gold, risk, rumors, goldenTongue, echoesBought,
+    phase: 'select', day, hand, gold, risk, rumors, goldenTongue, echoesBought,
     echoToday, previousResident, residentId: null,
     selection: { place: null, entity: null, property: null },
   }
@@ -150,7 +144,7 @@ export function reduce(state: GameState, event: GameEvent): { state: GameState }
     case 'START':
       if (state.phase !== 'title') return { state }
       return {
-        state: startDay(1, null, {
+        state: startDay(1, {
           gold: 100, risk: 0, rumors: [], goldenTongue: false, echoesBought: 0,
           echoToday: false, previousResident: null,
         }),
@@ -176,12 +170,11 @@ export function reduce(state: GameState, event: GameEvent): { state: GameState }
       if (residentRestriction(selection, residentId, state.previousResident)) return { state }
       const { place, entity, property } = selection
       if (!place || !entity || !property) return { state }
-      const used = [place, entity, property]
-      const combination = used.map(id => cards[id].name).join(' · ')
+      const combination = [place, entity, property].map(id => cards[id].name).join(' · ')
       const result = settleTurn(state, place, entity, property, residentId, event.roll)
       return {
         state: {
-          phase: 'settlement', result, combination, unused: state.hand.filter(id => !used.includes(id)),
+          phase: 'settlement', result, combination,
           gold: result.goldAfterIncome, risk: result.riskAfter, previousResident: residentId,
           rumors: result.newRumorId ? [...state.rumors, result.newRumorId] : state.rumors,
           goldenTongue: state.goldenTongue, echoesBought: state.echoesBought, echoToday: false,
@@ -194,7 +187,7 @@ export function reduce(state: GameState, event: GameEvent): { state: GameState }
         return { state: { phase: 'ending', day: state.result.day, gold: state.gold, reason: 'collapse' } }
       }
       if (state.result.day === finalDay) {
-        return { state: { ...state, phase: 'payment', keptId: null } }
+        return { state: { ...state, phase: 'payment' } }
       }
       return { state: { ...state, phase: 'shop', purchased: [] } }
     }
@@ -214,20 +207,15 @@ export function reduce(state: GameState, event: GameEvent): { state: GameState }
         },
       }
     }
-    case 'GO_KEEP':
-      return state.phase === 'shop' ? { state: { ...state, phase: 'keep', keptId: null } } : { state }
-    case 'KEEP_CARD':
-      if (state.phase !== 'keep' || (event.id !== null && !state.unused.includes(event.id))) return { state }
-      return { state: { ...state, keptId: event.id === state.keptId ? null : event.id } }
     case 'GO_PAY':
-      return state.phase === 'keep' ? { state: { ...state, phase: 'payment' } } : { state }
+      return state.phase === 'shop' ? { state: { ...state, phase: 'payment' } } : { state }
     case 'PAY': {
       if (state.phase !== 'payment') return { state }
       const { day, fee } = state.result
       if (state.gold < fee) return { state: { phase: 'ending', day, gold: state.gold, reason: 'unpaid' } }
       const gold = state.gold - fee
       if (day === finalDay) return { state: { phase: 'ending', day, gold, reason: 'complete' } }
-      return { state: startDay(day + 1, state.keptId, { ...state, gold }) }
+      return { state: startDay(day + 1, { ...state, gold }) }
     }
     case 'RESTART':
       return { state: createGame() }
@@ -308,6 +296,6 @@ export function getHandView(state: GameState) {
 
   return state.hand.map((id) => {
     const card = cards[id]
-    return { id, ...card, selected: state.selection[card.category] === id, kept: state.keptId === id }
+    return { id, ...card, selected: state.selection[card.category] === id }
   })
 }

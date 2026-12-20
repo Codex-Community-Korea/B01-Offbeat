@@ -52,7 +52,7 @@ it('붕괴일에는 발견과 수익을 잔액에 반영하고 먹이·증식 �
   expect(next.discoveredRecipes).toContainEqual({ id: 'tree_of_time', description: expect.stringMatching(/\S/), pendingDescription: true });
   expect(next.history).toHaveLength(s.history.length + 1);
   expect(next.lastResidentId).toBe(last(next).residentId);
-  for (const type of ['CONFIRM', 'OPEN_SHOP', 'GO_KEEP', 'PAY'] as const) {
+  for (const type of ['CONFIRM', 'OPEN_SHOP', 'GO_PAY', 'PAY'] as const) {
     expect(reduce(next, { type }, v13).state).toBe(next);
   }
 });

@@ -1,0 +1,32 @@
+/* Daily deal: 0–250ms stack, 250–650ms shuffle, 650–1200ms distribute, 1200–1850ms reveal. */
+.deal-slot { position:relative; width:144px; height:208px; flex:0 0 144px; perspective:850px; }
+.deal-transport { position:absolute; inset:0; transform:translate(var(--stack-x),var(--stack-y)); animation:deal-flight .275s var(--flight-start) cubic-bezier(.25,.8,.25,1) both; }
+.deal-shuffle { width:100%;height:100%; animation:deal-shuffle .65s ease-in-out both; }
+.deal-turn { width:100%;height:100%; position:relative; transform-style:preserve-3d; animation:deal-turn .225s var(--flip-start) ease-in-out both; }
+.deal-back,.deal-front { position:absolute;inset:0;backface-visibility:hidden; }
+.deal-back { transform:rotateY(0);filter:drop-shadow(0 4px 5px var(--desk)); }
+.deal-back-art { width:100%;height:100%; display:block; }
+.deal-back::after { content:'';position:absolute;inset:5px 6px;border-radius:3px;background:var(--grain);mix-blend-mode:multiply;opacity:.45;pointer-events:none; }
+.deal-front { transform:rotateY(180deg); }
+.deal-front .rum-card { display:block;pointer-events:none; }
+@keyframes deal-flight {
+  from { transform:translate(var(--stack-x),var(--stack-y)); }
+  to { transform:translate(0,0); }
+}
+@keyframes deal-shuffle {
+  0% { opacity:0;transform:translateY(7px) rotate(-1deg); }
+  38% { opacity:1;transform:translateY(0) rotate(0); }
+  58% { opacity:1;transform:translateX(var(--shuffle-x)) rotate(var(--shuffle-angle)); }
+  80% { transform:translateX(calc(var(--shuffle-x) * -.35)) rotate(calc(var(--shuffle-angle) * -.35)); }
+  100% { opacity:1;transform:translateX(0) rotate(0); }
+}
+@keyframes deal-turn { from {transform:rotateY(0)} to {transform:rotateY(180deg)} }
+.deal-skip-layer { position:absolute;inset:0;z-index:8;border:0;background:transparent;cursor:pointer;color:var(--paper-light); }
+.deal-skip-layer span { position:absolute;left:24px;top:532px;padding:5px 14px;background:var(--ink-dark);border:1px solid var(--sepia);font:700 14px var(--font-title);box-shadow:var(--shadow-paper); }
+@media(prefers-reduced-motion:reduce){.deal-transport,.deal-shuffle,.deal-turn{animation:none!important}.deal-back{visibility:hidden}.deal-front{transform:none}}
+.date-transition{position:absolute;inset:0;z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#21160fe9;color:var(--gold-light);border:0;cursor:pointer;animation:date-pass .85s ease both}
+.date-title{font:700 76px var(--font-title);padding:10px 80px;border-block:2px solid var(--gold);text-shadow:0 3px var(--ink-dark)}
+.date-subtitle{font:700 26px var(--font-title)}
+.date-transition[data-final=true]{background:#35150fee;color:var(--paper-light)}
+.date-skip{font:14px var(--font-body);margin-top:20px}
+@keyframes date-pass{0%,100%{opacity:0}20%,80%{opacity:1}}

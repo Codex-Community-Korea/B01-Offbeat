@@ -119,7 +119,7 @@
 .rum-select [role="status"] { margin:12px 0 }
 
 .rum-table .map-open { position:absolute; top:48px; left:54px; padding:10px 20px; font-size:16px }
-.s03-map > .map-open { position:absolute; top:16px; right:16px; z-index:4; padding:8px 12px; font-size:14px; }
+.s03-map > .map-open, .s03-map > div > .map-open { position:absolute; top:16px; right:16px; z-index:4; padding:8px 12px; font-size:14px; }
 :is(.map-panel, .game-stage) {
   --parchment-duration:460ms;
   --parchment-easing:cubic-bezier(.35,.02,.18,1);

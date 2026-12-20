@@ -14,7 +14,7 @@ export function createGame(
     gold: config.startGold, risk: config.startRisk,
     hand: [], selection: { place: null, entity: null, property: null },
     residentId: null, lastResidentId: null, activeRumors: [],
-    ownedGoldenTongue: false, storedCard: null, bannedPlaceToday: null,
+    ownedGoldenTongue: false, bannedPlaceToday: null,
     echoPending: false, echoBought: initialEchoBought, shopPurchases: [],
     discoveredRecipes: discovered.map(entry => ({ ...entry })),
     clueStatus: 'loading', history: [], turnTexts: {}, ending: null,

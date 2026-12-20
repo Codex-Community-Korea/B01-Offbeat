@@ -53,7 +53,7 @@
 .lv-dues small{font:700 14px/52px var(--font-title);text-align:center;width:56px;border-radius:50%;border:2px dashed var(--wax);transform:rotate(-6deg)}
 .lv-dues .lv-wax{width:42px;height:42px;margin-left:6px}
 .lv-dues em,.lv-balance em{font:italic 18px var(--font-number);color:var(--sepia)}
-.lv-balance{position:absolute;left:90px;top:255px;width:335px}
+.lv-balance{position:absolute;left:90px;top:322px;width:335px}
 .lv-balance.after{left:1054px}
 .lv-balance h2{font:600 15px var(--font-body);color:var(--gold);letter-spacing:2px}
 .lv-balance>strong{display:block;font:72px/1.4 var(--font-number);white-space:nowrap}
@@ -62,9 +62,6 @@
 .lv-balance p+p,.lv-balance.after strong{color:var(--gold-light)}
 .lv-balance.before:after,.lv-balance.after:before{content:"⟶";position:absolute;left:306px;top:26px;color:var(--gold);font-size:47px}
 .lv-balance.after:before{left:-79px}
-.lv-kept{display:flex;align-items:center;gap:25px;margin-top:86px;font-size:14px}
-.lv-kept strong{display:block;font:800 24px var(--font-title)}
-.lv-kept .rum-card{zoom:.8;pointer-events:none}
 
 .screen-ending{background:var(--paper-light);--stamp:var(--sage)}
 .screen-ending .lv-back{opacity:.54}
@@ -120,20 +117,30 @@
 .screen-pause aside button:last-child{background:var(--wax);color:var(--paper-light)}
 .lv[data-reduced=true] *{transition:none;animation:none}
 
-/* 카드 보관 화면 안내 */
-.rum-keep-screen .keep-instructions {
-  margin: 14px 0 18px;
-  max-width: 680px;
-  color: var(--paper-light);
-  font: 15px/1.8 var(--font-body);
-  text-align: center;
-  word-break: keep-all;
-}
-
-.rum-keep-screen .table-action {
-  min-width: 360px;
-  white-space: nowrap;
-}
 
 .screen-pause section:has(.sfx-volume) label { padding: 5px 0; }
 .screen-pause .sfx-volume input { width: 210px; cursor: pointer; }
+/* S10b: original Figma cut layers. Each half carries its own live report text. */
+.lv[data-ending=bankruptcy]{--stamp:var(--sepia)}
+.lv-torn-book{position:absolute;left:470px;top:104px;width:500px;height:600px;text-align:center}
+.lv-torn-half{position:absolute;inset:0;width:500px;height:600px;transform-origin:50% 50%;pointer-events:none;filter:drop-shadow(2px 8px 7px var(--desk))}
+.lv-torn-layer,.lv-torn-mask{position:absolute;inset:0;width:500px;height:600px;pointer-events:none}
+.lv-torn-mask{mask-size:500px 600px;mask-repeat:no-repeat;pointer-events:none}
+.lv-torn-cover-art{position:absolute;left:-37px;top:-17px;width:571px;height:671px;pointer-events:none}
+.lv-torn-date,.lv-torn-paid,.lv-torn-epilogue{position:absolute;left:0;width:100%;color:var(--sepia);font:500 13px var(--font-body);text-align:center}
+.lv-torn-date{top:72px;letter-spacing:.1em}
+.lv-torn-book h1{position:absolute;left:40px;top:98px;width:420px;font:38px/1.18 var(--font-rumor);text-wrap:balance;word-break:keep-all;color:var(--paper-light)}
+.lv-torn-seals{position:absolute;top:180px;left:110px;display:flex;gap:8px}
+.lv-torn-seals img{display:block;width:34px;height:34px}
+.lv-torn-paid{top:222px;font-size:12px}
+.lv-torn-report{position:absolute;left:72px;top:328px;width:356px;height:190px;overflow:auto;pointer-events:auto;scrollbar-width:thin;scrollbar-color:var(--sepia) transparent;text-align:left;font:14px/1.3 var(--font-body);color:var(--paper-deep)}
+.lv-torn-report p{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-height:40px;overflow-wrap:anywhere}
+.lv-torn-report b{font-weight:500;color:var(--paper-light);text-align:right}
+.lv-torn-report .lv-torn-number{font:22px var(--font-number);color:var(--sepia)}
+.lv-torn-epilogue{top:532px;font-size:12px}
+.lv-torn-upper{transform:translate(-18px,-55px) rotate(-5deg);animation:s10b-tear 1.12s cubic-bezier(.23,.76,.3,1) both;z-index:1}
+.lv-torn-lower{z-index:0}
+.lv[data-ending=bankruptcy] .lv-stamp{animation:bankruptcy-stamp .35s .94s cubic-bezier(.17,.67,.4,1) both}
+@keyframes s10b-tear{0%,34%{transform:none}60%{transform:translate(-11px,-20px) rotate(-2deg)}100%{transform:translate(-18px,-55px) rotate(-5deg)}}
+@keyframes bankruptcy-stamp{from{opacity:0;transform:rotate(14deg) scale(1.45)}to{opacity:1;transform:rotate(14deg) scale(1)}}
+@media(prefers-reduced-motion:reduce){.lv-torn-upper,.lv[data-ending=bankruptcy] .lv-stamp{animation:none}}

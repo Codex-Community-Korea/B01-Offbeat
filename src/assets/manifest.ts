@@ -5,11 +5,11 @@ export const groups = {
   residents: {ids:['merchant','priest','child'], prefix:'resident-', width:440, height:512, limit:300000}
 } as const
 type Group = typeof groups
-export type AssetKey = {[K in keyof Group]: `${Group[K]['prefix']}${Group[K]['ids'][number]}`}[keyof Group]
+export type AssetKey = 'map-base-v9' | {[K in keyof Group]: `${Group[K]['prefix']}${Group[K]['ids'][number]}`}[keyof Group]
 export const assetList = Object.entries(groups).flatMap(([folder,g])=>g.ids.map(id=>{
   const key = (g.prefix+id) as AssetKey
   return {key,folder,id,width:g.width,height:g.height,limit:g.limit,
     raw:folder+'/'+id+'.png',path:'/assets/'+folder+'/'+key+'.png'}
 }))
-export const manifest = Object.fromEntries(assetList.map(a=>[a.key,a.path])) as Record<AssetKey,string>
+export const manifest = { ...Object.fromEntries(assetList.map(a=>[a.key,a.path])), 'map-base-v9':'/assets/map/map-base-v9.png' } as Record<AssetKey,string>
 export default manifest

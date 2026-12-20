@@ -1,6 +1,6 @@
 import { assertInvariants } from '../src/game/invariants';
-import { createGame, createRng, getKeepView, reduce, selectResident } from '../src/game';
-import { cardIds, cards, residents, type BalanceConfig, type CardId, type GameEvent, type GameState, type ResidentId } from '../src/shared';
+import { createGame, createRng, reduce, selectResident } from '../src/game';
+import { cardIds, cards, residents, type BalanceConfig, type GameEvent, type GameState, type ResidentId } from '../src/shared';
 
 export const simulationRuns = 2000;
 export const residentIds = Object.keys(residents) as ResidentId[];
@@ -12,7 +12,6 @@ export type Purchase = Extract<GameEvent, { type: 'BUY' }>;
 export type SimulationPolicy = {
   choose?: (state: GameState, config: BalanceConfig, random: Choose) => { selection: Selection; resident: ResidentId };
   shop?: (state: GameState, config: BalanceConfig, random: Choose) => Purchase | null;
-  keep?: (state: GameState, config: BalanceConfig, options: readonly CardId[], random: Choose) => CardId | null;
 };
 export type SimulationTurn = {
   selected: GameState; settled: GameState; afterShop: GameState; afterPayment: GameState; purchases: Purchase[];
@@ -62,18 +61,12 @@ export function playSimulation(seed: number, config: BalanceConfig, policy: Simu
           dispatch(purchase);
           purchases.push(purchase);
         }
-        dispatch({ type: 'GO_KEEP' });
+        dispatch({ type: 'GO_PAY' });
       }
     } else {
       dispatch({ type: 'SKIP_SHOP' });
     }
     const afterShop = state;
-    if (state.phase === 'keep') {
-      const options = getKeepView(state, config).cards;
-      const card = policy.keep ? policy.keep(state, config, options, pick) : options.length ? pick(options) : null;
-      if (card) dispatch({ type: 'KEEP_CARD', id: card });
-      dispatch({ type: 'GO_PAY' });
-    }
     if (!state.ending) dispatch({ type: 'PAY' });
     onTurn?.({ selected, settled, afterShop, afterPayment: state, purchases });
     if (state.ending) return state;

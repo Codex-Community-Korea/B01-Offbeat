@@ -10,7 +10,7 @@ const inRange = (value: number, min: number, max = Infinity) =>
 
 export function checkInvariants(state: GameState, config: BalanceConfig): string[] {
   const errors: string[] = [];
-  const { phase, hand, history, storedCard, activeRumors } = state;
+  const { phase, hand, history, activeRumors } = state;
   if (!inRange(state.gold, minGold)) errors.push('gold: 음수가 아닌 정수여야 합니다');
   if (!inRange(state.risk, config.minRisk, config.collapseRisk)) errors.push('risk: 위험도 범위 또는 정수 조건 위반');
   if (!inRange(state.day, startDay, config.totalDays)) errors.push('day: 날짜 범위 또는 정수 조건 위반');
@@ -28,12 +28,6 @@ export function checkInvariants(state: GameState, config: BalanceConfig): string
   const selected = Object.values(state.selection);
   for (const id of selected) {
     if (id !== null && !hand.includes(id)) errors.push(`selection: 손패에 없는 카드 ${id}`);
-  }
-  if (storedCard !== null) {
-    if (!hand.includes(storedCard)) errors.push('storedCard: 손패에 없는 카드');
-    if ((phase === 'keep' || phase === 'payment') && selected.includes(storedCard)) {
-      errors.push('storedCard: 사용한 카드는 보관할 수 없습니다');
-    }
   }
 
   const counts = { ...emptyRumorCounts };

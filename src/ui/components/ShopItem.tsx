@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import '../../styles/parts.css'
 import '../../styles/shop.css'
 import { defaultConfig, upgrades, type UpgradeId } from '../../shared'
@@ -34,14 +35,23 @@ const itemLabels = {
 }
 
 export function ShopItem({ id, state, price = rules[id].price, reason, onSelect, selected, boughtToday }: ShopItemProps) {
+  const [denial,setDenial]=useState(0)
+  const lastClick=useRef(0)
   const item = itemLabels[id]
   const purchased = state === 'owned' || (state === 'sold' && boughtToday)
   const available = state === 'available'
   const status = available ? (selected ? '선택됨' : '선택') : state === 'owned' ? '보유 중' : purchased ? '오늘 구매함' : '구매 불가'
   const message = reason || (state === 'insufficient' ? '구매하면 오늘 납부액이 부족합니다' : '')
+  function attempt(){
+    if(state!=='available')setDenial(n=>n+1)
+    const now=performance.now()
+    if(lastClick.current&&now-lastClick.current<150)return
+    lastClick.current=now
+    onSelect?.()
+  }
   return (
-    <button type="button" className="rum-shop" data-state={state} data-purchased={purchased}
-      aria-pressed={selected} disabled={!available && !onSelect} onClick={onSelect}>
+    <button type="button" className="rum-shop" data-state={state} data-purchased={purchased} data-bought-today={Boolean(boughtToday)}
+      aria-pressed={selected} disabled={!available && !onSelect} onClick={attempt}>
       <span className="shop-emblem" data-art={'shop-' + id}><Emblem id={id}/></span>
       <strong>{upgrades[id].name}</strong>
       <span className="shop-effect">{item.effect}</span>
@@ -49,7 +59,7 @@ export function ShopItem({ id, state, price = rules[id].price, reason, onSelect,
       <small className="shop-limit">{item.limit}</small>
       <span className="ru-price"><Paper shape="tag"/>{price.toLocaleString('ko-KR')} <em>G</em></span>
       <span className="shop-purchase">{status}</span>
-      <span className="shop-reason">{!available && message}</span>
+      <span className="shop-reason" key={denial} data-denied={denial>0} aria-live="polite">{state !== 'available' && message}</span>
       {boughtToday && <span className="shop-purchase-stamp">구매 완료</span>}
     </button>
   )

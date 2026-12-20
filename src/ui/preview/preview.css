@@ -25,11 +25,9 @@
 .overview .rum-object:nth-child(5){top:130px!important;left:242px!important}
 .overview [data-row="4"]{top:532px}
 .overview [data-row="4"] .samples{transform:scale(.72)}
-.overview [data-row="5"],.overview [data-row="6"],.overview [data-row="7"]{left:804px}
+.overview [data-row="5"],.overview [data-row="7"]{left:804px}
 .overview [data-row="5"] .samples{transform:scale(.26)}
-.overview [data-row="6"]{top:283px}
-.overview [data-row="6"] .samples{transform:scale(.333)}
-.overview [data-row="7"]{top:480px}
+.overview [data-row="7"]{top:365px}
 .overview [data-row="7"] .samples{transform:scale(.345);gap:80px}
 .focus [data-row]{top:53%;left:50%;transform:translate(-50%,-50%)}
 .focus .row-label{position:absolute;right:0;top:-6px;z-index:1}

@@ -45,10 +45,13 @@ try {
     await page.route('**/api/*', route => route.fulfill({ status: 503 }))
     await page.goto('http://127.0.0.1:4201')
     await page.getByRole('button',{name:'게임 시작',exact:true}).click()
-    let hintDays=0,comparisons=0,shops=0,keeps=0,payments=0
+    await page.getByRole('button',{name:'건너뛰기',exact:true}).click()
+    let hintDays=0,comparisons=0,shops=0,payments=0
     for(const step of actions){
       const hand=page.getByRole('region',{name:'손패'})
       await hand.waitFor()
+      await page.locator('.date-transition').waitFor({state:'hidden'})
+      await page.locator('.deal-skip-layer').waitFor({state:'hidden'})
       const hint=page.getByLabel('오늘의 단서',{exact:true})
       await hint.waitFor()
       const requested=clues.get(step.day)?.[0]
@@ -71,6 +74,8 @@ try {
       const dialog=page.locator('dialog[open]')
       if(await dialog.count()) await dialog.getByRole('button',{name:/확정|진행|퍼뜨리기/}).last().click()
       await page.locator('.rum-sheet').waitFor()
+      const presenting=page.locator('.rum-sheet[data-presenting=true]')
+      if(await presenting.count()) await presenting.getByRole('button',{name:'연출 건너뛰기'}).click()
       assert.ok((await page.locator('.ru-income footer').textContent()).includes(amount))
       assert.ok((await page.locator('.ru-risk').textContent()).includes(step.risk+' %') || (await page.locator('.ru-risk').textContent()).includes(step.risk+'%'))
       comparisons++
@@ -81,21 +86,23 @@ try {
         await page.getByRole('heading',{name:'상인의 좌판'}).waitFor()
         shops++
         for(const item of step.purchases){
-          if(item.id==='oblivion') await page.locator('#shop-target-select').selectOption(item.targetRumorId)
-          await page.getByRole('group',{name:'구매할 아이템'}).getByRole('button',{name:new RegExp('^'+names[item.id])}).click()
+          await page.getByRole('group',{name:'상품 선택'}).getByRole('button',{name:new RegExp('^'+names[item.id])}).click()
+          if(item.id==='oblivion') {
+            const targetId=item.targetRumorId
+            const target=actions.find(turn=>turn.day===Number(targetId?.split(':').at(-2)))
+            const option=page.getByRole('group',{name:'망각 대상'}).locator('button').filter({hasText:new RegExp('^'+(target?.day??'')+'일차')})
+            await option.first().click()
+          }
+          await page.locator('.shop-confirm-buy').click()
         }
-        await page.getByRole('button',{name:step.purchases.length?'카드 보관으로':'상점 건너뛰기',exact:true}).click()
-        await page.getByRole('heading',{name:'카드 한 장 보관'}).waitFor()
-        if(step.kept) await page.locator('.rum-keep button').filter({has:page.locator('[data-art="card-'+step.kept+'"]')}).click()
-        await page.getByRole('button',{name:step.kept?'선택한 카드 보관하고 납부하기':'보관 없이 납부하기',exact:true}).click()
-        keeps++
+        await page.getByRole("button",{name:"납부하러 가기",exact:true}).click()
       }
       await page.locator('.screen-payment .lv-seal').click()
       payments++
     }
     await page.locator('.screen-ending[data-ending="'+ending+'"]').waitFor()
     assert.deepEqual(errors,[])
-    results.push({strategy,ending,seed,comparisons,hintDays,shops,keeps,payments})
+    results.push({strategy,ending,seed,comparisons,hintDays,shops,payments})
     await page.close()
   }
   writeFileSync(browserResultPath,JSON.stringify(results,null,2)+'\n')

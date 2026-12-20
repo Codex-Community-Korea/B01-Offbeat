@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { defaultConfig, upgrades, type PersistentRecipeId, type UpgradeId } from '../../shared'
 import { ResidentPortrait } from '../components/ResidentPortrait'
+import { AnimatedNumber } from "../components/Presentation"
 import { Paper } from '../components/Ornament'
 import ShopItem, { type ShopItemProps } from '../components/ShopItem'
 
@@ -61,9 +62,9 @@ export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee,
       <header className="shop-header">
         <h1>상인의 좌판</h1>
         <dl className="shop-balances">
-          <div><dt>보유 골드</dt><dd>{format(gold)} <em>G</em></dd></div>
+          <div><dt>보유 골드</dt><dd><AnimatedNumber value={gold} format={format}/> <em>G</em></dd></div>
           <div><dt>오늘 납부액</dt><dd>{format(fee)} <em>G</em></dd></div>
-          <div><dt>마을의 의심</dt><dd>{risk}<em>%</em></dd></div>
+          <div><dt>마을의 의심</dt><dd><AnimatedNumber value={risk}/><em>%</em></dd></div>
         </dl>
       </header>
       <aside className="shop-merchant">
@@ -114,7 +115,7 @@ export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee,
       <p className="shop-purchase-announcement" role="status">{purchaseMessage}</p>
       <button className="shop-continue" type="button" onClick={onContinue}>
         <Paper/><span className="shop-seal" aria-hidden="true">R</span>
-        {purchases.length ? '카드 보관으로' : '상점 건너뛰기'}
+        납부하러 가기
       </button>
     </main>
   )

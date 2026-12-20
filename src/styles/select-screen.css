@@ -25,12 +25,14 @@
 .s03-fee { position: relative; isolation: isolate; padding: 7px 16px; width: 148px; height: 62px; flex: none; color: var(--ink-dark); }
 .s03-fee small, .s03-fee strong { color: var(--ink-dark); }
 .s03-fee strong { font-size: 28px; }
-.s03-risk { display: grid; grid-template-columns: 200px 156px; column-gap: 8px; width: 365px; align-items: center; }
-.s03-risk small { grid-column: 1 / -1; }
-.s03-risk-line { font: 20px/1.2 var(--font-number); color: var(--gold-light); white-space: nowrap; }
-.s03-risk-line strong { font-size: 28px; }
+.s03-risk { display:grid; grid-template-columns:1fr auto; grid-template-rows:25px 12px 14px; gap:3px 12px; width:365px; align-items:center; padding:0 6px; }
+.s03-risk>small { grid-column:1; font:700 14px var(--font-title); color:var(--paper-light); }
+.s03-risk-line { font: 20px/1.2 var(--font-number); color: var(--gold-light); white-space: nowrap; text-align:right; }
+.s03-risk-line strong { font-size:25px; }
 .s03-risk-line span { color: var(--gold-light); opacity: .82; }
-.s03-risk-meter { position: relative; height: 10px; border-radius: 5px; background: var(--ink); }
+.s03-risk-meter { grid-column:1/-1; position:relative; height:12px; border-radius:6px; background:var(--ink); box-shadow:inset 0 1px 2px var(--desk); }
+.s03-risk-scale { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; color:var(--paper-deep); font:12px/1 var(--font-body); }
+.s03-risk-scale span:last-child{color:var(--gold-light)}
 .s03-risk-meter > span { display: block; height: 100%; border-radius: inherit; background: var(--terracotta); }
 .s03-risk-meter > i { position: absolute; top: -4px; width: 2px; height: 18px; background: var(--gold-light); }
 .s03-map { position: absolute; left: 16px; top: 82px; width: 1016px; height: 468px; transform: scale(.95); transform-origin: left center; }
@@ -168,3 +170,4 @@
 .rum-warning footer { display:flex; flex-wrap:wrap; gap:12px; margin-top:22px }
 .rum-warning button { flex:1; padding:12px; font:700 16px var(--font-body); cursor:pointer; color:var(--ink-dark); border:1px solid var(--sepia); background:var(--paper) }
 .rum-warning button:last-child { background:var(--wax); color:var(--paper-light) }
+.s03-reveal-skip{position:absolute;z-index:4;bottom:16px;right:16px;border:1px solid var(--sepia);background:var(--ink-dark);color:var(--gold-light);padding:8px 14px;font:700 14px var(--font-title);box-shadow:var(--shadow-paper);cursor:pointer}

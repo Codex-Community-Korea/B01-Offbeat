@@ -109,14 +109,6 @@ export function strategy(level: Level, excludedRecipes: readonly RecipeId[] = []
         && affordable('golden_tongue')) return tongue;
       return null;
     },
-    keep(state, config, options, random) {
-      if (novice) return options[random([-1,...options.map((_,index)=>index)])] ?? null;
-      const rank = (id: CardId) => Math.max(0,...Object.entries(recipes)
-        .filter(([recipeId, recipe]) => !excludedRecipes.includes(recipeId as RecipeId)
-          && recipe.cards.some(card => card === id) && recipe.cards[0] !== state.bannedPlaceToday)
-        .map(([recipeId])=>potential(recipeId as RecipeId,state,config) + Number(recipeId==='golden_tree')*40));
-      return [...options].sort((a,b)=>rank(b)-rank(a))[0] ?? null;
-    },
   };
 }
 

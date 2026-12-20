@@ -61,9 +61,8 @@ for (const ending of ['success','bankruptcy','collapse'] as const satisfies read
     const chosen = Object.values(selection);
     const hand = chosen.flatMap(card=>[card, Object.entries(cards).find(([other,value])=>other!==card && other!==state.bannedPlaceToday && value.category===cards[card].category)![0] as keyof typeof cards]);
     state = confirmTurn({...state,phase:'select',hand,selection,residentId},v13);
-    for(const event of [{type:'RESOLVE_DONE'},{type:'SKIP_SHOP'},{type:'GO_PAY'},{type:'PAY'}] as const) {
+    for(const event of [{type:'RESOLVE_DONE'},{type:'SKIP_SHOP'},{type:'PAY'}] as const) {
       if(state.ending) break;
-      if(event.type==='GO_PAY' && state.phase!=='keep') continue;
       state = reduce(state,event,v13).state;
     }
   }

@@ -53,8 +53,8 @@ function summarize(policy: SimulationPolicy, config: BalanceConfig, runs: number
         utility[purchase.id==='echo'?'echoSpent': purchase.id==='golden_tongue'?'tongueSpent':'oblivionSpent']+=config.upgrades[purchase.id].price;
       }
       actions.push({day:result.day, hand:selected.hand,cards:result.cards,resident:result.residentId,recipe:result.recipeId,
-        purchases,kept:afterPayment.storedCard,fee:result.fee,income:result.totalIncome,risk:result.riskAfter,
-        afterPaymentGold:afterPayment.gold,end:afterPayment.ending, predicted:expected, skipShop:afterShop.phase==='payment'});
+        purchases,fee:result.fee,income:result.totalIncome,risk:result.riskAfter,
+        afterPaymentGold:afterPayment.gold,end:afterPayment.ending, predicted:expected, skipShop:result.day===config.totalDays&&config.skipDay7Shop});
     });
     assertInvariants(state,config);
     const ending=state.ending!;

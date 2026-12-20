@@ -8,19 +8,10 @@ import ResidentCard from '../components/ResidentCard'
 import MapObject from '../components/MapObject'
 import ShopItem from '../components/ShopItem'
 import SettlementSheet,{DiscoveryContext} from '../components/SettlementSheet'
-import KeepPanel from '../components/KeepPanel'
 import RumorNotebook from '../components/RumorNotebook'
-import type { CardId } from './types.tmp'
-import { clue,discovered,preview,result,text,unused } from './mock'
+import { clue,discovered,preview,result,text } from './mock'
 import './preview.css'
 
-function KeepExample({initial,report}:{initial:CardId|null;report:(message:string)=>void}){
-  const [kept,setKept]=useState(initial)
-  return <KeepPanel cards={unused} keptId={kept} onKeep={id=>{
-    setKept(id)
-    report(id?'내일 손패에 보관':'보관 해제')
-  }}/>
-}
 const Focus=createContext(0)
 function Row({name,children,report}:{name:string;children:ReactNode;report?:(value:string)=>void}) {
   const focus=useContext(Focus)
@@ -29,13 +20,13 @@ function Row({name,children,report}:{name:string;children:ReactNode;report?:(val
   const [sample,setSample]=useState(n===7?2:n===6||n===5?1:0)
   if(focus && focus!==n)return null
   const list=Array.isArray(children)?children:[children]
-  return <section data-row={n}><div className="row-label">{focus===4&&<button onClick={()=>setSale(!sale)}>{sale?'상태별 보기':'상품 3종'}</button>}{focus>0&&n>=5&&list.map((_,i)=><button key={i} onClick={()=>setSample(i)} aria-pressed={sample===i}>{[['문장 없음','AI 예시','최대 길이'],['미보관','고목 보관'],['미발견','정산 전','정산 후','최대 길이']][n-5][i]}</button>)}</div><h2>{name}</h2><div className="samples">{focus===4&&sale?<><ShopItem id="golden_tongue" state="available" onSelect={()=>report?.('황금 혀 선택')}/>{list[0]}<ShopItem id="oblivion" state="available" onSelect={()=>report?.('망각 선택')}/></>:focus&&n>=5?list[sample]:n===5?list.slice(0,2):n===7?list.slice(0,3):children}</div></section>
+  return <section data-row={n}><div className="row-label">{focus===4&&<button onClick={()=>setSale(!sale)}>{sale?'상태별 보기':'상품 3종'}</button>}{focus>0&&n>=5&&list.map((_,i)=><button key={i} onClick={()=>setSample(i)} aria-pressed={sample===i}>{[['문장 없음','AI 예시','최대 길이'],[],['미발견','정산 전','정산 후','최대 길이']][n-5][i]}</button>)}</div><h2>{name}</h2><div className="samples">{focus===4&&sale?<><ShopItem id="golden_tongue" state="available" onSelect={()=>report?.('황금 혀 선택')}/>{list[0]}<ShopItem id="oblivion" state="available" onSelect={()=>report?.('망각 선택')}/></>:focus&&n>=5?list[sample]:n===5?list.slice(0,2):n===7?list.slice(0,3):children}</div></section>
 }
 export function Parts() {
   const [message,report] = useState('부품을 누르거나 지도 소문에 마우스를 올려 보세요.')
   const [focus,setFocus]=useState(0)
   return <Stage><Focus.Provider value={focus}><main className={focus?'parts focus':'parts overview'}>
-    <nav>{['전체','손패','주민','지도','상점','정산','보관','수첩','그림 25','카드 15'].map((name,i)=><button key={i} aria-pressed={focus===i} onClick={()=>setFocus(i)}>{name}</button>)}</nav>
+    <nav>{['전체','손패','주민','지도','상점','정산','수첩','그림 25','카드 15'].map((name,i)=><button key={i} aria-pressed={focus===(i>=6?i+1:i)} onClick={()=>setFocus(i>=6?i+1:i)}>{name}</button>)}</nav>
     {focus===9&&<div className="cards-all">{groups.cards.ids.map(id=>
       <Card key={id} id={id} state="default" onSelect={()=>report('카드 선택 · '+id)}/>
     )}</div>}
@@ -48,7 +39,7 @@ export function Parts() {
         <Card id="tower" state="default" onSelect={()=>report('탑 선택')}/>
         <Card id="mine" state="selected" onSelect={()=>report('광산 선택')}/>
         <Card id="gem" state="locked"/>
-        <Card id="ancient_tree" state="kept" onSelect={()=>report('고목 선택')}/>
+        <Card id="ancient_tree" state="default" onSelect={()=>report('고목 선택')}/>
         <Card id="duplicate" state="selected" onSelect={()=>report('복제 선택')}/>
         <Card id="curse" state="default" onSelect={()=>report('저주 선택')}/>
       </Row>
@@ -73,9 +64,6 @@ export function Parts() {
         <SettlementSheet result={result}/>
         <DiscoveryContext.Provider value={{id:result.recipeId,number:discovered.length}}><SettlementSheet result={result} preview={preview} text={text}/></DiscoveryContext.Provider>
         <DiscoveryContext.Provider value={{id:result.recipeId,number:discovered.length}}><SettlementSheet result={result} preview={preview} text={{...text,rumorText:'광산의보석이'.repeat(14),residentDialogue:'반짝이네요'.repeat(10),eventDescription:'수정이빛난다'.repeat(10)}}/></DiscoveryContext.Provider>
-      </Row>
-      <Row name="06  보관 · KeepPanel　미보관 / 고목 보관">
-        {([null,'ancient_tree'] as const).map(id=><KeepExample key={String(id)} initial={id} report={report}/>)}
       </Row>
       <Row name="07  소문 수첩 · RumorNotebook　미발견 / 정산 전 / 정산 후">
         <RumorNotebook discovered={[]} clue=""/>

@@ -20,7 +20,7 @@
 | --- | --- | --- |
 | 이예주 — AI | OpenAI API 연동 서버, 소문 문장·주민 대사·단서 수수께끼 프롬프트, 검증·타임아웃·폴백, UI와 AI 연결 훅. 소문·단서 문장과 폴백 처리. 기본 컴포넌트 5종(Button · Panel · Modal · Hud · RiskBar)과 ?gallery 화면 | server/ (POST /api/rumor-text, POST /api/clue-text), 폴백 문장 표, useRumorText · useClueText 훅, 기본 컴포넌트 5종 · ?gallery, AI 검증 · 수첩 · 단서 테스트 |
 | 김수민 — 게임 로직 | shared 타입·설정, 단서 선택, game 순수 모듈(추첨 · 미리보기 · 정산 · 상점 · 납부 · 승패 · 엔딩 요약), 발견 기록 저장, 정산 · 상점 · 추첨 자동 테스트 | src/shared/, src/game/, 기준 경로 테스트 통과, AGENTS.md |
-| 한주원 — 디자인 · 프론트(시각) | 아트 디렉션, 이미지 에셋, 디자인 토큰, 에셋이 필요한 컴포넌트 7종(Card · ResidentCard · MapObject · ShopItem · SettlementSheet · KeepPanel · RumorNotebook, 입력은 props, 상태 없음), 지도 슬롯 좌표, 시각 효과, 디자인 검수 | src/ui/components/ (에셋 의존 7종), tokens.css, public/assets/, src/assets/manifest.ts, src/data/mapSlots.ts |
+| 한주원 — 디자인 · 프론트(시각) | 아트 디렉션, 이미지 에셋, 디자인 토큰, 에셋이 필요한 컴포넌트 6종(Card · ResidentCard · MapObject · ShopItem · SettlementSheet · RumorNotebook, 입력은 props, 상태 없음), 지도 슬롯 좌표, 시각 효과, 디자인 검수 | src/ui/components/ (에셋 의존 6종), tokens.css, public/assets/, src/assets/manifest.ts, src/data/mapSlots.ts |
 | 조여언 — 프론트(기능) | 앱 셸, phase별 화면 전환, 상태 저장소와 이벤트 연결, 카드·주민 선택, 확정·상점·납부 흐름, 지도에 오브젝트 그리기(데이터 → 컴포넌트), 최종 통합 | src/app/, src/ui/screens/, 상태 저장소, 통합 빌드 |
 | 공동 | 플레이 테스트, 밸런스, 버그 수정, 지원, 발표·제출 | — |
 
@@ -88,7 +88,7 @@ ID 사용 규칙
 ## 4. 게임 상태 및 데이터 계약
 
 ```ts
-type Phase = 'title' | 'tutorial' | 'select' | 'resolving' | 'settlement' | 'shop' | 'keep' | 'payment' | 'ending';
+type Phase = 'title' | 'tutorial' | 'select' | 'resolving' | 'settlement' | 'shop' | 'payment' | 'ending';
 
  interface GameState {
    clueStatus: 'loading' | 'ai' | 'fallback'; // 날짜별 1회만 요청. 새 날엔 loading으로 초기화
@@ -104,7 +104,6 @@ type Phase = 'title' | 'tutorial' | 'select' | 'resolving' | 'settlement' | 'sho
    activeRumors: ActiveRumor[];
    lastResidentId: ResidentId | null;   // 전날 확정한 주민 (사제 연속 선택 금지)
    ownedGoldenTongue: boolean;
-   storedCard: CardId | null;   // 다음 날로 보관한 카드 1장
    discoveredRecipes: { id: RecipeId; description: string }[];   // 소문 수첩 (LocalStorage, 실패 시 세션 메모리). description은 첫 발견한 날의 현실화 묘사(AI 도착 시 채움, 실패 시 폴백 문장). 재도전 후에도 유지, 한도 초과로 일반 처리된 소문은 기록 안 함
    echoPending: boolean;   // 다음 날 생산에 적용
    echoBought: number; // 이번 run의 메아리 구매 횟수 (RESTART 시 0, 게임당 최대 2회)
@@ -187,9 +186,9 @@ S2 승인 사항으로 튜토리얼은 UI 오버레이에서 처리한다. Phase
 
 ```text
 title ─START→ select ─CONFIRM→ resolving → settlement
- settlement ─(riskAfter=100, OPEN_SHOP / SKIP_SHOP / GO_KEEP / GO_PAY)→ ending(collapse)
- settlement ─OPEN_SHOP→ shop ─GO_KEEP→ keep ─GO_PAY→ payment      (day 7은 상점·보관 생략: settlement → payment)
- settlement ─SKIP_SHOP→ keep ─GO_PAY→ payment
+ settlement ─(riskAfter=100, OPEN_SHOP / SKIP_SHOP / GO_PAY)→ ending(collapse)
+ settlement ─OPEN_SHOP→ shop ─GO_PAY→ payment      (day 7은 상점 생략: settlement → payment)
+ settlement ─SKIP_SHOP→ payment
  payment ─PAY(잔액 부족)→ ending(bankruptcy)
  payment ─PAY(day 7)→ ending(success)
  payment ─PAY→ select (day+1, 새 손패)
@@ -204,7 +203,7 @@ title ─START→ select ─CONFIRM→ resolving → settlement
 | previewTurn(state, config) | select | 카드 세 장과 주민이 필요하다. 유효하지 않으면 null을 반환한다. 아이는 추첨 없이 a(성공)와 b(실패)를 각각 { income, riskAfter }로 반환한다. |
 | CONFIRM | select | 카드 3장과 유효한 주민이 있을 때 한 번만 처리. 정산을 history에 추가하고 resolving으로 전환 |
 | RESOLVE_DONE | resolving | 연출(≤1초)이 끝나면 settlement로. AI 응답을 기다리지 않음 |
-| OPEN_SHOP / SKIP_SHOP / BUY(id, targetRumorId?) / GO_KEEP / KEEP_CARD(id \| null) / GO_PAY / PAY | 각 phase | §7 조건. 망각(oblivion)은 제거할 활성 소문의 targetRumorId가 필요함 |
+| OPEN_SHOP / SKIP_SHOP / BUY(id, targetRumorId?) / GO_PAY / PAY | 각 phase | §7 조건. 망각(oblivion)은 제거할 활성 소문의 targetRumorId가 필요함 |
 | RESTART | 전체 | 새 runId. 소문 수첩 발견 기록(discoveredRecipes)을 빼고 전부 초기화. 늦게 도착한 AI 응답은 runId가 달라 무시됨 |
 
 중복 클릭 방지
@@ -231,8 +230,6 @@ type GameEvent =
   | { type: 'OPEN_SHOP' }
   | { type: 'SKIP_SHOP' }
   | { type: 'BUY'; id: UpgradeId; targetRumorId?: string }
-  | { type: 'GO_KEEP' }
-  | { type: 'KEEP_CARD'; id: CardId | null }
   | { type: 'GO_PAY' }
   | { type: 'PAY' }
   | { type: 'RESTART'; runId: string; seed: number };
@@ -327,7 +324,7 @@ POST /api/rumor-text
 
 ## S4 팀 승인 정산 규칙
 
-- 붕괴일에도 당일 수익을 한 번 지급한다(`goldAfterIncome = goldBefore + totalIncome`). 붕괴는 파산과 탈출보다 우선하며 먹이 판정·증식·상점·보관·납부를 생략한다. 엔딩의 최종 잔액, 누적 수익과 최고 연쇄 후보에 붕괴일을 포함한다. 이번 주민과 특수 소문 발견은 기록한다.
+- 붕괴일에도 당일 수익을 한 번 지급한다(`goldAfterIncome = goldBefore + totalIncome`). 붕괴는 파산과 탈출보다 우선하며 먹이 판정·증식·상점·납부를 생략한다. 엔딩의 최종 잔액, 누적 수익과 최고 연쇄 후보에 붕괴일을 포함한다. 이번 주민과 특수 소문 발견은 기록한다.
 - D16 공식 잠정 목표는 무작위 10% 미만, 일반 30~50%, 숙련 60~70%다. 실제 플레이 테스트 후 최종 확정한다. 휴리스틱과 근사 최선 전략의 결과는 실제 플레이어 클리어율과 구분한다.
 - D17은 나무 수 T ≥ 괴물 수 M일 때만 무리 전체의 공급을 인정한다. 실험 설정의 황금 생산·소비량과 구분한다. 재제작 시 fedStreak를 유지하고 기존 당일 판정을 적용한다. 최대 2마리에서는 카운터를 갱신하지 않는다. 시간의 나무는 지속 생산 수익이 0G이면 위험만 +8%p 증가한다고 경고하고 확정을 허용한다.
 - 금지 장소는 손패에서 제외한다. 직접 주입해도 선택과 확정을 거부하고 상태를 유지한다. `banned_place`는 타입에만 남긴다. 정산 후 기존 금지를 해제하고 저주받은 시장을 확정한 경우에만 다음 날 market을 금지한다.
@@ -338,9 +335,9 @@ POST /api/rumor-text
 
 ## S6 확정 사항
 
-- 붕괴일에도 CONFIRM → resolving → RESOLVE_DONE → settlement를 거친다. 마지막 TurnResult.riskAfter가 설정 상한이면 OPEN_SHOP, SKIP_SHOP, GO_KEEP, GO_PAY 중 첫 이벤트로 즉시 붕괴 엔딩에 진입한다. 구매·보관·납부는 차단한다.
-- 전날 보관 카드는 상점까지 유지하고 GO_KEEP 또는 SKIP_SHOP으로 보관 단계에 들어갈 때 초기화한다. 재보관과 미보관이 가능하다. 마지막 확정 소문이 cursed_market이면 market은 보관할 수 없다. PAY는 다음 날 추첨 직후 장소 금지를 해제한다.
-- 마지막 날 기본 설정에서는 SKIP_SHOP으로 payment로 이동한다. 생략 플래그가 꺼져 있어도 구매와 보관은 금지한다. 망각을 허용하는 실험 근거가 없다.
+- 붕괴일에도 CONFIRM → resolving → RESOLVE_DONE → settlement를 거친다. 마지막 TurnResult.riskAfter가 설정 상한이면 OPEN_SHOP, SKIP_SHOP, GO_PAY 중 첫 이벤트로 즉시 붕괴 엔딩에 진입한다. 구매·납부는 차단한다.
+- 상점은 GO_PAY로, 상점 생략은 SKIP_SHOP으로 바로 납부 단계에 진입한다. PAY는 다음 날 새 손패 지급 직후 장소 금지를 해제한다.
+- 마지막 날 기본 설정에서는 SKIP_SHOP으로 payment로 이동한다. 생략 플래그가 꺼져 있어도 구매는 금지한다. 망각을 허용하는 실험 근거가 없다.
 - S6·S9 공개 계약에서 canBuy는 boolean을 유지한다. getShopView는 공통 상품 판정으로 상태와 구매 불가 사유를 제공한다. 메아리 게임당 한도 도달과 망각 대상 부재는 sold로 표시한다. 망각은 대상 선택 전에도 상품을 표시할 수 있다. canBuy는 지정한 활성 소문 ID까지 확인하고 buy는 실행 시 같은 판정으로 대상을 최종 검증한다.
-- getKeepView(state)는 기본 설정을 사용한다. 실험용 config를 전달하는 호출도 유지한다. 단서는 getClue(state, config)를 사용한다. 기존 손패 전용 호출은 호환용이다.
+- 단서는 getClue(state, config)를 사용한다. 기존 손패 전용 호출은 호환용이다.
 - 재도전은 발견 기록만 이월한다. attachTurnText는 runId와 확정 일차를 검사하고 firstDiscovery가 true인 날의 수첩 폴백만 AI 설명으로 교체한다.

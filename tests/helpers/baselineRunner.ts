@@ -1,4 +1,4 @@
-import { goPay, pay, resolveDone, skipShop } from './runWithInvariants';
+import { pay, resolveDone, skipShop } from './runWithInvariants';
 import { v13 } from '../../src/shared/presets/v13';
 import { cardIds, type GameState, type ResidentId, type TurnResult } from '../../src/shared';
 
@@ -18,6 +18,5 @@ export function makeSelectState(
 // 단위 테스트에서도 임시 차감 대신 실제 게임의 상점 생략·납부 경로를 거친다.
 export function settleAndAdvance(state: GameState): GameState {
   const skipped = skipShop(resolveDone(state), v13);
-  const payment = skipped.phase === 'keep' ? goPay(skipped, v13) : skipped;
-  return pay(payment, v13);
+  return pay(skipped, v13);
 }

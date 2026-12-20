@@ -28,7 +28,6 @@ const invalid: [string, Partial<GameState>][] = [
   ['중복', { hand: ['forest', 'forest', 'gold', 'gem', 'multiply', 'duplicate'] }],
   ['place', { hand: ['forest', 'water', 'gold', 'gem', 'multiply', 'duplicate'] }],
   ['selection', { selection: { ...selected.selection, place: 'market' } }],
-  ['storedCard', { storedCard: 'water' }],
   ['discoveredRecipes', { discoveredRecipes: [{ id: 'generic', description: '' }] }],
   ['discoveredRecipes', { discoveredRecipes: [...hit.discoveredRecipes, ...hit.discoveredRecipes] }],
   ['ending', { ending: 'success' }], ['ending', { phase: 'ending' }],
@@ -50,11 +49,7 @@ it.each(invalid)('%s 위반을 검출한다', (field, patch) => {
   expect(check({ ...sampleState, ...patch }, v13).join('\n')).toContain(field);
 });
 
-it('손패 이월과 재보관을 구분하고 종료 시 장수는 검사하지 않는다', () => {
-  expect(check({ ...hit, phase: 'shop', storedCard: 'gold' }, v13)).toEqual([]);
-  for (const phase of ['keep', 'payment'] as const) {
-    expect(check({ ...hit, phase, storedCard: 'gold' }, v13).join()).toContain('storedCard');
-  }
+it('종료 시 손패 장수는 검사하지 않는다', () => {
   for (const ending of ['bankruptcy', 'collapse', 'success'] as const) {
     const end = { ...hit, phase: 'ending' as const, ending, hand: [], selection: sampleState.selection };
     expect(check(end, v13)).toEqual([]);

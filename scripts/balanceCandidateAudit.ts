@@ -51,12 +51,11 @@ const noviceDiagnostics = {
   noviceNoBuy: {
     ...policies.novice,
     shop(state, config, random) {
-      // Use the same first shop draw, so the no-buy treatment doesn't shift the keep draw.
       policies.novice.shop?.(state, config, random);
       return null;
     },
   },
-  noviceManagedShopAndKeep: { ...policies.novice, shop: policies.regular.shop, keep: policies.regular.keep },
+  noviceManagedShop: { ...policies.novice, shop: policies.regular.shop },
   noviceWithRegularChooser: { ...policies.novice, choose: policies.regular.choose },
 } satisfies Record<string, SimulationPolicy>;
 
