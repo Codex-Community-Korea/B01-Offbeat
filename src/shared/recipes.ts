@@ -1,4 +1,4 @@
-import { specialRecipeIds } from './ids';
+import { specialRecipeIds } from './ids.ts';
 import type { CardId, EntityId, PlaceId, PropertyId, RecipeId, SpecialRecipeId } from './ids';
 import type { PersistentRecipeId } from './types';
 
