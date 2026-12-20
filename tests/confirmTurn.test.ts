@@ -37,18 +37,20 @@ it('불완전한 선택과 잘못된 phase는 무시하고 hand와 무관하게 
     slotId: 'forest_1', description: '', assetKey: 'obj-golden_tree' });
 });
 
-it('붕괴일에는 소문 발견과 수익을 반영하되 먹이 처리와 증식은 생략한다', () => {
+it('붕괴일에는 발견과 계산 수익을 기록하고 잔액·먹이·증식을 유지한 채 연출에 진입한다', () => {
   const fed = advance('infinite_crystal', advance('gold_eater', advance('golden_tree')));
   const s = select('tree_of_time', { ...fed, risk: 95 });
   const next = confirmTurn(s, v13);
-  expect(next).toMatchObject({ risk: 100, gold: s.gold + 1408, phase: 'resolving', ending: null,
+  expect(next).toMatchObject({ risk: 100, gold: s.gold, phase: 'resolving', ending: null,
     lastResidentId: 'merchant' });
-  expect(last(next)).toMatchObject({ totalIncome: 1408, goldAfterIncome: s.gold + 1408,
+  expect(last(next)).toMatchObject({ totalIncome: 1408, goldBefore: s.gold, goldAfterIncome: s.gold,
     riskDelta: 32, riskAfter: 100, growthEvents: [] });
   expect(last(next).incomeBreakdown.reduce((a, item) => a + item.amount, 0)).toBe(1408);
   expect(next.activeRumors.find(r => r.recipeId === 'gold_eater')).toMatchObject({ quantity: 1, fedStreak: 2 });
   expect(next.discoveredRecipes).toContainEqual({ id: 'tree_of_time', description: '' });
-  for (const type of ['OPEN_SHOP', 'GO_KEEP', 'PAY'] as const) {
+  expect(next.history).toHaveLength(s.history.length + 1);
+  expect(next.lastResidentId).toBe(last(next).residentId);
+  for (const type of ['CONFIRM', 'OPEN_SHOP', 'GO_KEEP', 'PAY'] as const) {
     expect(reduce(next, { type }, v13).state).toBe(next);
   }
 });
@@ -60,7 +62,9 @@ it('시장은 즉시 수익을 주며 금지된 날에는 선택과 직접 확�
   expect(market.activeRumors).toEqual([]);
   expect(market.bannedPlaceToday).toBe('market');
   const next = settleAndAdvance(market);
-  const invalid = select('cursed_market', next);
+  expect(next.bannedPlaceToday).toBeNull();
+  expect(next.hand).not.toContain('market');
+  const invalid = select('cursed_market', { ...next, bannedPlaceToday: 'market' });
   const unselected = { ...invalid, selection: initial.selection };
   const rejected = selectCard(unselected, 'market');
   expect(rejected.state).toBe(unselected);
@@ -170,8 +174,17 @@ it('기존 슬롯을 유지하고 가장 작은 빈 슬롯을 다시 사용한�
   expect(next.discoveredRecipes).toHaveLength(1);
 });
 
-it('위험이 정확히 상한에 도달한 경우에도 수익이 잔액에 반영된다', () => {
+it('위험이 정확히 상한에 도달하면 잔액을 유지하고 연출에 진입한다', () => {
   const next = confirmTurn(select('cursed_market', { ...initial, risk: 70 }), v13);
-  expect(next).toMatchObject({ gold: 760, risk: 100, phase: 'resolving', ending: null });
-  expect(last(next)).toMatchObject({ goldAfterIncome: 760, totalIncome: 660, riskDelta: 30 });
+  expect(next).toMatchObject({ gold: initial.gold, risk: 100, phase: 'resolving', ending: null });
+  expect(last(next)).toMatchObject({ goldAfterIncome: initial.gold, totalIncome: 660, riskDelta: 30 });
+});
+
+it('수정은 광산의 최소 번호 빈 슬롯을 사용하고 우물은 well_1을 사용한다', () => {
+  const both = advance('infinite_crystal', advance('infinite_crystal', { ...initial, gold: 1000 }));
+  expect(both.activeRumors.map(r => r.slotId)).toEqual(['mine_1', 'mine_2']);
+  const activeRumors = both.activeRumors.filter(r => r.slotId === 'mine_2');
+  const restored = advance('infinite_crystal', { ...both, activeRumors });
+  const next = confirmTurn(select('sacred_well', restored), v13);
+  expect(next.activeRumors.map(r => r.slotId)).toEqual(['mine_2', 'mine_1', 'well_1']);
 });

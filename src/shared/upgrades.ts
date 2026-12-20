@@ -34,3 +34,5 @@ export const upgrades = {
     },
   },
 } satisfies Record<UpgradeId, { name: string; description: (config: BalanceConfig) => string }>;
+
+export const purchaseStep = 1;

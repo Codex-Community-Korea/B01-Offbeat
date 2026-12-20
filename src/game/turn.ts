@@ -9,7 +9,7 @@ import { createRng } from './rng';
 
 type ChildOutcome = 'gold' | 'risk' | null;
 type TurnChanges = Pick<GameState, 'activeRumors' | 'gold' | 'risk' | 'discoveredRecipes'
-  | 'echoPending' | 'bannedPlaceToday' | 'lastResidentId'>;
+  | 'echoPending' | 'bannedPlaceToday' | 'lastResidentId' | 'phase' | 'ending'>;
 type ComputedTurn = { result: TurnResult; changes: TurnChanges };
 
 export function getFee(state: GameState, config: BalanceConfig): number {
@@ -119,11 +119,12 @@ export function computeTurn(
   if (residentBonus) incomeBreakdown.push({ source: `${source} 보너스`, amount: residentBonus });
   if (risk) riskBreakdown.push({ source, delta: risk });
   const totalIncome = base + residentBonus;
-  const goldAfterIncome = state.gold + totalIncome;
   const riskDelta = riskBreakdown.reduce((sum, item) => sum + item.delta, noRiskChange);
   const riskAfter = Math.min(config.collapseRisk, Math.max(config.minRisk, state.risk + riskDelta));
 
-  const growth = riskAfter >= config.collapseRisk
+  const collapsed = riskAfter >= config.collapseRisk;
+  const goldAfterIncome = collapsed ? state.gold : state.gold + totalIncome;
+  const growth = collapsed
     ? { activeRumors, growthEvents: [] }
     : feedMonsters(activeRumors, counts.golden_tree >= counts.gold_eater, state.day, config);
   const discoveredRecipes = recipeId !== 'generic' && !state.discoveredRecipes.some(r => r.id === recipeId)
@@ -137,6 +138,7 @@ export function computeTurn(
     },
     changes: {
       activeRumors: growth.activeRumors, discoveredRecipes, gold: goldAfterIncome, risk: riskAfter,
+      phase: 'resolving', ending: null,
       lastResidentId: residentId, echoPending: false,
       bannedPlaceToday: recipeId === 'cursed_market' ? 'market' : null,
     },
@@ -151,7 +153,7 @@ export function confirmTurn(state: GameState, config: BalanceConfig): GameState 
   const turn = computeTurn(state, config, outcome);
   if (!turn) return state;
   return {
-    ...state, ...turn.changes, phase: 'resolving', ending: null,
+    ...state, ...turn.changes,
     history: [...state.history, turn.result],
   };
 }

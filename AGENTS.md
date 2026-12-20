@@ -177,7 +177,7 @@ S2 승인 사항으로 튜토리얼은 UI 오버레이에서 처리한다. Phase
 
 ```text
 title ─START→ select ─CONFIRM→ resolving → settlement
- settlement ─(risk=100)→ ending(collapse)
+ settlement ─(riskAfter=100, OPEN_SHOP / SKIP_SHOP / GO_KEEP / GO_PAY)→ ending(collapse)
  settlement ─OPEN_SHOP→ shop ─GO_KEEP→ keep ─GO_PAY→ payment      (day 7은 상점·보관 생략: settlement → payment)
  settlement ─SKIP_SHOP→ keep ─GO_PAY→ payment
  payment ─PAY(잔액 부족)→ ending(bankruptcy)
@@ -191,8 +191,8 @@ title ─START→ select ─CONFIRM→ resolving → settlement
 | START | title | 초기 상태(100G, 위험 0)와 첫 손패 생성 |
 | SELECT_CARD(id) | select | 같은 카드를 다시 누르면 해제, 같은 유형의 다른 카드면 교체. 사제가 선택된 상태에서 entity가 gold가 되면 사제를 해제하고 사유를 돌려줌 |
 | SELECT_RESIDENT(id) | select | 사제 + gold 조합이거나 전날 사제를 확정했다면 거부하고 사유를 돌려줌('사제는 어제 기도했습니다') |
-| previewTurn(state) | select | 이벤트가 아닌 순수 함수. 3장이 모두 골라졌을 때만 호출 |
-| CONFIRM | select | 카드 3장과 유효한 주민이 있을 때 한 번만 처리. 정산은 원자적으로 즉시 계산되어 history에 쌓이고 phase는 resolving이 됨 |
+| previewTurn(state, config) | select | 카드 세 장과 주민이 필요하다. 유효하지 않으면 null을 반환한다. 아이는 추첨 없이 a(성공)와 b(실패)를 각각 { income, riskAfter }로 반환한다. |
+| CONFIRM | select | 카드 3장과 유효한 주민이 있을 때 한 번만 처리. 정산을 history에 추가하고 resolving으로 전환 |
 | RESOLVE_DONE | resolving | 연출(≤1초)이 끝나면 settlement로. AI 응답을 기다리지 않음 |
 | OPEN_SHOP / SKIP_SHOP / BUY(id, targetRumorId?) / GO_KEEP / KEEP_CARD(id \| null) / GO_PAY / PAY | 각 phase | §7 조건. 망각(oblivion)은 제거할 활성 소문의 targetRumorId가 필요함 |
 | RESTART | 전체 | 새 runId. 소문 수첩 발견 기록(discoveredRecipes)을 빼고 전부 초기화. 늦게 도착한 AI 응답은 runId가 달라 무시됨 |
@@ -246,7 +246,7 @@ type GameEvent =
 | 6 | tree_of_time / 상인 | 2 | 2 | 2 | 1 | 2 | 2560 | +256 | +10 +16 +6 −40 +8 +5 | 63 | 1000 | 3839 |
 | 7 | infinite_crystal / 사제 | 2 | 2 | 2 | 2 | 1 | 2560 | — | +10 +16 +12 −40 −5 | 56 | 1500 | 4899 |
 
-괴물은 2·3·4일에 연속으로 먹어 4일 정산에서 증식이 예약되고, 5일부터 2마리가 됩니다. 위 해석과 다르게 구현하면(예: 위험을 생성 당일에만 부과) 4,899G · 56%가 나오지 않습니다. 이 경로는 사제를 이틀 연속 쓰지 않고(2일 · 5일 · 7일), 상점과 아이의 확률에 의존하지 않습니다. 일반 소문 없이 특수 조합 7회로 구성한 낙관적 경로이며 대표 경로가 아닙니다(GDD V1.2 10절). 밸런스 검증 V1.2도 별도 시뮬레이터로 같은 경로의 수익 · 잔액 · 위험도가 모두 일치함을 확인했습니다. 프리셋별 7일차 잔액은 v12(원안 납부) 4,099G, v13(중간안 납부) 4,899G이고 수익과 위험도는 같다. 이 표는 기본 프리셋 v13 기준이다.
+괴물은 2·3·4일에 연속으로 먹어 4일 정산 마지막에 quantity가 즉시 2가 됩니다. 5일부터 2마리로 생산과 위험을 계산합니다. 망각은 무리 객체를 제거하므로 fedStreak도 함께 사라집니다. 위 해석과 다르게 구현하면(예: 위험을 생성 당일에만 부과) 4,899G · 56%가 나오지 않습니다. 이 경로는 사제를 이틀 연속 쓰지 않고(2일 · 5일 · 7일), 상점과 아이의 확률에 의존하지 않습니다. 일반 소문 없이 특수 조합 7회로 구성한 낙관적 경로이며 대표 경로가 아닙니다(GDD V1.2 10절). 밸런스 검증 V1.2도 별도 시뮬레이터로 같은 경로의 수익 · 잔액 · 위험도가 모두 일치함을 확인했습니다. 프리셋별 7일차 잔액은 v12(원안 납부) 4,099G, v13(중간안 납부) 4,899G이고 수익과 위험도는 같다. 이 표는 기본 프리셋 v13 기준이다.
 
 ## 8. AI API 계약
 
@@ -310,9 +310,17 @@ POST /api/rumor-text
 
 ## S4 팀 승인 정산 규칙
 
-- 붕괴일에도 수익과 내역을 기록하고 잔액에 전액 반영한다. 항상 `goldAfterIncome = goldBefore + totalIncome`이다. 위험 상한에 도달하면 먹이 판정·증식·상점·보관·납부를 생략한다. CONFIRM은 resolving, ending은 null로 유지한다. S6에서 settlement 연출 뒤 첫 이벤트로 붕괴 엔딩을 처리한다.
+- 붕괴일에는 계산한 수익과 내역을 history에 기록하되 잔액을 유지한다(`goldAfterIncome = goldBefore`). 먹이 판정·증식·상점·보관·납부를 생략하고 S6에서 확정한 종료 절차를 따른다. 이번 주민과 특수 소문 발견은 기록한다.
 - 금지 장소는 손패에서 제외한다. 직접 주입해도 선택과 확정을 거부하고 상태를 유지한다. `banned_place`는 타입에만 남긴다. 정산 후 기존 금지를 해제하고 저주받은 시장을 확정한 경우에만 다음 날 market을 금지한다.
 - 지속 소문 ID는 `runId:day:recipeId`로 만든다. 제목은 설정의 한글 이름, 설명은 빈 문자열이다. 포식자 재제작은 기존 무리 ID를 newRumorId에 기록하고 최초 생성 정보와 fedStreak를 유지한다. 증식과 재제작 모두 수량 상한을 지킨다.
 - 수익 내역은 배율을 적용한 황금 판매와 보석 판매, 즉시 수익, 주민 보너스를 구분한다. 0인 항목은 생략하며 합은 totalIncome과 같다. 즉시 수익과 주민 보너스에는 생산 배율을 다시 곱하지 않는다.
 - 연쇄 이벤트는 실제 효과가 있을 때 종류별 한 건만 기록한다. convert는 golden_tree → gold_eater와 변환량, amplify는 infinite_crystal → gold_eater와 보석 배율, double은 tree_of_time 또는 echo와 생산 배율을 기록한다. 중첩 시 최대 ×2이며 tree_of_time만 기록한다. 이벤트는 연출용이며 수익 계산에 재사용하지 않는다.
-- S4에서 두 프리셋의 일별 납부 전후 잔액을 임시 헬퍼로 검증한다. S6에서 실제 pay 경로로 교체한다.
+- 두 프리셋의 일별 납부 전후 잔액을 실제 PAY 이벤트로 검증한다. pay는 confirmTurn이 기록한 lastResidentId와 discoveredRecipes를 유지한다.
+
+## S6 확정 사항
+
+- 붕괴일에도 CONFIRM → resolving → RESOLVE_DONE → settlement를 거친다. 마지막 TurnResult.riskAfter가 설정 상한이면 OPEN_SHOP, SKIP_SHOP, GO_KEEP, GO_PAY 중 첫 이벤트로 즉시 붕괴 엔딩에 진입한다. 구매·보관·납부는 차단한다.
+- 전날 보관 카드는 상점까지 유지하고 GO_KEEP 또는 SKIP_SHOP으로 보관 단계에 들어갈 때 초기화한다. 재보관과 미보관이 가능하다. 마지막 확정 소문이 cursed_market이면 market은 보관할 수 없다. PAY는 다음 날 추첨 직후 장소 금지를 해제한다.
+- 마지막 날 기본 설정에서는 SKIP_SHOP으로 payment로 이동한다. 생략 플래그가 꺼져 있어도 구매와 보관은 금지한다. 망각을 허용하는 실험 근거가 없다.
+- canBuy는 boolean을 유지한다. getShopView에서 메아리 게임당 한도 도달을 sold와 사유로 표시한다.
+- 재도전은 발견 기록만 이월한다. attachTurnText는 runId를 검사하고 최초 발견일의 빈 설명만 채운다. 단서 구현과 notebook.ts, endingSummary.ts는 이예주와 협의 전까지 변경하지 않는다.

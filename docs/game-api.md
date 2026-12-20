@@ -2,7 +2,7 @@
 
 11:30부터 앱 셸은 `src/game`의 공개 함수를 가져다 쓴다. 타입과 기본 설정은 `src/shared`에서 가져온다. 13:00 실제 모듈 연결 시에도 호출 형태를 유지한다. 시그니처 변경이 필요하면 먼저 조여언에게 알린다.
 
-## S4 사용법
+## S6 사용법
 
 `createGame`은 빈 손패의 `title` 상태를 만든다. 화면 작업에는 [sampleState](../tests/fixtures/sampleState.ts)를 사용한다. v13 기준 1일차 `select` 상태이며 숲·광산·황금·보석·증식·복제 카드가 있다.
 
@@ -18,9 +18,9 @@ const { state, reason } = reduce(sampleState, { type: 'SELECT_CARD', id: 'forest
 
 앱에서 `src/game/runId.ts`의 `makeRunId()`를 호출해 runId를 전달한다. `createRng(seed, day, 'hand' | 'child')`는 추첨 인덱스를 받는 함수다. 인덱스를 생략하면 첫 값을 반환한다. 같은 스트림에서 여러 번 추첨할 때는 인덱스를 명시한다.
 
-CONFIRM은 선택을 검증하고 정산한 뒤 resolving으로 전환한다. 붕괴일도 수익을 지급하며 증식은 생략한다. getFee는 해당 날짜의 납부액을 반환한다.
+CONFIRM은 정산 이력을 추가하고 resolving으로 전환한다. 위험도 상한 도달 시 계산 수익은 기록하되 잔액은 유지하고 먹이 판정과 증식을 생략한다. RESOLVE_DONE은 AI 응답과 무관하게 settlement로 전환한다. 붕괴 시 OPEN_SHOP, SKIP_SHOP, GO_KEEP, GO_PAY 중 첫 이벤트가 collapse 엔딩으로 전환한다. getFee는 해당 날짜의 납부액을 반환한다.
 
-나머지 상태 변경 함수는 스텁이다. 배열 조회는 빈 배열, 보관 조회는 빈 카드 목록과 null, 미리보기와 단서는 null, 구매 가능 여부는 false를 반환한다. 아래 phase는 실제 구현의 호출 조건이다.
+getHandView와 getResidentViews는 빈 배열, getClue는 null을 반환하는 스텁이다. 아래 phase는 실제 구현의 호출 조건이다.
 
 ## 인자와 반환값
 
@@ -38,24 +38,24 @@ CONFIRM은 선택을 검증하고 정산한 뒤 resolving으로 전환한다. �
 | `selectResident(state, id: ResidentId)` | ReduceResult | select | S2 완료 |
 | `getHandView(state)` | HandCardView[] | select | S2·S3 12:00 |
 | `getResidentViews(state, config)` | ResidentView[] | select | S2·S3 12:00 |
-| `restart(state, runId, seed)` | GameState | 전체 | S2·S3 12:00 |
+| `restart(state, runId, seed, config = defaultConfig)` | GameState | 전체 | S6 완료 |
 | `getClue(hand: CardId[], discovered)` | Clue 또는 null | 손패 지급 직후 | 이예주, §10 기준 12:30 |
-| `previewTurn(state, config)` | TurnPreview 또는 null | select, 카드 세 장 선택 후 | S4·S5 12:30 |
+| `previewTurn(state, config)` | TurnPreview 또는 null | select, 카드 세 장과 주민 선택 후 | S5 완료 |
 | `confirmTurn(state, config)` | GameState | select, 카드와 주민 선택 후 | S4 완료 |
-| `resolveDone(state, config)` | GameState | resolving | S4·S5 12:30 |
-| `attachTurnText(state, day, text: TurnText)` | GameState | 해당 일자 확정 후, 현재 실행의 응답만 | S4·S5 12:30 |
-| `openShop(state, config)` | GameState | settlement | S6 14:00 |
-| `skipShop(state, config)` | GameState | settlement | S6 14:00 |
-| `getShopView(state, config)` | ShopItemView[] | shop | S6 14:00 |
-| `canBuy(state, id: UpgradeId, config, targetRumorId?: string)` | boolean | shop | S6 14:00 |
-| `buy(state, id: UpgradeId, config, targetRumorId?: string)` | GameState | shop, 망각은 대상 필수 | S6 14:00 |
-| `goKeep(state, config)` | GameState | shop | S6 14:00 |
-| `getKeepView(state, config)` | KeepView | keep | S6 14:00 |
-| `keepCard(state, id: CardId 또는 null, config)` | GameState | keep | S6 14:00 |
-| `goPay(state, config)` | GameState | keep, 마지막 날 직접 전환 방식은 미정 | S6 14:00 |
-| `pay(state, config)` | GameState | payment | S6 14:00 |
+| `resolveDone(state, config?)` | GameState | resolving | S6 완료 |
+| `attachTurnText(state, runId, day, text: TurnText)` | GameState | 모든 phase, 현재 실행의 응답만 | S6 완료 |
+| `openShop(state, config)` | GameState | settlement | S6 완료 |
+| `skipShop(state, config)` | GameState | settlement | S6 완료 |
+| `getShopView(state, config)` | ShopItemView[] | shop | S6 완료 |
+| `canBuy(state, id: UpgradeId, config, targetRumorId?: string)` | boolean | shop | S6 완료 |
+| `buy(state, id: UpgradeId, config, targetRumorId?: string)` | GameState | shop, 망각은 대상 필수 | S6 완료 |
+| `goKeep(state, config)` | GameState | shop | S6 완료 |
+| `getKeepView(state, config)` | KeepView | keep | S6 완료 |
+| `keepCard(state, id: CardId 또는 null, config)` | GameState | keep | S6 완료 |
+| `goPay(state, config)` | GameState | keep | S6 완료 |
+| `pay(state, config)` | GameState | payment | S6 완료 |
 | `getFee(state, config)` | number | 현재 일자 HUD·정산·상점·납부 | S4 완료 |
-| `reduce(state, event: GameEvent, config)` | ReduceResult | §5 이벤트별 phase | S4 CONFIRM까지 연결, 14:00 완료 예정 |
+| `reduce(state, event: GameEvent, config)` | ReduceResult | §5 이벤트별 phase | 13개 이벤트 연결 완료 |
 
 ## 손패 지급
 
@@ -65,8 +65,17 @@ CONFIRM은 선택을 검증하고 정산한 뒤 resolving으로 전환한다. �
 
 `computeTurn(state, config, childOutcome)`은 난수 추첨과 상태 변경 없이 `{ result, changes }`를 반환한다. 아이는 `'gold'`와 `'risk'`를 각각 전달하고 다른 주민은 `null`을 전달한다. 선택이 유효하지 않거나 아이 결과가 없으면 null이다. `confirmTurn`은 아이를 선택한 경우에만 한 번 추첨하고 결과를 history에 추가한다.
 
+## 미리보기
+
+`previewTurn(state, config)`은 유효한 선택이 아니면 null을 반환한다. `newRumorEffect`는 새 소문 한 건의 위험 변화와 지속 기간을 나타낸다. `incomeText`는 UI 전용이며 AI 요청에 전달하지 않는다. `dayTotal`은 정산 총수익과 최종 위험도다. 아이는 추첨 없이 성공(a)과 실패(b)를 모두 반환한다.
+
+수량 한도 초과, 생산 없는 시간의 나무, 황금 없는 포식자, 보석 없는 수정을 경고한다. 기존 지속 소문도 포함한다. 같은 결과에서는 붕괴가 납부보다 앞선다. 아이의 서로 다른 결과에서 파산과 붕괴가 예상되면 경고를 둘 다 표시한다.
+
 ## 연결 시 주의 사항
 
 - [reduce](../src/game/reduce.ts)는 GameEvent 13종만 받는다. 조회 함수와 `attachTurnText`는 직접 호출한다. 호출 측에서 응답의 runId와 requestId를 검증한다.
 - `Clue`는 `{ recipeId: SpecialRecipeId, place: CardId, entity: CardId, property: CardId }`이다. 이예주의 notebook.ts가 준비되면 null 스텁을 교체한다.
-- 7일차 상점·보관 생략 시 전환 이벤트는 [확인 목록](ISSUES.md)에서 관리한다.
+- `canBuy`는 boolean을 반환한다. 망각은 유효한 대상 ID를 넘겨야 한다. 상점 표시와 한도 사유는 `getShopView`에서 읽는다.
+- 전날 보관 카드는 상점까지 유지한다. SKIP_SHOP 또는 GO_KEEP로 keep에 들어갈 때 비운다. 보관 여부를 정한 뒤 GO_PAY → PAY로 납부한다. 저주받은 시장 확정일에는 market을 보관할 수 없으며 다음 날 손패 지급 직후 금지를 해제한다.
+- 마지막 날은 SKIP_SHOP으로 바로 payment에 진입한다. skipDay7Shop이 false이면 상점에 들어갈 수 있지만 모든 구매가 차단된다. GO_KEEP 역시 payment로 이동한다.
+- 응답이 도착하면 요청 당시의 runId를 `attachTurnText`에 전달한다. 이전 실행의 응답은 무시한다. 설명이 비어 있는 재도전 이월 항목의 한계는 [확인 목록](ISSUES.md)을 참조한다.
