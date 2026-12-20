@@ -20,7 +20,8 @@ export interface RumorTextRequest {
   runId: string;
   day: number;
   requestId: string;
-  cards: TurnResult['cards'];
+  cards: RumorCards;
+  todayResult: TodayResult;
   recipeId: TurnResult['recipeId'];
   residentId: TurnResult['residentId'];
   risk: number;
@@ -51,9 +52,11 @@ function turnId(runId: string, day: number): string {
 export function buildRumorTextRequest(state: GameState, result: TurnResult): RumorTextRequest {
   const { runId } = state;
   const { day, cards, recipeId, residentId, riskAfter } = result;
+  const { place, entity, property } = cards;
+  if (!isCardId("place", place) || !isCardId("entity", entity) || !isCardId("property", property)) throw new Error("Invalid turn cards");
   return {
     runId, day, requestId: turnId(runId, day),
-    cards: { place: cards.place, entity: cards.entity, property: cards.property },
+    cards: { place, entity, property }, todayResult: getTodayResult(result),
     recipeId, residentId, risk: riskAfter,
     activeRecipeIds: [...new Set(state.activeRumors.map(rumor => rumor.recipeId))],
     effectSummary: buildEffectSummary(recipeId, cards),
@@ -111,4 +114,27 @@ export function validateRumorTextRequest(req: unknown): string[] {
   }
   if (typeof effectSummary !== 'string' || !effectSummary.trim()) errors.push('effectSummary가 필요합니다');
   return errors;
+}
+
+import type { CardCategory, EntityId, PlaceId, PropertyId } from './ids';
+export type RumorCards = { place: PlaceId; entity: EntityId; property: PropertyId }
+export type TodayResult = {
+  income: 'low' | 'normal' | 'high'
+  riskChange: 'down' | 'same' | 'up'
+}
+
+// 당일 납부액 대비 수익 등급. 대사 분류에만 사용한다.
+export const highIncomeFeeMultiplier = 2
+
+export function isCardId<C extends CardCategory>(
+  category: C, value: unknown,
+): value is typeof cardIds[C][number] {
+  return cardIds[category].some(id => id === value)
+}
+
+export function getTodayResult({ totalIncome, fee, riskBefore, riskAfter }: TurnResult): TodayResult {
+  const riskChange = riskAfter > riskBefore ? 'up' : riskAfter < riskBefore ? 'down' : 'same'
+  if (totalIncome <= 0 || totalIncome < fee) return { income: 'low', riskChange }
+  if (totalIncome >= fee * highIncomeFeeMultiplier) return { income: 'high', riskChange }
+  return { income: 'normal', riskChange }
 }
