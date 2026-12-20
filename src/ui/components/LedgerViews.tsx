@@ -87,7 +87,7 @@ export function EndingView({ending,headline,daysPlayed,finalGold,risk,fees,recor
       </div>
     </section>
     <strong className="lv-stamp">{stamp}</strong>
-    <aside className="lv-letter"><Paper shape="page"/><small>마을에서 온 편지</small><div>{letter}</div></aside>
+    <aside className="lv-letter"><Paper shape="page"/><small id="village-letter-title">마을에서 온 편지</small><div role="region" aria-labelledby="village-letter-title" tabIndex={0}>{letter}</div></aside>
     <button type="button" className="lv-seal" onClick={onRestart}><SealLabel label="처음으로"/></button>
   </main>
 }

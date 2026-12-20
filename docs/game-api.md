@@ -282,3 +282,9 @@ D17은 나무 수 T ≥ 괴물 수 M일 때만 무리 전체의 공급을 인정
 - OpenAI 호출이 실패하거나 출력 검증에 실패하면 서버 로그에서 `AI text fallback`을 검색한다. 경로, 요청 ID, 원인 분류와 해당하는 HTTP 상태를 확인할 수 있다.
 - 한 서버 실행 인스턴스에서 두 경로를 합쳐 최근 1분간 최대 60회의 OpenAI 호출을 시작한다. 초과 요청에는 `429`와 `Retry-After`를 반환하며 브라우저는 로컬 문장을 사용한다.
 - 공개 배포에서는 Vercel Firewall의 경로별 요청 제한도 적용한다. 적용 경로는 `/api/rumor-text`와 `/api/clue-text`다. 두 경로에 같은 규칙을 적용할 수 있다. [Vercel WAF 요청 제한](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)
+
+### 엔딩 연대기
+
+`POST /api/chronicle-text`는 `{runId, requestId, facts}`를 받는다. `requestId`는 `{runId}-chronicle`이다. `facts`는 엔딩 결과와 정산 합계, 날짜순 실제 턴 기록, 그날 저장된 문장, 마지막 활성 소문과 발견 목록을 담는다. 당시 문장이 아직 저장되지 않았다면 해당 턴의 `text`는 `null`이다.
+
+성공 응답은 `{runId, requestId, source: 'ai', title, paragraphs}`이며, 생성 실패나 키 미설정 응답은 `{runId, requestId, source: 'fallback'}`이다. 요청 최대 크기는 UTF-8 기준 16KiB이며 OpenAI 호출은 8초, 브라우저 요청은 9초를 제한으로 둔다. 엔딩 진입 즉시 기존 편지와 진행 상태를 표시하고, 현재 실행의 검증된 응답이 오면 편지를 갱신한다. 공개 배포에서 OpenAI 호출을 제한하는 경로에 `/api/chronicle-text`도 포함한다.
