@@ -154,7 +154,7 @@ type Phase = 'title' | 'tutorial' | 'select' | 'resolving' | 'settlement' | 'sho
    recipeId: RecipeId; genericReason: TurnResult['genericReason'];
    newRumorEffect: { incomeText: string; riskDelta: number; duration: 'daily' | 'today' | 'instant' };
    dayTotal: { income: number; riskAfter: number } | { a: {...}; b: {...}; chance: 0.5 };  // 아이: 두 결과
-   warnings: string[];  // '괴물이 없어 보석이 생산되지 않습니다', '지속 생산이 없어 위험만 +8 됩니다(시간의 나무)', '최대 수량 초과: 일반 소문으로 처리됩니다' 등
+   warnings: string[];  // '괴물이 없어 보석이 생산되지 않습니다', '지속 생산 수익이 없어 위험만 +8 됩니다(시간의 나무)', '최대 수량 초과: 일반 소문으로 처리됩니다' 등
  }
 ```
 
@@ -327,7 +327,9 @@ POST /api/rumor-text
 
 ## S4 팀 승인 정산 규칙
 
-- 붕괴일에는 계산한 수익과 내역을 history에 기록하되 잔액을 유지한다(`goldAfterIncome = goldBefore`). 먹이 판정·증식·상점·보관·납부를 생략하고 S6에서 확정한 종료 절차를 따른다. 이번 주민과 특수 소문 발견은 기록한다.
+- 붕괴일에도 당일 수익을 한 번 지급한다(`goldAfterIncome = goldBefore + totalIncome`). 붕괴는 파산과 탈출보다 우선하며 먹이 판정·증식·상점·보관·납부를 생략한다. 엔딩의 최종 잔액, 누적 수익과 최고 연쇄 후보에 붕괴일을 포함한다. 이번 주민과 특수 소문 발견은 기록한다.
+- D16 공식 잠정 목표는 무작위 10% 미만, 일반 30~50%, 숙련 60~70%다. 실제 플레이 테스트 후 최종 확정한다. 휴리스틱과 근사 최선 전략의 결과는 실제 플레이어 클리어율과 구분한다.
+- D17은 나무 수 T ≥ 괴물 수 M일 때만 무리 전체의 공급을 인정한다. 실험 설정의 황금 생산·소비량과 구분한다. 재제작 시 fedStreak를 유지하고 기존 당일 판정을 적용한다. 최대 2마리에서는 카운터를 갱신하지 않는다. 시간의 나무는 지속 생산 수익이 0G이면 위험만 +8%p 증가한다고 경고하고 확정을 허용한다.
 - 금지 장소는 손패에서 제외한다. 직접 주입해도 선택과 확정을 거부하고 상태를 유지한다. `banned_place`는 타입에만 남긴다. 정산 후 기존 금지를 해제하고 저주받은 시장을 확정한 경우에만 다음 날 market을 금지한다.
 - 지속 소문 ID는 `runId:day:recipeId`로 만든다. 제목은 설정의 한글 이름, 설명은 빈 문자열이다. 포식자 재제작은 기존 무리 ID를 newRumorId에 기록하고 최초 생성 정보와 fedStreak를 유지한다. 증식과 재제작 모두 수량 상한을 지킨다.
 - 수익 내역은 배율을 적용한 황금 판매와 보석 판매, 즉시 수익, 주민 보너스를 구분한다. 0인 항목은 생략하며 합은 totalIncome과 같다. 즉시 수익과 주민 보너스에는 생산 배율을 다시 곱하지 않는다.

@@ -50,7 +50,7 @@ export function useGame(runId: string, seed: number) {
 | PAY | payment | 다음 날 select 또는 ending. 잔액 부족 시 bankruptcy, 마지막 납부 성공 시 success |
 | RESTART { runId: string, seed: number } | 전체 | 발견 목록과 설명만 유지하고 title |
 
-**붕괴일**에도 CONFIRM → resolving → RESOLVE_DONE → settlement 순으로 정산 화면을 보여 준다. 계산 수익은 기록하고 잔액은 그대로 둔다. 정산의 ‘다음’ 버튼이 OPEN_SHOP 또는 SKIP_SHOP을 보내면 즉시 ending으로 이동하고 ending 값은 collapse다. 이때 GO_KEEP와 GO_PAY도 동일하게 종료한다. 마지막 날 생략 규칙보다 붕괴가 우선이다.
+**붕괴일**에도 CONFIRM → resolving → RESOLVE_DONE → settlement 순으로 정산 화면을 보여 준다. 붕괴일에도 당일 수익을 한 번 지급한다(`goldAfterIncome = goldBefore + totalIncome`). 붕괴는 파산과 탈출보다 우선하며 먹이 판정·증식·상점·보관·납부를 생략한다. 엔딩의 최종 잔액, 누적 수익과 최고 연쇄 후보에 붕괴일을 포함한다. 정산의 ‘다음’ 버튼이 OPEN_SHOP 또는 SKIP_SHOP을 보내면 즉시 ending으로 이동하고 ending 값은 collapse다. 이때 GO_KEEP와 GO_PAY도 동일하게 종료한다. 마지막 날 생략 규칙보다 붕괴가 우선이다.
 
 **거부 처리**는 유효하지 않은 phase에서 기존 state 참조를 유지하며 reason을 생략한다. 선택 함수와 reduce는 손패 밖 카드, 금지 장소, 사제 제한에 reason을 반환한다. 사제를 고른 뒤 황금을 선택하면 카드 선택은 반영하고 사제를 해제하며 사유도 반환한다. 따라서 reason이 있어도 반환된 state를 사용한다. BUY 등 나머지 이벤트는 사유를 반환하지 않는다.
 
@@ -101,7 +101,7 @@ export function useGame(runId: string, seed: number) {
 
 앱은 각 판을 시작할 때 `const startDiscovered = state.discoveredRecipes.map(entry => entry.id)`를 저장한다. 재도전할 때도 새로 저장한다. 종료 후 `buildEndingSummary(state, startDiscovered)`를 호출하면 AI 요청 없이 이번 판에 추가된 발견과 최종 마을 상태를 포함한 요약을 받는다.
 
-finalGold는 실제 잔액이고 totalIncome은 납부·구매 차감 전 지급 수익의 합이다. 붕괴일은 daysPlayed와 rumors에 포함하며 미지급된 수익과 최고 연쇄 계산에서는 제외한다. bestChain은 양수인 productionIncome이 가장 높은 최초 날짜의 조합이며 해당 날짜가 없으면 null이다.
+finalGold는 실제 잔액이고 totalIncome은 납부·구매 차감 전 지급 수익의 합이다. 붕괴일도 daysPlayed, rumors, totalIncome, bestChain 집계에 포함한다. bestChain은 양수인 productionIncome이 가장 높은 최초 날짜의 조합이며 해당 날짜가 없으면 null이다.
 
 ## 화면 조회 결과
 
@@ -130,7 +130,9 @@ finalGold는 실제 잔액이고 totalIncome은 납부·구매 차감 전 지급
 
 `previewTurn(state, config)`은 유효한 선택이 아니면 null을 반환한다. `newRumorEffect`는 새 소문 한 건의 위험 변화와 지속 기간을 나타낸다. `incomeText`는 UI 전용이며 AI 요청에 전달하지 않는다. `dayTotal`은 정산 총수익과 최종 위험도다. 아이는 추첨 없이 성공(a)과 실패(b)를 모두 반환한다.
 
-수량 한도 초과, 생산 없는 시간의 나무, 황금 없는 포식자, 보석 없는 수정을 경고한다. 기존 지속 소문도 포함한다. 같은 결과에서는 붕괴가 납부보다 앞선다. 아이의 서로 다른 결과에서 파산과 붕괴가 예상되면 경고를 둘 다 표시한다.
+D17은 나무 수 T ≥ 괴물 수 M일 때만 무리 전체의 공급을 인정한다. 실험 설정의 황금 생산·소비량과 구분한다. 재제작 시 fedStreak를 유지하고 기존 당일 판정을 적용한다. 최대 2마리에서는 카운터를 갱신하지 않는다. 시간의 나무는 지속 생산 수익이 0G이면 위험만 +8%p 증가한다고 경고하고 확정을 허용한다.
+
+수량 한도 초과, 지속 생산 수익이 없는 시간의 나무, 황금 없는 포식자, 보석 없는 수정을 경고한다. 기존 지속 소문도 포함한다. 같은 결과에서는 붕괴가 납부보다 앞선다. 아이의 서로 다른 결과에서 파산과 붕괴가 예상되면 경고를 둘 다 표시한다.
 
 ## 연결 시 주의 사항
 

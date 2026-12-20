@@ -150,7 +150,7 @@ it('7일차에는 망각을 포함한 구매와 보관이 모두 불가하다', 
 
 it.each(['OPEN_SHOP', 'SKIP_SHOP', 'GO_KEEP', 'GO_PAY'] as const)('붕괴 정산 뒤 %s는 엔딩만 처리한다', type => {
   const hit = confirmTurn({ ...selected, risk: 90, gold: 5000 }, v13);
-  expect(hit).toMatchObject({ phase: 'resolving', ending: null, gold: 5000 });
+  expect(hit).toMatchObject({ phase: 'resolving', ending: null, gold: 5200 });
   const settled = resolveDone(hit, v13);
   expect(settled.phase).toBe('settlement');
   const end = reduce(settled, { type }, v13).state;
@@ -230,13 +230,14 @@ it('망각 후 다시 생성한 무리는 이전 fedStreak를 이어받지 않�
 
 it('납부액이 부족해도 위험 100이면 정산을 표시한 뒤 파산보다 붕괴가 우선한다', () => {
   const input = { ...selected, gold: 0, risk: 90 };
-  const hit = reduce(input, { type: 'CONFIRM' }, v13).state;
-  expect(hit).toMatchObject({ phase: 'resolving', gold: 0, risk: 100, ending: null });
+  const config = { ...v13, fees: [201, ...v13.fees.slice(1)] };
+  const hit = reduce(input, { type: 'CONFIRM' }, config).state;
+  expect(hit).toMatchObject({ phase: 'resolving', gold: 200, risk: 100, ending: null });
   expect(hit.gold).toBeLessThan(hit.history.at(-1)!.fee);
-  const settled = reduce(hit, { type: 'RESOLVE_DONE' }, v13).state;
-  expect(settled).toMatchObject({ phase: 'settlement', ending: null, gold: 0 });
-  expect(pay(settled, v13)).toBe(settled);
-  expect(openShop(settled, v13)).toEqual({ ...settled, phase: 'ending', ending: 'collapse' });
+  const settled = reduce(hit, { type: 'RESOLVE_DONE' }, config).state;
+  expect(settled).toMatchObject({ phase: 'settlement', ending: null, gold: 200 });
+  expect(pay(settled, config)).toBe(settled);
+  expect(openShop(settled, config)).toEqual({ ...settled, phase: 'ending', ending: 'collapse' });
 });
 
 it('확정·구매·납부를 연타해도 한 번만 반영하고 메아리는 다음 날 한 턴만 적용한다', () => {
