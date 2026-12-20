@@ -1,6 +1,6 @@
 import { gameReducer } from '../src/app/gameStore'
 import { selectProps } from '../src/app/gameViews'
-import { createGame as initialGame, computeTurn, getFee, previewTurn } from '../src/game'
+import { createGame as initialGame, computeTurn, getFee, getGoldAfterPurchase, previewTurn } from '../src/game'
 import { defaultConfig, type CardId as EngineCard } from '../src/shared'
 import SettlementSheet from '../src/ui/components/SettlementSheet'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -105,10 +105,17 @@ it('settles once after choosing a resident and renders the ledger', () => {
   const shop = reduce(settled, { type: 'OPEN_SHOP' }).state
   if (shop.phase !== 'shop') throw new Error('Expected shop')
   const html = renderToStaticMarkup(<ShopScreen
-    gold={shop.gold} risk={shop.risk} fee={shop.result.fee} items={getShopView(shop)}
+    gold={shop.gold} risk={shop.risk} fee={shop.result.fee}
+    items={getShopView(shop).map(item => ({
+      ...item,
+      price: defaultConfig.upgrades[item.id].price,
+      goldAfterPurchase: getGoldAfterPurchase(shop, item.id, defaultConfig),
+    }))}
     purchaseMessage="" onBuy={() => {}} onContinue={() => {}}
   />)
   expect(html.match(/class="rum-shop"/g)).toHaveLength(3)
+  expect(html).not.toContain('구매 확인')
+  expect(html).not.toContain('구매 완료')
   const buyTongue = { type: 'BUY', id: 'golden_tongue' } as const
   const bought = reduce(shop, buyTongue).state
   expect(bought).toMatchObject({ gold: 180, purchased: ['golden_tongue'] })
@@ -142,12 +149,19 @@ it('applies one child outcome to a generic rumor', () => {
   })
 })
 
-it('distinguishes unavailable items from purchases made today', () => {
+it('stamps only purchases made today and preserves other unavailable reasons', () => {
   const render = (purchases: ('oblivion')[]) => renderToStaticMarkup(
     <ShopScreen gold={360} risk={13} fee={50} purchases={purchases}
-      items={[{ id: 'oblivion', state: 'sold', reason: '제거할 활성 소문이 없습니다' }]}
+      items={[
+        { id: 'oblivion', state: 'sold', reason: '제거할 활성 소문이 없습니다', price: 150, goldAfterPurchase: 210 },
+        { id: 'golden_tongue', state: 'owned', reason: '이미 보유한 상품입니다', price: 120, goldAfterPurchase: 240 },
+      ]}
       purchaseMessage="" onBuy={() => {}} onContinue={() => {}} />)
   expect(render([])).not.toContain('오늘 구매함')
   expect(render([])).toContain('구매 불가')
-  expect(render(['oblivion'])).toContain('오늘 구매함')
+  expect(render([])).toContain('제거할 활성 소문이 없습니다')
+  expect(render([])).toContain('이미 보유한 상품입니다')
+  expect(render([])).not.toContain('disabled=""')
+  expect(render([])).not.toContain('shop-purchase-stamp')
+  expect(render(['oblivion']).match(/class="shop-purchase-stamp">구매 완료/g)).toHaveLength(1)
 })

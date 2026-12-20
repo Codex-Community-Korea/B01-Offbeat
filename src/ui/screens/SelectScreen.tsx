@@ -1,4 +1,5 @@
-import { useState, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import AssetImage from '../components/AssetImage'
 import Card from '../components/Card'
 import ResidentCard from '../components/ResidentCard'
 import { Paper } from '../components/Ornament'
@@ -38,6 +39,57 @@ const signed = (value: number) => (value > 0 ? '+' : value < 0 ? '−' : '') + f
 const subjectParticle = (name?: string) => name && (name.charCodeAt(name.length - 1) - 44032) % 28 === 0 ? '가' : '이'
 const propertyEndings: Partial<Record<CardId, string>> = { greed: '을 부린다더라.', curse: '를 받는다더라.' }
 
+function setFlightOrigin(target: HTMLElement, source?: Element | null, anchor = target) {
+  if (!source) return false
+  const from = source.getBoundingClientRect()
+  const to = anchor.getBoundingClientRect()
+  if (!from.width || !to.width || !to.height) return false
+
+  // Convert viewport distances to the stage's local units when it is scaled to fit.
+  const x = (from.left + from.width / 2 - to.left - to.width / 2) * anchor.offsetWidth / to.width
+  const y = (from.top + from.height / 2 - to.top - to.height / 2) * anchor.offsetHeight / to.height
+  target.style.setProperty('--card-from-x', x + 'px')
+  target.style.setProperty('--card-from-y', y + 'px')
+  target.style.setProperty('--card-from-scale', String(from.width / to.width))
+  return true
+}
+
+function playCardReturn(slot: HTMLElement | null | undefined, handArt?: Element | null) {
+  if (!slot || slot.closest('[data-reduced="true"]') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const art = slot.querySelector<HTMLElement>('.s03-slot-fill .s03-slot-art')
+  const layer = slot.querySelector('.s03-return-layer')
+  if (!art || !layer) return
+
+  const copy = art.cloneNode(true) as HTMLElement
+  if (!setFlightOrigin(copy, handArt, art)) return
+  copy.style.left = art.offsetLeft + 'px'
+  copy.style.top = art.offsetTop + 'px'
+  const remove = () => copy.remove()
+  copy.addEventListener('animationend', remove, { once: true })
+  copy.addEventListener('animationcancel', remove, { once: true })
+  layer.replaceChildren(copy)
+}
+
+function CombinationCard({ card, hand }: { card: HandCard; hand: RefObject<HTMLElement | null> }) {
+  const art = useRef<HTMLSpanElement>(null)
+
+  useLayoutEffect(() => {
+    const target = art.current
+    if (!target) return
+    target.closest('.s03-slot')?.querySelector('.s03-return-layer')?.replaceChildren()
+    setFlightOrigin(target, hand.current?.querySelector(`[data-art="card-${card.id}"]`))
+  }, [card.id, hand])
+
+  return (
+    <span className="s03-slot-fill">
+      <span className="s03-slot-art" ref={art} aria-hidden="true">
+        <AssetImage asset={`card-${card.id}`} />
+      </span>
+      {card.name}
+    </span>
+  )
+}
+
 export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, preview, outcomes,
   bannedPlace, hand, residents, onSelectCard, onSelectResident, onConfirm }: Props) {
   const selected = cardCategories.flatMap(category => hand.filter(card => card.selected && card.category === category))
@@ -49,6 +101,8 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
   const effectText = effect?.incomeText.replace(/(\d+)G/g, (_, amount: string) => format(Number(amount)) + ' G')
   const chance = preview && 'a' in preview.dayTotal ? preview.dayTotal.chance : null
   const values = (render: (outcome: Outcome) => string) => outcomes.length ? outcomes.map(render).join(' / ') : '—'
+  const handSection = useRef<HTMLElement>(null)
+  const sentence = useRef<HTMLDivElement>(null)
   const [anticipating, setAnticipating] = useState(false)
   const warningDialog = useRef<HTMLDialogElement>(null)
   const warnings = preview?.warnings ?? []
@@ -59,6 +113,7 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
     const left = o.goldAfterIncome - fee
     return format(Math.abs(left)) + (left < 0 ? ' G 부족' : ' G')
   })
+  const income = values(o => signed(o.totalIncome) + ' G')
   const predictedRisk = values(outcome => outcome.riskAfter + '%')
 
   return (
@@ -78,7 +133,7 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
         </div>
       </header>
       <div className="s03-map">{map}</div>
-      <section className="s03-hand" aria-label="손패">
+      <section className="s03-hand" ref={handSection} aria-label="손패">
         <p>손에 든 소문 · 유형마다 한 장 <span>{selected.length} / 3장 선택</span></p>
         <div className="s03-cards">
           {cardCategories.map(category => (
@@ -87,7 +142,14 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
               {hand.filter(card => card.category === category).map(card => (
                 <Card key={card.id} id={card.id}
                   state={card.id === bannedPlace ? 'locked' : card.selected ? 'selected' : card.kept ? 'kept' : 'default'}
-                  onSelect={() => onSelectCard(card.id)}/>
+                  onSelect={() => {
+                    if (card.selected) {
+                      const slot = sentence.current?.querySelector<HTMLElement>(`.s03-slot[data-category="${category}"]`)
+                      const handArt = handSection.current?.querySelector(`[data-art="card-${card.id}"]`)
+                      playCardReturn(slot, handArt)
+                    }
+                    onSelectCard(card.id)
+                  }}/>
               ))}
             </fieldset>
           ))}
@@ -98,12 +160,16 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
         <Paper shape="page"/>
         <header className="s03-ledger-heading"><h1>제 {roman[day - 1]} 일 · 오늘의 소문</h1></header>
         <p className="s03-clue" aria-label="오늘의 단서" aria-live="polite" aria-atomic="true">{clue}</p>
-        <div className="s03-sentence" aria-label={complete ? selected.map(card => card.name).join(' + ') : "선택한 소문 문장"}>
+        <div className="s03-sentence" ref={sentence} aria-label={complete ? selected.map(card => card.name).join(' + ') : "선택한 소문 문장"}>
           {cardCategories.map((category, index) => {
             const card = selected.find(item => item.category === category)
             const ending = index === 0 ? '에서' : index === 1 ? subjectParticle(card?.name) : (card && propertyEndings[card.id]) || '된다더라.'
             return <div key={category} className="s03-phrase">
-              <span data-category={category} data-empty={!card}><Paper/>{card?.name ?? categoryLabels[category]}</span>
+              <span className="s03-slot" data-category={category} data-empty={!card}>
+                <Paper/>
+                {card ? <CombinationCard key={card.id} card={card} hand={handSection}/> : <span className="s03-slot-placeholder">{categoryLabels[category]}</span>}
+                <span className="s03-return-layer" aria-hidden="true"/>
+              </span>
               <span>{ending}</span>
             </div>
           })}
@@ -118,10 +184,14 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
         <section className="s03-preview" aria-label="예상 정산" aria-live="polite">
           {chance !== null && <p className="s03-chance">아이 · 성공 {Math.round(chance * 100)}% / 실패 {Math.round((1 - chance) * 100)}%</p>}
           <dl>
-            <div><dt>오늘 수익 (예상)</dt><dd>{values(o => signed(o.totalIncome) + ' G')}</dd></div>
+            <div><dt>오늘 수익 (예상)</dt><dd>
+              {outcomes.length ? <span key={income} className="s03-value-change">{income}</span> : '—'}
+            </dd></div>
             <div><dt>정산 후 금고 (예상)</dt><dd>{values(o => format(o.goldAfterIncome) + ' G')}</dd></div>
             <div data-short={short}><dt>납부 후 잔액 (예상)</dt><dd>{balance}</dd></div>
-            <div><dt>위험도 (예상)</dt><dd>{outcomes.length ? risk + '% → ' + predictedRisk : '—'}</dd></div>
+            <div><dt>위험도 (예상)</dt><dd>{outcomes.length ? <>
+              {risk}% → <span key={predictedRisk} className="s03-value-change">{predictedRisk}</span>
+            </> : '—'}</dd></div>
           </dl>
           {preview?.warnings.length ? <p className="s03-warning">{preview.warnings.join(' · ')}</p> : null}
         </section>

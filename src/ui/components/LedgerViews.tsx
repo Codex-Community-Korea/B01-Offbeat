@@ -136,17 +136,17 @@ export function PauseView(props:PauseProps){
   const restart=useRef<HTMLButtonElement>(null)
   useEffect(()=>{if(!confirm&&restart.current?.parentElement?.contains(document.activeElement)===false)restart.current?.focus()},[confirm])
   const close=()=>confirm?setConfirm(false):props.onResume()
-  return <div className="lv screen-pause" role="dialog" aria-label="일시정지"
+  return <div className="lv screen-pause" role="dialog" aria-label="게임 메뉴"
     onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close()}}}
     onClick={e=>{if(e.target===e.currentTarget)close()}}>
     <section inert={confirm}>
       <Paper shape="page"/>
-      <h1><span>{roman[props.day-1]}</span> 잠시 멈춤</h1>
-      <p>장부를 덮어도 소문은 그 자리에 남아 있습니다.</p>
-      <button type="button" autoFocus onClick={props.onResume}>이어하기 <small>Esc</small></button>
-      <button type="button" onClick={props.onTutorial}>게임 방법 보기</button>
-      <button type="button" onClick={props.onNotebook}>소문 수첩 열기</button>
-      <button type="button" ref={restart} onClick={()=>setConfirm(true)}>처음부터 다시</button>
+      <h1>게임 메뉴</h1>
+      <p>현재 {props.day}일차</p>
+      <button type="button" autoFocus onClick={props.onResume}>게임으로 돌아가기 <small>Esc</small></button>
+      <button type="button" onClick={props.onTutorial}>게임 방법</button>
+      <button type="button" onClick={props.onNotebook}>소문 수첩</button>
+      <button type="button" ref={restart} onClick={()=>setConfirm(true)}>처음부터 다시 시작</button>
       <h2>설정</h2>
       <label>연출 줄이기<input type="checkbox" checked={props.reducedMotion} onChange={e=>props.onMotion(e.target.checked)}/></label>
       {props.onMusicVolume && <label className="sfx-volume">배경음악 {props.musicVolume === 0 ? '꺼짐' : props.musicVolume + '%'}
@@ -163,7 +163,7 @@ export function PauseView(props:PauseProps){
       <Paper/><h2>처음부터 다시 할까요?</h2>
       <p>이번 판의 진행 기록이 사라집니다.</p>
       <button type="button" autoFocus onClick={close}>취소</button>
-      <button type="button" onClick={props.onRestart}>처음부터 다시</button>
+      <button type="button" onClick={props.onRestart}>처음부터 다시 시작</button>
     </aside>}
   </div>
 }

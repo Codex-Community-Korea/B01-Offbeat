@@ -119,15 +119,78 @@
 .rum-select [role="status"] { margin:12px 0 }
 
 .rum-table .map-open { position:absolute; top:48px; left:54px; padding:10px 20px; font-size:16px }
-.rum-select .map-open { left:194px }
-.rum-table dialog.map-panel {
-  background:var(--desk); color:var(--paper-light); text-align:center;
-  padding:20px; border:1px solid var(--gold); max-height:none; max-width:none;
-  zoom:min(1, calc(100vw / 1100px), calc(100vh / 720px));
+.s03-map > .map-open { position:absolute; top:16px; right:16px; z-index:4; padding:8px 12px; font-size:14px; }
+:is(.map-panel, .game-stage) {
+  --parchment-duration:460ms;
+  --parchment-easing:cubic-bezier(.35,.02,.18,1);
 }
-.map-panel::backdrop { background:rgba(0,0,0,.7) }
-.map-panel .village-name:disabled { cursor:default; outline:none; background:none; filter:none }
-.rum-select .map-panel .village-name:enabled { background:var(--paper-light); outline:2px solid var(--wax) }
+.map-panel {
+  background:transparent; color:var(--paper-light); text-align:center;
+  padding:24px 36px; border:0; max-height:none; max-width:none;
+  zoom:min(1, calc(100vw / 1100px), calc(100vh / 720px));
+  transition:display var(--parchment-duration) allow-discrete, overlay var(--parchment-duration) allow-discrete;
+}
+.map-panel::backdrop {
+  background:radial-gradient(ellipse at center, rgb(46 34 25 / .84), rgb(16 10 7 / .94));
+  opacity:0;
+  transition:opacity var(--parchment-duration) ease;
+}
+.map-panel[open]::backdrop { opacity:1; }
+.map-panel h2 { margin:0 0 24px; color:var(--gold-light); font:800 28px var(--font-title); }
+.map-panel p { margin:20px 0 12px; }
+.map-parchment {
+  position:relative;
+  isolation:isolate;
+  width:max-content;
+  margin-inline:auto;
+}
+.map-parchment-sheet {
+  background:var(--paper);
+  box-shadow:var(--shadow-raised);
+  clip-path:inset(0 48%);
+  transition:clip-path var(--parchment-duration) var(--parchment-easing);
+}
+.map-panel[open] .map-parchment-sheet { clip-path:inset(0); }
+.parchment-roll {
+  position:absolute;
+  inset-block:-7px;
+  width:26px;
+  z-index:1;
+  transform:translateX(-50%);
+  border:1px solid var(--sepia);
+  border-radius:40% / 2%;
+  background:linear-gradient(90deg, var(--ink), var(--sepia) 13%, var(--paper) 42%, var(--paper-light) 53%, var(--sepia) 85%, var(--ink));
+  box-shadow:var(--shadow-raised);
+  pointer-events:none;
+}
+.parchment-roll-left { --roll-start:48%; --roll-end:0%; }
+.parchment-roll-right { --roll-start:52%; --roll-end:100%; }
+.map-parchment-roll {
+  left:var(--roll-start);
+  transition:left var(--parchment-duration) var(--parchment-easing);
+}
+.map-panel[open] .map-parchment-roll { left:var(--roll-end); }
+.map-panel .village-name {
+  background:var(--paper-light);
+  border:1px solid var(--sepia);
+  border-radius:3px;
+  box-shadow:var(--shadow-paper);
+  font-size:16px;
+  white-space:nowrap;
+  opacity:0;
+  transition:opacity 150ms ease-out;
+}
+.map-panel .village-name:disabled { cursor:default; outline:none; filter:none; color:var(--ink-dark); }
+.map-panel[open] .village-name { opacity:1; transition-delay:320ms; }
+@starting-style {
+  .map-panel[open]::backdrop, .map-panel[open] .village-name { opacity:0; }
+  .map-panel[open] .map-parchment-sheet { clip-path:inset(0 48%); }
+  .map-panel[open] .map-parchment-roll { left:var(--roll-start); }
+}
+.game-stage[data-reduced=true] .map-panel::backdrop { transition:none; }
+@media (prefers-reduced-motion: reduce) {
+  .map-panel, .map-panel::backdrop, .map-panel :is(.map-parchment-sheet,.map-parchment-roll,.village-name) { transition:none; }
+}
 
 .village-objects .rum-object:is(:hover,:focus) { z-index:3 }
 .village-objects .rum-object:is(:hover,:focus) > .object-caption {
@@ -135,6 +198,28 @@
 }
 
 .game-stage, .game-content { height: 100%; }
+.game-content[data-unfolding=true] {
+  animation:selection-unfold var(--parchment-duration) var(--parchment-easing);
+}
+.selection-unfold-rolls { position:absolute; inset:0; z-index:5; pointer-events:none; }
+.selection-unfold-rolls .parchment-roll {
+  inset-block:0;
+  width:34px;
+  opacity:0;
+  animation:selection-unfold-roll var(--parchment-duration) var(--parchment-easing);
+}
+@keyframes selection-unfold {
+  from { clip-path:inset(0 48%); }
+  to { clip-path:inset(0); }
+}
+@keyframes selection-unfold-roll {
+  from { left:var(--roll-start); opacity:1; }
+  82% { opacity:1; }
+  to { left:var(--roll-end); opacity:0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-content[data-unfolding=true], .selection-unfold-rolls .parchment-roll { animation:none; }
+}
 .tutorial-layer { position: absolute; inset: 0; z-index: 10; }
 .game-stage[data-reduced=true] * { transition: none !important; animation: none !important; }
 
