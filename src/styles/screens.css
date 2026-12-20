@@ -58,6 +58,7 @@
 .screen-title .lv-flourish{position:absolute;top:395px;left:540px}
 .screen-title p{position:absolute;top:424px;width:100%;font:30px var(--font-rumor);letter-spacing:1px}
 .screen-title .lv-seal{top:540px}
+.screen-title .lv-seal .lv-wax{left:8px}
 :is(.screen-title,.screen-payment) .lv-seal{
   --seal-size:80px;
   --label-gap:48px;
