@@ -1,5 +1,6 @@
+import { wrongPhase } from './devWarn';
 import type { BalanceConfig, CardId, GameState } from '../shared';
-import { dayStep } from '../shared/recipes';
+import { dayStep, lastTurnIndex } from '../shared/recipes';
 import { dealHand } from './dealHand';
 import { isCollapsed } from './flow';
 import { getFee } from './turn';
@@ -7,18 +8,20 @@ import { getFee } from './turn';
 export function keepableCards(state: GameState, config: BalanceConfig): CardId[] {
   if (state.phase !== 'keep' || isCollapsed(state, config) || state.day === config.totalDays) return [];
   const used = Object.values(state.selection);
-  const marketBanned = state.history.at(-1)?.recipeId === 'cursed_market';
+  const marketBanned = state.history.at(lastTurnIndex)?.recipeId === 'cursed_market';
   return state.hand.filter(id => !used.includes(id) && !(marketBanned && id === 'market'));
 }
 
 export function keepCard(state: GameState, id: CardId | null, config: BalanceConfig): GameState {
-  if (state.phase !== 'keep' || isCollapsed(state, config) || state.day === config.totalDays || id === state.storedCard) return state;
+  if (state.phase !== 'keep') return wrongPhase(state, 'KEEP_CARD');
+  if (isCollapsed(state, config) || state.day === config.totalDays || id === state.storedCard) return state;
   if (id !== null && !keepableCards(state, config).includes(id)) return state;
   return { ...state, storedCard: id };
 }
 
 export function pay(state: GameState, config: BalanceConfig): GameState {
-  if (state.phase !== 'payment' || isCollapsed(state, config)) return state;
+  if (state.phase !== 'payment') return wrongPhase(state, 'PAY');
+  if (isCollapsed(state, config)) return state;
   const fee = getFee(state, config);
   if (state.gold < fee) return { ...state, phase: 'ending', ending: 'bankruptcy' };
   const gold = state.gold - fee;

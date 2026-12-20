@@ -7,3 +7,5 @@ export { upgrades } from './upgrades';
 export { fees, startGold, startRisk, goldSalePrice, gemSalePrice } from './fees';
 export { v13, v13 as defaultConfig } from './presets/v13';
 export { v12 } from './presets/v12';
+export { buildEffectSummary } from './effectSummary';
+export * from './ai';

@@ -14,7 +14,8 @@
 `src/app` 기준 예시다. [reduce](../src/game/reduce.ts)의 반환값 전체를 React 상태로 두고 매 이벤트마다 최신 reason을 함께 교체한다.
 
 ```ts
-import { useReducer } from 'react';
+import { useEffect, useReducer } from 'react';
+import { loadDiscovered, saveDiscovered } from '../game/persistence';
 import { createGame, reduce, type ReduceResult } from '../game';
 import { defaultConfig, type GameEvent } from '../shared';
 
@@ -23,8 +24,10 @@ export function useGame(runId: string, seed: number) {
     (prev: ReduceResult, event: GameEvent) =>
       reduce(prev.state, event, defaultConfig),
     { runId, seed },
-    init => ({ state: createGame(init.seed, defaultConfig, init.runId) }),
+    init => ({ state: createGame(init.seed, defaultConfig, init.runId, loadDiscovered()) }),
   );
+  const { discoveredRecipes } = current.state;
+  useEffect(() => saveDiscovered(discoveredRecipes), [discoveredRecipes]);
   return { ...current, dispatch };
 }
 ```
@@ -86,7 +89,19 @@ export function useGame(runId: string, seed: number) {
 | `getFee(state, config)` | number | 현재 일자 HUD·정산·상점·납부 |
 | `reduce(state, event: GameEvent, config)` | ReduceResult | §5 이벤트별 phase |
 | `createRng(seed, day, purpose: RngPurpose)` | (index?: number) => number | phase 무관 |
+| `buildEndingSummary(state, startDiscovered: RecipeId[])` | EndingSummary 또는 null | ending 값이 null이면 null |
 | `computeTurn(state, config, childOutcome)` | ComputedTurn 또는 null | select, 유효한 선택 |
+
+## 조여언용 수첩 저장 연결
+- `../game/persistence`에서 `loadDiscovered`와 `saveDiscovered`를 가져온다.
+- 앱 시작 시 `createGame(seed, config, runId, loadDiscovered())`로 초기화한다.
+- 위 예제처럼 발견 목록 전체를 의존성으로 두어 설명만 바뀌어도 저장한다.
+
+## 엔딩 요약
+
+앱은 각 판을 시작할 때 `const startDiscovered = state.discoveredRecipes.map(entry => entry.id)`를 저장한다. 재도전할 때도 새로 저장한다. 종료 후 `buildEndingSummary(state, startDiscovered)`를 호출하면 AI 요청 없이 이번 판에 추가된 발견과 최종 마을 상태를 포함한 요약을 받는다.
+
+finalGold는 실제 잔액이고 totalIncome은 납부·구매 차감 전 지급 수익의 합이다. 붕괴일은 daysPlayed와 rumors에 포함하며 미지급된 수익과 최고 연쇄 계산에서는 제외한다. bestChain은 양수인 productionIncome이 가장 높은 최초 날짜의 조합이며 해당 날짜가 없으면 null이다.
 
 ## 화면 조회 결과
 

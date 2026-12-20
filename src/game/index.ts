@@ -63,3 +63,4 @@ export function getClue(
 
 export { confirmTurn, computeTurn, getFee } from './turn';
 export { dealHand } from './dealHand';
+export { buildEndingSummary } from './endingSummary';

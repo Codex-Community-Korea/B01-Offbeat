@@ -1,3 +1,4 @@
+import { wrongPhase } from './devWarn';
 import { dealHand } from './dealHand';
 import type { BalanceConfig, GameState } from '../shared';
 import { initialEchoBought, startDay } from '../shared/fees';
@@ -21,6 +22,6 @@ export function createGame(
 }
 
 export function startGame(state: GameState, config: BalanceConfig): GameState {
-  if (state.phase !== 'title') return state;
+  if (state.phase !== 'title') return wrongPhase(state, 'START');
   return { ...state, phase: 'select', clueStatus: 'loading', hand: dealHand(state, config) };
 }

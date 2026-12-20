@@ -3,7 +3,7 @@ import {
   buy, canBuy, getKeepView, getShopView, confirmTurn, createGame, dealHand, goKeep, goPay, keepCard, openShop,
   pay, reduce, resolveDone, restart, skipShop,
 } from './helpers/runWithInvariants';
-import { v12, v13, type GameEvent, type GameState } from '../src/shared';
+import { cards, v12, v13, type GameEvent, type GameState } from '../src/shared';
 import { sampleState } from './fixtures/sampleState';
 
 const selected: GameState = {
@@ -30,18 +30,30 @@ it('상점 진입과 구매는 납부액을 남기고 중복 구매를 막는다
 });
 
 it('메아리는 두 프리셋 모두 하루 한 번이며 v12에서만 게임당 세 번째 구매가 가능하다', () => {
-  const first = buy({ ...shop, gold: 5200 }, 'echo', v13);
+  function nextShop(state: GameState) {
+    for (const type of ['GO_KEEP', 'GO_PAY', 'PAY'] as const) state = reduce(state, { type }, v13).state;
+    for (const category of ['place', 'entity', 'property']) {
+      const id = state.hand.find(card => cards[card].category === category)!;
+      state = reduce(state, { type: 'SELECT_CARD', id }, v13).state;
+    }
+    state = reduce(state, { type: 'SELECT_RESIDENT', id: 'merchant' }, v13).state;
+    for (const type of ['CONFIRM', 'RESOLVE_DONE', 'OPEN_SHOP'] as const) state = reduce(state, { type }, v13).state;
+    expect(state.phase).toBe('shop');
+    return state;
+  }
+  const event = { type: 'BUY', id: 'echo' } as const;
+  const first = reduce({ ...shop, gold: 5200 }, event, v13).state;
   expect(first.echoBought).toBe(1);
-  const rich = { ...first, day: 2, shopPurchases: [], echoPending: false };
-  const second = reduce(rich, { type: 'BUY', id: 'echo' }, v13).state;
-  expect(second).toMatchObject({ echoBought: 2, echoPending: true, gold: 4800, shopPurchases: ['echo'] });
-  expect(buy(second, 'echo', v12)).toBe(second);
-  const next = { ...second, day: 3, shopPurchases: [], echoPending: false };
-  expect(buy(next, 'echo', v13)).toBe(next);
+  const rich = nextShop(first);
+  const second = reduce(rich, event, v13).state;
+  expect(second).toMatchObject({ echoBought: 2, echoPending: true, gold: rich.gold - v13.upgrades.echo.price });
+  expect(reduce(second, event, v12).state).toBe(second);
+  const next = nextShop(second);
+  expect(reduce(next, event, v13).state).toBe(next);
   const reset = restart(next, 'fresh', 11);
   expect(reset.echoBought).toBe(0);
   expect(reset.echoPending).toBe(false);
-  expect(buy(next, 'echo', v12).echoBought).toBe(3);
+  expect(reduce(next, event, v12).state.echoBought).toBe(3);
 });
 
 it('망각은 지정한 무리 전체를 제거하며 위험 하한과 하루 구매 제한을 지킨다', () => {

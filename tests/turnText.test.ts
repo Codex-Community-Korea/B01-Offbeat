@@ -72,3 +72,10 @@ it('특수 소문 여섯 종의 첫 발견 설명은 폴백과 재도전 이후�
   expect(state.discoveredRecipes).toEqual(ids.map(id => ({ id, description: id })));
   expect(fetchRequest).not.toHaveBeenCalled();
 });
+
+it('서버 응답을 그대로 전달해도 TurnText에는 §4 필드만 저장한다', () => {
+  const response = { ...text, requestId: `${first.runId}-d${first.day}` };
+  const next = attachTurnText(first, first.runId, first.day, response);
+  expect(next.turnTexts[first.day]).toStrictEqual(text);
+  expect(next.turnTexts[first.day]).not.toHaveProperty('requestId');
+});

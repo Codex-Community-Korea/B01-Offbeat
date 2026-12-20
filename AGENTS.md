@@ -18,8 +18,8 @@
 
 | 담당 | 주 업무 | 당일 산출물 (17:00 기준) |
 | --- | --- | --- |
-| 이예주 — AI | OpenAI API 연동 서버, 소문 문장·주민 대사·단서 수수께끼 프롬프트, 검증·타임아웃·폴백, UI와 AI 연결 훅. 소문 수첩 · 오늘의 단서 · 엔딩 요약 로직(내부 순수 함수). 기본 컴포넌트 5종(Button · Panel · Modal · Hud · RiskBar)과 ?gallery 화면 | server/ (POST /api/rumor-text, POST /api/clue-text), 폴백 문장 표, useRumorText · useClueText 훅, src/game/notebook.ts, src/game/endingSummary.ts, 기본 컴포넌트 5종 · ?gallery, AI 검증 · 수첩 · 단서 · 엔딩 요약 테스트 |
-| 김수민 — 게임 로직 | shared 타입·설정, game 순수 모듈(추첨 · 미리보기 · 정산 · 상점 · 납부 · 승패), 정산 · 상점 · 추첨 자동 테스트 | src/shared/, src/game/, 기준 경로 테스트 통과, AGENTS.md |
+| 이예주 — AI | OpenAI API 연동 서버, 소문 문장·주민 대사·단서 수수께끼 프롬프트, 검증·타임아웃·폴백, UI와 AI 연결 훅. 소문 수첩 · 오늘의 단서 로직(내부 순수 함수). 기본 컴포넌트 5종(Button · Panel · Modal · Hud · RiskBar)과 ?gallery 화면 | server/ (POST /api/rumor-text, POST /api/clue-text), 폴백 문장 표, useRumorText · useClueText 훅, src/game/notebook.ts, 기본 컴포넌트 5종 · ?gallery, AI 검증 · 수첩 · 단서 테스트 |
+| 김수민 — 게임 로직 | shared 타입·설정, game 순수 모듈(추첨 · 미리보기 · 정산 · 상점 · 납부 · 승패 · 엔딩 요약), 발견 기록 저장, 정산 · 상점 · 추첨 자동 테스트 | src/shared/, src/game/, 기준 경로 테스트 통과, AGENTS.md |
 | 한주원 — 디자인 · 프론트(시각) | 아트 디렉션, 이미지 에셋, 디자인 토큰, 에셋이 필요한 컴포넌트 7종(Card · ResidentCard · MapObject · ShopItem · SettlementSheet · KeepPanel · RumorNotebook, 입력은 props, 상태 없음), 지도 슬롯 좌표, 시각 효과, 디자인 검수 | src/ui/components/ (에셋 의존 7종), tokens.css, public/assets/, src/assets/manifest.ts, src/data/mapSlots.ts |
 | 조여언 — 프론트(기능) | 앱 셸, phase별 화면 전환, 상태 저장소와 이벤트 연결, 카드·주민 선택, 확정·상점·납부 흐름, 지도에 오브젝트 그리기(데이터 → 컴포넌트), 최종 통합 | src/app/, src/ui/screens/, 상태 저장소, 통합 빌드 |
 | 공동 | 플레이 테스트, 밸런스, 버그 수정, 지원, 발표·제출 | — |
@@ -57,7 +57,9 @@
 | assets | public/assets/, src/assets/manifest.ts, src/data/mapSlots.ts | 한주원 | 이미지 파일, 키 → 경로 매핑, 이미지가 없을 때 대체 표시 |
 | server | server/ | 이예주 | AI 라우트, 검증, 타임아웃, 폴백 |
 | ai hook | src/ai/useRumorText.ts, src/ai/useClueText.ts | 이예주 | 요청, requestId 비교, 로딩·폴백 상태 |
-| notebook · ending | src/game/notebook.ts, src/game/endingSummary.ts | 이예주 | getClue(손패, 발견 기록) → 오늘의 단서 정답 조합(recipeId, 장소·대상·속성. 화면에는 장소 단서를 먼저 표시), 발견 기록 읽기·쓰기(LocalStorage, 실패 시 세션 메모리), 엔딩 요약 템플릿(history → 문자열). 모두 순수 함수. getClue는 정답 조합만 정하고, 수수께끼 문장은 src/ai/useClueText가 /api/clue-text로 받아 온다 |
+| notebook | src/game/notebook.ts | 이예주 | 오늘의 단서 정답 조합을 고른다. 수수께끼 문장은 src/ai/useClueText가 /api/clue-text로 받아 온다. |
+| ending | src/game/endingSummary.ts | 김수민 | 담당 변경 합의에 따라 buildEndingSummary로 고정 템플릿 요약을 생성한다. |
+| persistence | src/game/persistence.ts | 김수민 | 발견 기록 저장·복원과 저장소 실패 시 세션 메모리 처리를 담당한다. |
 
 밸런스 수치는 src/shared/\*.ts 설정 파일에만 둡니다. 다른 파일에 숫자를 직접 쓰지 않습니다. 조정 후보와 기준 경로 고정 방식은 §6-6을 따릅니다.
 
@@ -324,4 +326,4 @@ POST /api/rumor-text
 - 마지막 날 기본 설정에서는 SKIP_SHOP으로 payment로 이동한다. 생략 플래그가 꺼져 있어도 구매와 보관은 금지한다. 망각을 허용하는 실험 근거가 없다.
 - S6·S9 공개 계약에서 canBuy는 boolean을 유지한다. getShopView는 공통 상품 판정으로 상태와 구매 불가 사유를 제공한다. 메아리 게임당 한도 도달과 망각 대상 부재는 sold로 표시한다. 망각은 대상 선택 전에도 상품을 표시할 수 있다. canBuy는 지정한 활성 소문 ID까지 확인하고 buy는 실행 시 같은 판정으로 대상을 최종 검증한다.
 - getKeepView(state)는 기본 설정을 사용한다. 실험용 config를 전달하는 호출도 유지한다. getClue(state)와 기존 getClue(hand, discovered)는 이예주 구현 연결 전까지 null을 반환한다.
-- 재도전은 발견 기록만 이월한다. attachTurnText는 runId를 검사하고 최초 발견일의 빈 설명만 채운다. 단서 구현과 notebook.ts, endingSummary.ts는 이예주와 협의 전까지 변경하지 않는다.
+- 재도전은 발견 기록만 이월한다. attachTurnText는 runId를 검사하고 최초 발견일의 빈 설명만 채운다. 단서 구현과 notebook.ts는 이예주와 협의 전까지 변경하지 않는다.
