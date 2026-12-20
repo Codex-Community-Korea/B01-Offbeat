@@ -10,7 +10,7 @@ test('카드 선택 화면의 단서 영역과 수첩에 기본 장소 단서를
   vi.mocked(useGameStore).mockReturnValue({ state: sampleState, dispatch: vi.fn(), text: null, startDiscovered: [], notebook: [] })
   const html = renderToStaticMarkup(<App />)
   const clue = '오늘 손패에 숲의 소문이 숨어 있습니다.'
-  expect(html).toContain('<span aria-live="polite" aria-atomic="true"><strong>오늘의 단서</strong> ' + clue + '</span>')
+  expect(html).toContain('<p class="s03-clue" aria-label="오늘의 단서" aria-live="polite" aria-atomic="true">' + clue + '</p>')
   const notebookClue = html.split('class="rum-book"')[1].split('class="today-clue"')[1].split("</div>")[0]
   expect(notebookClue.replace(/<[^>]+>/g, "")).toContain(clue)
 })

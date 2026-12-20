@@ -1,18 +1,42 @@
 import '../../styles/parts.css'
+import '../../styles/shop.css'
 import type { UpgradeId } from '../preview/types.tmp'
-export type ShopItemProps = { id:UpgradeId; state:'available'|'owned'|'sold'|'insufficient'; boughtToday?:boolean; reason?:string; onBuy?:()=>void }
-const names = {golden_tongue:'황금 혀',echo:'메아리',oblivion:'망각'}
-import {Paper} from './Ornament'
-const info={golden_tongue:['상인 보너스 10% → 20%','게임당 1회',120],echo:['내일 지속 생산 ×2','하루 1회 · 게임당 2회',200],oblivion:['소문 하나 제거 · 위험 −10%p','하루 1회',150]}
-export function ShopItem({id,state,reason,onBuy,boughtToday}:ShopItemProps){
-  const [effect,limit,price]=info[id]
-  return <button type="button" className="rum-shop" data-state={state} disabled={state!=='available'} onClick={onBuy}>
-    <span data-art={'shop-'+id}><Emblem id={id}/></span>{(state==='owned'||state==='sold')&&<b>{state==='owned'?'보유 중':boughtToday?'오늘 구매함':'구매 불가'}</b>}
-    <strong>{names[id]}</strong>{effect}<small>{limit}</small>
-    <span className="ru-price"><Paper shape="tag"/>{price} <em>G</em></span>
-    {state==='available'?<u>구매</u>:<span className="shop-reason">{reason||(state==="insufficient"?"구매하면 납부액이 부족합니다":"")}</span>}
-  </button>
+import { Paper } from './Ornament'
+
+export type ShopItemProps = {
+  id: UpgradeId
+  state: 'available' | 'owned' | 'sold' | 'insufficient'
+  boughtToday?: boolean
+  reason?: string
+  onBuy?: () => void
 }
+
+const items = {
+  golden_tongue: { name: '황금 혀', effect: '상인 보너스 10% → 20%', period: '이번 게임 내내', limit: '게임당 1회', price: 120 },
+  echo: { name: '메아리', effect: '지속 생산 수익 ×2', period: '다음 날', limit: '하루 1회 · 게임당 2회', price: 200 },
+  oblivion: { name: '망각', effect: '지속 소문 하나 제거 · 위험 −10%p', period: '즉시 적용', limit: '하루 1회', price: 150 },
+}
+
+export function ShopItem({ id, state, reason, onBuy, boughtToday }: ShopItemProps) {
+  const item = items[id]
+  const purchased = state === 'owned' || (state === 'sold' && boughtToday)
+  const status = state === 'available' ? '구매' : state === 'owned' ? '보유 중' : purchased ? '오늘 구매함' : '구매 불가'
+  const message = reason || (state === 'insufficient' ? '구매하면 오늘 납부액이 부족합니다' : '')
+  return (
+    <button type="button" className="rum-shop" data-state={state} data-purchased={purchased}
+      disabled={state !== 'available'} onClick={onBuy}>
+      <span className="shop-emblem" data-art={'shop-' + id}><Emblem id={id}/></span>
+      <strong>{item.name}</strong>
+      <span className="shop-effect">{item.effect}</span>
+      <small className="shop-period">{item.period}</small>
+      <small className="shop-limit">{item.limit}</small>
+      <span className="ru-price"><Paper shape="tag"/>{item.price.toLocaleString('ko-KR')} <em>G</em></span>
+      <span className="shop-purchase">{status}</span>
+      <span className="shop-reason">{state !== 'available' && message}</span>
+    </button>
+  )
+}
+
 export default ShopItem
 
 function Emblem({id}:{id:UpgradeId}){

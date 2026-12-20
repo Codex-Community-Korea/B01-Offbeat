@@ -1,6 +1,6 @@
 import { gameReducer } from '../src/app/gameStore'
 import { selectProps } from '../src/app/gameViews'
-import { createGame as initialGame } from '../src/game'
+import { createGame as initialGame, computeTurn, getFee, previewTurn } from '../src/game'
 import { defaultConfig, type CardId as EngineCard } from '../src/shared'
 import SettlementSheet from '../src/ui/components/SettlementSheet'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -16,7 +16,11 @@ it('renders six V6 cards and reflects swaps and deselection', () => {
     state = gameReducer(state, { type: 'SELECT_CARD', id })
   }
   const screen = () => renderToStaticMarkup(
-    <SelectScreen day={1} {...selectProps(state)}
+    <SelectScreen day={1} {...selectProps(state)} gold={state.gold} risk={state.risk}
+      fee={getFee(state, defaultConfig)} collapseRisk={defaultConfig.collapseRisk}
+      clue="오늘 손패에 숲의 소문이 숨어 있습니다." map={null}
+      preview={previewTurn(state, defaultConfig)}
+      outcomes={[computeTurn(state, defaultConfig, null)?.result].filter(result => result !== undefined)}
       onSelectCard={select} onSelectResident={() => {}} onConfirm={() => {}} />,
   )
   expect(screen().match(/class="rum-card"/g)).toHaveLength(6)
@@ -28,7 +32,13 @@ it('renders six V6 cards and reflects swaps and deselection', () => {
   expect(screen()).toContain('숲 + 황금 + 증식')
   expect(screen().match(/disabled=""/g)).toHaveLength(2)
   state = gameReducer(state, { type: 'SELECT_RESIDENT', id: 'merchant' })
-  expect(screen()).toMatch(/class="table-action confirm"[^>]*?type="button">소문 확정/)
+  expect(screen()).toMatch(/class="s03-confirm" type="button">/)
+  expect(screen()).toContain('소문 퍼뜨리기')
+  expect(screen()).toContain('황금 나무')
+  expect(screen()).toContain('+200 G')
+  expect(screen()).toContain('300 G')
+  expect(state.activeRumors).toHaveLength(0)
+  expect(state.gold).toBe(100)
   state = gameReducer(state, { type: 'SELECT_RESIDENT', id: 'merchant' })
   select('mine')
   expect(screen()).toContain('광산 + 황금 + 증식')
