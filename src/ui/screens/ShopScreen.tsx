@@ -1,19 +1,24 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { defaultConfig, upgrades, type PersistentRecipeId, type UpgradeId } from '../../shared'
 import AssetImage from '../components/AssetImage'
 import { Paper } from '../components/Ornament'
-type PersistentRecipeId = 'golden_tree' | 'gold_eater' | 'infinite_crystal' | 'sacred_well'
 import ShopItem, { type ShopItemProps } from '../components/ShopItem'
+
+type Item = Pick<ShopItemProps, 'id' | 'state' | 'reason'> & {
+  price: number
+  goldAfterPurchase: number
+}
 
 type Props = {
   map?: ReactNode
   targets?: { id: string; title: string; createdDay: number; recipeId?: PersistentRecipeId }[]
-  purchases?: ShopItemProps['id'][]
+  purchases?: UpgradeId[]
   gold: number
   risk: number
   fee: number
-  items: Pick<ShopItemProps, 'id' | 'state' | 'reason'>[]
+  items: Item[]
   purchaseMessage: string
-  onBuy: (id: ShopItemProps['id'], target?: string) => void
+  onBuy: (id: UpgradeId, target?: string) => void
   onContinue: () => void
 }
 
@@ -24,11 +29,31 @@ const removedEffect: Record<PersistentRecipeId, string> = {
   sacred_well: '매일 위험 감소 효과가 사라집니다.',
 }
 
+const format = (value: number) => value.toLocaleString('ko-KR')
+
 export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee, items, purchaseMessage, onBuy, onContinue }: Props) {
-  const [target, setTarget] = useState('')
-  const active = targets.find(item => item.id === target) ?? targets[0]
-  const oblivion = items.find(item => item.id === 'oblivion')
-  const format = (value: number) => value.toLocaleString('ko-KR')
+  const [selection, setSelection] = useState<{ id: UpgradeId; targetId?: string; attempted?: boolean }>()
+  const submitting = useRef(false)
+  const selected = items.find(item => item.id === selection?.id)
+  const completed = selection?.attempted && selected && purchases.includes(selected.id)
+  const isOblivion = selected?.id === 'oblivion'
+  const target = isOblivion ? targets.find(rumor => rumor.id === selection?.targetId) : undefined
+  const ready = selected?.state === 'available' && (!isOblivion || target !== undefined)
+  const failure = selected && !completed
+    ? selected.reason || (selection?.attempted ? '구매할 수 없습니다' : '')
+    : ''
+
+  // A click queues both the attempt and the game action. Unlock after that render, even on rejection.
+  useEffect(() => {
+    submitting.current = false
+  }, [selection])
+
+  function confirmPurchase() {
+    if (!selection || !ready || completed || submitting.current) return
+    submitting.current = true
+    setSelection({ ...selection, attempted: true })
+    onBuy(selection.id, target?.id)
+  }
 
   return (
     <main className="rum-table rum-market">
@@ -46,23 +71,47 @@ export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee,
         <strong>상인</strong>
       </aside>
       <section className="shop-stall" aria-label="상품">
-        <div className="shop-row" role="group" aria-label="구매할 아이템">
-          {items.map(item => (
-            <ShopItem key={item.id} {...item} boughtToday={purchases.includes(item.id)}
-              onBuy={() => onBuy(item.id, item.id === 'oblivion' ? active?.id : undefined)} />
+        <div className="shop-row" role="group" aria-label="상품 선택">
+          {items.map(({ id, state, reason, price }) => (
+            <ShopItem key={id} id={id} state={state} reason={reason} price={price}
+              boughtToday={purchases.includes(id)} selected={id === selected?.id && !completed}
+              onSelect={() => setSelection(id === selected?.id && !completed ? undefined : { id })} />
           ))}
         </div>
-        {active && <div className="shop-target">
+        {selected && !completed && <section className="shop-confirm" aria-label="구매 확인">
           <Paper/>
-          <label htmlFor="shop-target-select">망각 대상</label>
-          <select id="shop-target-select" disabled={oblivion?.state !== 'available'} value={active.id}
-            onChange={e => setTarget(e.target.value)}>
-            {targets.map(r => <option key={r.id} value={r.id}>{r.createdDay}일차 · {r.title}</option>)}
-          </select>
-          <p>{active.recipeId ? removedEffect[active.recipeId] : '선택한 지속 소문과 효과가 사라집니다.'}</p>
-        </div>}
-        <p className="shop-feedback" role="status">{purchaseMessage}</p>
+          <div className="shop-confirm-product">
+            <h2>{upgrades[selected.id].name}</h2>
+            <p>{upgrades[selected.id].description(defaultConfig)}</p>
+          </div>
+          <dl className="shop-confirm-amounts">
+            <div><dt>가격</dt><dd>{format(selected.price)} G</dd></div>
+            <div><dt>구매 후 잔액</dt><dd>{selected.state === 'available' ? `${format(selected.goldAfterPurchase)} G` : '—'}</dd></div>
+          </dl>
+          <button type="button" className="shop-confirm-buy" disabled={!ready} onClick={confirmPurchase}>
+            {format(selected.price)} G로 구매
+          </button>
+          {isOblivion && targets.length > 0 && <div className="shop-target">
+            <strong id="shop-target-label">망각 대상</strong>
+            <div className="shop-target-options" role="group" aria-labelledby="shop-target-label">
+              {targets.map(rumor => (
+                <button key={rumor.id} type="button" aria-pressed={target?.id === rumor.id}
+                  disabled={selected.state !== 'available'}
+                  onClick={() => setSelection({ id: 'oblivion', targetId: target?.id === rumor.id ? undefined : rumor.id })}>
+                  <small>{rumor.createdDay}일차</small> {rumor.title}
+                </button>
+              ))}
+            </div>
+            <p aria-live="polite">
+              {target
+                ? (target.recipeId ? removedEffect[target.recipeId] : '선택한 지속 소문과 효과가 사라집니다.')
+                : '제거할 소문을 선택하세요.'}
+            </p>
+          </div>}
+        </section>}
       </section>
+      <p className="shop-feedback" role="status">{failure}</p>
+      <p className="shop-purchase-announcement" role="status">{purchaseMessage}</p>
       <button className="shop-continue" type="button" onClick={onContinue}>
         <Paper/><span className="shop-seal" aria-hidden="true">R</span>
         {purchases.length ? '카드 보관으로' : '상점 건너뛰기'}

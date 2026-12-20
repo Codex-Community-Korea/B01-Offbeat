@@ -7,7 +7,7 @@ import { SelectScreen } from '../ui/screens/SelectScreen'
 import { ShopScreen } from '../ui/screens/ShopScreen'
 import { GameMenu } from './GameMenu'
 import { newRun, useGameStore } from './gameStore'
-import { computeTurn, getFee, getKeepView, getShopView, previewTurn } from '../game'
+import { computeTurn, getFee, getGoldAfterPurchase, getKeepView, getShopView, previewTurn } from '../game'
 import { defaultConfig as config, cards, upgrades, cardIds, type PlaceId } from '../shared'
 import { useClueText } from '../ai/useClueText'
 import { selectProps } from './gameViews'
@@ -61,7 +61,11 @@ export function App() {
             gold={state.gold}
             risk={state.risk}
             fee={result.fee}
-            items={getShopView(state, config)}
+            items={getShopView(state, config).map(item => ({
+              ...item,
+              price: config.upgrades[item.id].price,
+              goldAfterPurchase: getGoldAfterPurchase(state, item.id, config),
+            }))}
             purchaseMessage={last ? upgrades[last].name + ' 구매 완료' : ''}
             purchases={state.shopPurchases}
             targets={state.activeRumors}

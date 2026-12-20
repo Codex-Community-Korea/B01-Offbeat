@@ -1,38 +1,56 @@
 import '../../styles/parts.css'
 import '../../styles/shop.css'
-import type { UpgradeId } from '../preview/types.tmp'
+import { defaultConfig, upgrades, type UpgradeId } from '../../shared'
 import { Paper } from './Ornament'
 
 export type ShopItemProps = {
   id: UpgradeId
   state: 'available' | 'owned' | 'sold' | 'insufficient'
   boughtToday?: boolean
+  price?: number
   reason?: string
-  onBuy?: () => void
+  selected?: boolean
+  onSelect?: () => void
 }
 
-const items = {
-  golden_tongue: { name: '황금 혀', effect: '상인 보너스 10% → 20%', period: '이번 게임 내내', limit: '게임당 1회', price: 120 },
-  echo: { name: '메아리', effect: '지속 생산 수익 ×2', period: '다음 날', limit: '하루 1회 · 게임당 2회', price: 200 },
-  oblivion: { name: '망각', effect: '지속 소문 하나 제거 · 위험 −10%p', period: '즉시 적용', limit: '하루 1회', price: 150 },
+const { upgrades: rules, residents: { merchant }, echoMultiplier, oblivionRisk } = defaultConfig
+const percent = (value: number) => value.toLocaleString('ko-KR', { style: 'percent' })
+const itemLabels = {
+  golden_tongue: {
+    effect: `상인 보너스 ${percent(merchant.bonusRate)} → ${percent(merchant.upgradedRate)}`,
+    period: '이번 게임 내내',
+    limit: `게임당 ${rules.golden_tongue.maxPerRun}회`,
+  },
+  echo: {
+    effect: `지속 생산 수익 ×${echoMultiplier}`,
+    period: '다음 날',
+    limit: `하루 ${rules.echo.maxPerDay}회 · 게임당 ${rules.echo.maxPerRun}회`,
+  },
+  oblivion: {
+    effect: `지속 소문 하나 제거 · 위험 ${oblivionRisk}%p`,
+    period: '즉시 적용',
+    limit: `하루 ${rules.oblivion.maxPerDay}회`,
+  },
 }
 
-export function ShopItem({ id, state, reason, onBuy, boughtToday }: ShopItemProps) {
-  const item = items[id]
+export function ShopItem({ id, state, price = rules[id].price, reason, onSelect, selected, boughtToday }: ShopItemProps) {
+  const item = itemLabels[id]
   const purchased = state === 'owned' || (state === 'sold' && boughtToday)
-  const status = state === 'available' ? '구매' : state === 'owned' ? '보유 중' : purchased ? '오늘 구매함' : '구매 불가'
+  const available = state === 'available'
+  const status = available ? (selected ? '선택됨' : '선택') : state === 'owned' ? '보유 중' : purchased ? '오늘 구매함' : '구매 불가'
   const message = reason || (state === 'insufficient' ? '구매하면 오늘 납부액이 부족합니다' : '')
   return (
     <button type="button" className="rum-shop" data-state={state} data-purchased={purchased}
-      disabled={state !== 'available'} onClick={onBuy}>
+      aria-pressed={selected} disabled={!available && !onSelect} onClick={onSelect}>
       <span className="shop-emblem" data-art={'shop-' + id}><Emblem id={id}/></span>
-      <strong>{item.name}</strong>
+      <strong>{upgrades[id].name}</strong>
       <span className="shop-effect">{item.effect}</span>
       <small className="shop-period">{item.period}</small>
       <small className="shop-limit">{item.limit}</small>
-      <span className="ru-price"><Paper shape="tag"/>{item.price.toLocaleString('ko-KR')} <em>G</em></span>
+      <span className="ru-price"><Paper shape="tag"/>{price.toLocaleString('ko-KR')} <em>G</em></span>
       <span className="shop-purchase">{status}</span>
-      <span className="shop-reason">{state !== 'available' && message}</span>
+      <span className="shop-reason">{!available && message}</span>
+      {boughtToday && <span className="shop-purchase-stamp">구매 완료</span>}
     </button>
   )
 }

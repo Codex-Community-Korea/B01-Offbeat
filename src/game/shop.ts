@@ -10,6 +10,10 @@ export type ShopItemView = {
   reason?: string;
 };
 
+export function getGoldAfterPurchase(state: Pick<GameState, 'gold'>, id: UpgradeId, config: BalanceConfig): number {
+  return state.gold - config.upgrades[id].price;
+}
+
 function itemView(state: GameState, id: UpgradeId, config: BalanceConfig): ShopItemView {
   const rules = config.upgrades[id];
   if (state.phase !== 'shop' || isCollapsed(state, config) || state.day === config.totalDays) {
@@ -28,7 +32,7 @@ function itemView(state: GameState, id: UpgradeId, config: BalanceConfig): ShopI
   if (id === 'oblivion' && !state.activeRumors.length) {
     return { id, state: 'sold', reason: '제거할 활성 소문이 없습니다' };
   }
-  if (state.gold - rules.price < getFee(state, config)) {
+  if (getGoldAfterPurchase(state, id, config) < getFee(state, config)) {
     return { id, state: 'insufficient', reason: '구매하면 오늘 납부액이 부족합니다' };
   }
   return { id, state: 'available' };
@@ -51,7 +55,7 @@ export function buy(
   if (state.phase !== 'shop') return wrongPhase(state, 'BUY');
   if (!canBuy(state, id, config, targetRumorId)) return state;
   const purchased = {
-    ...state, gold: state.gold - config.upgrades[id].price,
+    ...state, gold: getGoldAfterPurchase(state, id, config),
     shopPurchases: [...state.shopPurchases, id],
   };
   switch (id) {
