@@ -64,7 +64,7 @@ export function App() {
           <main className="rum-table">
             <h1>카드 한 장 보관</h1>
             <KeepPanel {...getKeepView(state, config)}
-              onKeep={(id) => dispatch({ type: 'KEEP_CARD', id })}
+              onKeep={(id) => dispatch({ type: 'KEEP_CARD', id: state.storedCard === id ? null : id })}
             />
             <button className="table-action" type="button" onClick={() => dispatch({ type: 'GO_PAY' })}>
               {state.storedCard ? '보관하고 납부로' : '보관 없이 납부로'}
@@ -77,7 +77,7 @@ export function App() {
             remaining={Math.max(0, state.gold - result.fee)}
             shortage={Math.max(0, result.fee - state.gold)}
             keptName={state.storedCard ? cards[state.storedCard].name : undefined}
-            keptCard={state.storedCard && <div inert><Card id={state.storedCard} state="kept" /></div>}
+            keptCard={state.storedCard && <div inert><Card id={state.storedCard} state="default" /></div>}
             onPay={() => dispatch({ type: 'PAY' })} />
         )
       case 'ending':

@@ -137,5 +137,83 @@
 .game-stage, .game-content { height: 100%; }
 .tutorial-layer { position: absolute; inset: 0; z-index: 10; }
 .game-stage[data-reduced=true] * { transition: none !important; animation: none !important; }
-.game-notebook { zoom: min(1, calc(100vw / 1230px), calc(100vh / 730px)); max-height: none; max-width: none; }
+
 .fullscreen-error { position: absolute; bottom: 12px; width: 100%; text-align: center; z-index: 11; }
+
+/* Leave room for every income source and the full risk breakdown. */
+.settlement .ru-lines div { height: 38px; }
+.settlement .ru-lines:has(> :nth-child(4)) div { height: 30px; }
+.settlement .ru-lines b { font-size: 22px; }
+.settlement .ru-risk > div + div { max-height: 124px; padding-top: 0; }
+.settlement .ru-risk > div + div div { line-height: 20px; }
+.settlement .ru-risk > div + div b { font: 18px/20px var(--font-number); }
+.settlement .ru-scale { margin-bottom: 30px; }
+.settlement .ru-entry { margin-top: 10px; width: 360px; }
+.settlement .ru-entry .asset-obj {
+  position: absolute;
+  left: 19px;
+  top: 20px;
+  width: 50px;
+  height: 50px;
+}
+.settlement .ru-entry:not(:has(.asset-obj)) { padding-left: 14px; }
+.settlement .ru-entry:not(:has(.asset-obj))::before { display: none; }
+.settlement .ru-account > small { color: var(--ink); font-size: 14px; }
+.settlement .ru-speech q { height: auto; min-height: 60px; align-self: flex-start; }
+.rum-market .rum-shop svg:not(.ru-paper) { width: 100%; height: 100%; }
+.rum-market .rum-shop b { background: var(--paper-light); color: var(--ink-dark); }
+.rum-market .rum-shop[data-state=insufficient] { color: var(--paper-light); }
+.rum-market select {
+  background: var(--paper-light);
+  color: var(--ink-dark);
+  font: inherit;
+  padding: 4px 10px;
+  border: 1px solid var(--sepia);
+}
+.game-stage .rum-resident:disabled small { color: var(--paper-deep); }
+.game-stage .rum-resident small { word-break: keep-all; width: 206px; }
+.game-stage .rum-resident .ru-tip {
+  background: var(--ink-dark);
+  color: var(--paper-light);
+  padding: 8px;
+  width: 208px;
+  pointer-events: none;
+}
+.game-stage .lv-letter { height: 400px; }
+.game-stage .lv-letter div { max-height: 288px; font-size: 18px; word-break: keep-all; }
+.game-stage .lv-records { scrollbar-width: thin; scrollbar-color: var(--gold) var(--ink); }
+
+.game-notebook {
+  zoom: min(1, calc(100vw / 930px), calc(100vh / 708px));
+  max-width: none;
+  max-height: none;
+  padding: 14px;
+  border: 1px solid var(--gold);
+}
+.game-notebook .rum-book {
+  display: grid;
+  width: 868px;
+  height: 590px;
+  padding: 28px 36px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: 44px 58px repeat(3, 1fr);
+  gap: 4px 18px;
+  align-items: center;
+}
+.game-notebook .ru-clue {
+  position: static;
+  grid-column: span 2;
+  width: auto;
+  font: 18px/1.4 var(--font-rumor);
+  text-wrap: balance;
+}
+.game-notebook .ru-slip { height: 130px; padding-top: 10px; }
+.game-notebook .ru-slip:has(> b) { padding-top: 44px; }
+.game-notebook .ru-slip div:last-child {
+  margin-top: 4px;
+  white-space: normal;
+  line-height: 1.25;
+  max-height: 36px;
+  overflow: auto;
+}
+.game-notebook form { margin-top: 10px; }
