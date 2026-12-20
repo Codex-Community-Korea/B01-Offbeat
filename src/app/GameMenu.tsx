@@ -3,6 +3,7 @@ import { defaultConfig as config, type GameState } from '../shared'
 import { PauseView, TutorialView } from '../ui/components/LedgerViews'
 import RumorNotebook from '../ui/components/RumorNotebook'
 import { TitleScreen } from '../ui/screens/TitleScreen'
+import { StoryIntro } from '../ui/components/StoryIntro'
 
 type Props = {
   children: ReactNode
@@ -15,7 +16,7 @@ type Props = {
 }
 
 export function GameMenu({ children, phase, day, notebook, clue, onStart, onRestart }: Props) {
-  const [panel, setPanel] = useState<'pause' | 'tutorial' | null>(null)
+  const [panel, setPanel] = useState<'pause' | 'tutorial' | 'intro' | null>(null)
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [fullscreen, setFullscreen] = useState(() => typeof document !== 'undefined' && Boolean(document.fullscreenElement))
   const [fullscreenError, setFullscreenError] = useState(false)
@@ -52,7 +53,8 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
   useEffect(() => {
     function keydown(event: KeyboardEvent) {
       if (event.key !== 'Escape' || event.repeat || document.querySelector('dialog[open]')) return
-      if (panel === 'tutorial') setPanel(playing ? 'pause' : null)
+      if (panel === 'intro') setPanel(null)
+      else if (panel === 'tutorial') setPanel(playing ? 'pause' : null)
       else if (playing && !panel) setPanel('pause')
       else if (panel === 'pause') resume()
     }
@@ -64,7 +66,7 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
     <div className="game-stage" data-reduced={reduced}>
       <div className="game-content" inert={panel !== null}>
         {phase === 'title'
-          ? <TitleScreen onStart={onStart} onTutorial={() => setPanel('tutorial')} />
+          ? <TitleScreen onStart={() => setPanel('intro')} onTutorial={() => setPanel('tutorial')} />
           : children}
         {playing && (
           <button ref={pause} className="table-action pause-open" type="button"
@@ -75,13 +77,18 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
             onClick={() => book.current?.showModal()}>소문 수첩</button>
         )}
       </div>
+      {panel === 'intro' && (
+        <StoryIntro reducedMotion={reduced} onComplete={() => {
+          setPanel(null)
+          onStart()
+        }}/>
+      )}
       {panel === 'tutorial' && (
         <div className="tutorial-layer" ref={tutorial}>
           <TutorialView fees={config.fees} maxStoredCards={config.maxStoredCards}
             collapseRisk={config.collapseRisk} label={playing ? '돌아가기' : '시작하기'}
             onDone={() => {
-              setPanel(playing ? 'pause' : null)
-              if (!playing) onStart()
+              setPanel(playing ? 'pause' : 'intro')
             }} />
         </div>
       )}
