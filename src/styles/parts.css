@@ -140,3 +140,51 @@
 .rum-shop[data-state=sold] [data-art]{opacity:.35}
 .rum-shop[data-state=owned] [data-art]{opacity:.8}
 .rum-shop[data-state=insufficient] strong{color:var(--paper-light)}
+
+.ledger-lines{display:block;overflow:hidden;height:2lh}
+.ledger-lines>span{display:block;width:max-content;white-space:pre;transform-origin:left center}
+.ru-speech q:before,.ru-speech q:after{content:none}
+.ru-speech q{display:grid;align-items:center;grid-template-columns:minmax(0,1fr);line-height:22px}
+.ru-lines{display:flex;flex-direction:column;justify-content:space-evenly}
+.ru-lines div{height:auto;min-height:35px;font:600 15px var(--font-title)}
+.ru-risk>div:first-child{width:190px}
+.ru-risk>div+div{padding-top:6px;max-height:116px}
+.ru-risk>div+div div{line-height:22px}
+.ru-risk>div+div b{line-height:22px}
+.ru-account .entry-space{height:103px;padding-top:12px}
+.ru-entry{margin:0;width:213px}
+.ru-entry b{position:absolute;left:16px;top:19px;width:56px;text-align:center;font:26px/56px var(--font-date)}
+.ru-event{line-height:19px;margin:0 0 4px}
+.ru-account>small{line-height:16px}
+
+button.rum-shop{width:275px;height:400px;font-size:16px;line-height:24px}
+.rum-shop [data-art]{width:160px;height:160px;flex:none;margin:12px auto 18px}
+.rum-shop svg:not(.ru-paper){width:100%;height:100%}
+button.rum-shop strong{font-size:27px}
+button.rum-shop small{font-size:14px;margin:8px 0}
+button.rum-shop b{top:95px;max-width:230px;border-radius:4px;background:var(--paper-light);font-size:18px;padding:6px 12px}
+button.rum-shop[data-state=sold]{opacity:.82}
+button.rum-shop[data-state=sold] b{color:var(--ink)}
+.rum-shop .ru-price{width:118px;font-size:32px;line-height:62px;margin:8px 0 12px}
+.rum-shop u{font-size:22px}
+.shop-reason{font-size:14px;color:var(--gold-light);max-width:258px;overflow-wrap:anywhere}
+
+.rum-keep{background:radial-gradient(ellipse at center,var(--ink-dark),transparent 75%)}
+.ru-hold>svg{filter:drop-shadow(1px 2px 2px var(--ink))}
+.ru-hold>span{font:600 14px var(--font-title);color:var(--gold-light)}
+.ru-skip:hover{text-decoration:underline;text-underline-offset:5px}
+
+.today-clue{width:270px;height:38px;font:14px/19px var(--font-rumor);color:var(--ink)}
+.today-clue>div{animation:clue-in .3s ease-out}
+@keyframes clue-in{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.today-clue>div{animation:none}}
+article.rum-book{padding:12px 18px 0;display:grid;grid-template-rows:40px 38px repeat(6,108px);gap:3px}
+.rum-book>div:first-of-type{position:absolute;top:14px;right:22px;font-size:13px}
+.rum-book .ru-slip{margin:0;width:344px;height:108px;padding:4px 6px 0 84px;line-height:16px}
+.ru-slip strong{line-height:22px}
+.ru-slip i{line-height:18px;color:var(--ink-dark)}
+.ru-slip [data-art]{top:6px;left:14px}
+.ru-slip div.note-description:last-child{position:absolute;left:14px;right:14px;top:66px;margin:0;font:14px/17px var(--font-rumor);white-space:normal;overflow:visible}
+.rum-book .ru-slip:has(b){padding:0 16px}
+.ru-slip b{display:flex;align-items:center;height:100%;gap:18px}
+.ru-slip b i{width:48px;height:48px;background:var(--sepia);border:4px double var(--paper);border-radius:48% 52% 45% 55%;outline:1px dashed var(--sepia)}
