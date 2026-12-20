@@ -1,6 +1,6 @@
 import { cards as cardCatalog } from '../../src/shared/cards.ts'
 import { buildChronicleEvents, chronicleTitles } from '../../src/shared/chronicleEvents.ts'
-import { chronicleLimits, chronicleMaxBytes, chronicleTimeoutMs, isChronicleRequest, renderChroniclePlan } from '../../src/shared/chronicle.ts'
+import { type ChronicleFacts, chronicleLimits, chronicleMaxBytes, chronicleTimeoutMs, isChronicleRequest, renderChroniclePlan } from '../../src/shared/chronicle.ts'
 import { rumorRequestMaxBytes as MAX_BODY_BYTES, rumorTextLimits as rumorLimits, validateRequestId, validateRumorTextRequest, type RumorTextRequest } from '../../src/shared/ai.ts'
 import { entities, getClueFallback, getRumorFallback, places, special } from '../../src/ai/fallback.ts'
 import { isValidAiText, validateClueText } from '../../src/ai/textValidation.ts'
@@ -149,6 +149,60 @@ async function generateClue(data: Record<string, unknown> & { requestId: string 
   return json({ requestId, clueText: getClueFallback(place), source: 'fallback' })
 }
 
+// Only repair omissions and length errors. Never accept invented or reordered events.
+function fitChronicle(value: unknown, facts: ChronicleFacts) {
+  const valid = renderChroniclePlan(value, facts)
+  if (valid) return valid
+  if (!value || typeof value !== 'object' || Object.keys(value).length !== 2
+    || !('title' in value) || !('paragraphs' in value)) return null
+  const { title, paragraphs } = value
+  const limits = chronicleLimits
+  if (!Array.isArray(paragraphs) || paragraphs.length < limits.minParagraphs
+    || paragraphs.length > limits.maxParagraphs) return null
+  const events = buildChronicleEvents(facts)
+  const selected = new Set<string>()
+  let previous = -1
+  for (const group of paragraphs) {
+    if (!Array.isArray(group) || !group.length || group.length > 12) return null
+    for (const id of group) {
+      const index = events.findIndex(event => event.id === id)
+      if (index <= previous) return null
+      selected.add(id)
+      previous = index
+    }
+  }
+
+  const kept = new Set(events.filter(e => e.required).map(e => e.id))
+  const length = () => [...events.filter(e => kept.has(e.id)).map(e => e.sentence).join(' ')].length
+  // Prefer AI-selected highlights over repeated daily settlement summaries.
+  for (const event of [...events].sort((a, b) => Number(a.type === 'settlement') - Number(b.type === 'settlement'))) {
+    if (kept.has(event.id) || !selected.has(event.id)) continue
+    if (length() + 1 + [...event.sentence].length <= limits.maxBody) kept.add(event.id)
+  }
+  for (const event of events) {
+    if (length() >= limits.minBody && kept.size >= limits.minParagraphs) break
+    kept.add(event.id)
+  }
+
+  const groups: string[][] = [[]]
+  let size = 0
+  for (const event of events.filter(e => kept.has(e.id))) {
+    const width = [...event.sentence].length
+    if (size + width > limits.paragraph || groups.at(-1)!.length === 12) {
+      groups.push([])
+      size = 0
+    }
+    groups.at(-1)!.push(event.id)
+    size += width + 1
+  }
+  while (groups.length < paragraphs.length) {
+    const largest = groups.reduce((a, b) => a.length >= b.length ? a : b)
+    if (largest.length < 2) break
+    groups.splice(groups.indexOf(largest) + 1, 0, largest.splice(Math.ceil(largest.length / 2)))
+  }
+  return renderChroniclePlan({ title, paragraphs: groups }, facts)
+}
+
 async function generateChronicle(data: unknown, apiKey?: string) {
   if (!isChronicleRequest(data)) return json({ error: 'invalid_chronicle_request' }, 400)
 
@@ -171,6 +225,7 @@ async function generateChronicle(data: unknown, apiKey?: string) {
     return limited
   }
 
+  const events = buildChronicleEvents(facts)
   const result = await generateText(apiKey, {
     name: 'chronicle_text',
     instructions: chroniclePrompt,
@@ -179,14 +234,14 @@ async function generateChronicle(data: unknown, apiKey?: string) {
       title: { type: 'string', enum: chronicleTitles(facts.ending) },
       paragraphs: {
         type: 'array', minItems: chronicleLimits.minParagraphs, maxItems: chronicleLimits.maxParagraphs,
-        items: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string' } },
+        items: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string', enum: events.map(e => e.id) } },
       },
     },
     maxOutputTokens: 600,
     timeoutMs: chronicleTimeoutMs,
-    data: { facts, events: buildChronicleEvents(facts), titles: chronicleTitles(facts.ending) },
+    data: { facts, events, titles: chronicleTitles(facts.ending) },
   })
-  const rendered = result.ok ? renderChroniclePlan(result.output, facts) : null
+  const rendered = result.ok ? fitChronicle(result.output, facts) : null
   if (rendered) {
     record('ai', 'success', true)
     return json({ runId, requestId, source: 'ai', plan: rendered.plan, ...rendered.text })

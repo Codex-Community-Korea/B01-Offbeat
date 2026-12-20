@@ -169,3 +169,18 @@ it('브라우저는 이전 실행의 응답, HTTP 오류, 타임아웃을 폴백
   await vi.advanceTimersByTimeAsync(9000)
   await expect(pending).resolves.toMatchObject({ source: 'fallback' })
 })
+
+it('7일차 과다 선택과 결말 누락을 보정하고 실제 사건과 AI 제목을 유지한다', async () => {
+  const request = input('success')
+  const events = buildChronicleEvents(request.facts)
+  const ids = events.slice(0, -1).map(e => e.id)
+  const title = chronicleTitles('success')[1]
+  const paragraphs = [ids.slice(0, 6), ids.slice(6, 12), ids.slice(12, 18), ids.slice(18)]
+  expect(renderChroniclePlan({ title, paragraphs }, request.facts)).toBeNull()
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(model({ title, paragraphs })))
+  const response = await handleAiRequest(post(request), 'chronicle-text', 'mock-key')
+  const result = await response.json()
+  expect(result).toMatchObject({ source: 'ai', title })
+  expect(renderChroniclePlan(result.plan, request.facts)?.text.paragraphs).toEqual(result.paragraphs)
+  expect(result.paragraphs.at(-1)).toContain(events.at(-1)!.sentence)
+})
