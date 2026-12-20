@@ -14,6 +14,7 @@ const events = {
   SKIP_SHOP: { type: 'SKIP_SHOP' },
   BUY: { type: 'BUY', id: 'oblivion', targetRumorId: 'sample-rumor' },
   GO_PAY: { type: 'GO_PAY' },
+  BACK_TO_SHOP: { type: 'BACK_TO_SHOP' },
   PAY: { type: 'PAY' },
   RESTART: { type: 'RESTART', runId: 'next-run', seed: v13.totalDays },
 } satisfies { [E in GameEvent as E['type']]: E };

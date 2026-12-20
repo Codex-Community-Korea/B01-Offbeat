@@ -84,6 +84,7 @@ export type GameEvent =
   | { type: 'SKIP_SHOP' }
   | { type: 'BUY'; id: UpgradeId; targetRumorId?: string }
   | { type: 'GO_PAY' }
+  | { type: 'BACK_TO_SHOP' }
   | { type: 'PAY' }
   | { type: 'RESTART'; runId: string; seed: number };
 

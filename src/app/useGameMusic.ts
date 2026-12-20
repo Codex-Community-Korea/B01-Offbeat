@@ -3,11 +3,12 @@ import { riskDisplay } from '../shared/riskDisplay'
 import type { GameState } from '../shared'
 
 const storageKey = 'rumor.music.volume'
-const files = { main: 'main.mp3', danger: 'danger.mp3' }
+const files = { main: 'main.mp3', danger: 'danger.mp3', prologue: 'prologue.mp3' }
 type Track = keyof typeof files
 
-export function musicFor(phase: GameState['phase'], risk: number): Track | null {
+export function musicFor(phase: GameState['phase'], risk: number, intro = false): Track | null {
   if (phase === 'ending') return null
+  if (intro) return 'prologue'
   return phase !== 'title' && risk >= riskDisplay.danger ? 'danger' : 'main'
 }
 
@@ -42,10 +43,10 @@ function load(track: Track, decoder: BaseAudioContext) {
 }
 
 function preloadMusic() {
-  if (!window.OfflineAudioContext || buffers.size === 2) return
+  if (!window.OfflineAudioContext || buffers.size === Object.keys(files).length) return
   try {
     const decoder = new OfflineAudioContext(2, 1, 32000)
-    void Promise.allSettled([load('main', decoder), load('danger', decoder)])
+    void Promise.allSettled([load('main', decoder), load('prologue', decoder), load('danger', decoder)])
   } catch { /* Use the live context on browsers without offline decoding. */ }
 }
 
@@ -92,7 +93,7 @@ function createMusic() {
       source.loop = true
       source.connect(gain).connect(master)
       source.onended = () => { source.disconnect(); gain.disconnect() }
-      const duration = current ? 1.2 : .12
+      const duration = !current ? .12 : track === 'prologue' || current.track === 'prologue' ? .55 : 1.2
       fadeOut(duration)
       fade(gain.gain, context.currentTime, duration, true)
       source.start()
@@ -107,9 +108,9 @@ function createMusic() {
   return { sync, visibility, dispose() { revision++; void context.close() } }
 }
 
-export function useGameMusic(phase: GameState['phase'], risk: number) {
+export function useGameMusic(phase: GameState['phase'], risk: number, intro = false) {
   const [musicVolume, onMusicVolume] = useState(initialVolume)
-  const track = musicFor(phase, risk)
+  const track = musicFor(phase, risk, intro)
   const player = useRef<ReturnType<typeof createMusic> | null>(null)
   const enabled = musicVolume > 0
   useEffect(() => { if (enabled) preloadMusic() }, [enabled])
