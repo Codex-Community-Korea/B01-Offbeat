@@ -1,3 +1,4 @@
+import AssetImage from './AssetImage'
 import '../../styles/parts.css'
 import type { TurnResult, TurnPreview, TurnText } from '../preview/types.tmp'
 import { recipes } from './labels'
@@ -11,7 +12,7 @@ export function SettlementSheet({result:r,preview,text}: SettlementSheetProps) {
     <section className="ru-income">
       <small>제 {['','I','II','III','IV','V','VI','VII'][r.day]} 일 · 결산</small>
       <h2>오늘의 장부</h2>
-      <div className="ru-speech"><div data-art={'resident-'+r.residentId}>{({merchant:'상인',child:'아이',priest:'사제'})[r.residentId]}</div>
+      <div className="ru-speech"><div data-art={'resident-'+r.residentId}><AssetImage asset={`resident-${r.residentId}`}/>{({merchant:'상인',child:'아이',priest:'사제'})[r.residentId]}</div>
       <q><Paper/>{text?.residentDialogue||'오늘 장부를 살펴볼까요?'}</q></div>
       <h3>수익</h3>
       <div className="ru-lines">{r.incomeBreakdown.map((line,i)=><div key={i}>{line.source}<hr/><b>{sign(line.amount)}</b></div>)}</div>
