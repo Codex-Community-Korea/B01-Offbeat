@@ -8,10 +8,10 @@ type Props = {
   items: ReturnType<typeof getShopView>
   purchaseMessage: string
   onBuy: (id: ShopItemProps['id']) => void
-  onRestart: () => void
+  onContinue: () => void
 }
 
-export function ShopScreen({ gold, risk, fee, items, purchaseMessage, onBuy, onRestart }: Props) {
+export function ShopScreen({ gold, risk, fee, items, purchaseMessage, onBuy, onContinue }: Props) {
   return (
     <main className="rum-table rum-market">
       <h1>상점</h1>
@@ -22,7 +22,7 @@ export function ShopScreen({ gold, risk, fee, items, purchaseMessage, onBuy, onR
         ))}
       </div>
       <p role="status">{purchaseMessage}</p>
-      <button className="table-action" type="button" onClick={onRestart}>시작 화면으로</button>
+      <button className="table-action" type="button" onClick={onContinue}>카드 보관으로</button>
     </main>
   )
 }

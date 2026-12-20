@@ -75,7 +75,7 @@ it('settles once after choosing a resident and renders the ledger', () => {
   if (shop.phase !== 'shop') throw new Error('Expected shop')
   const html = renderToStaticMarkup(<ShopScreen
     gold={shop.gold} risk={shop.risk} fee={shop.result.fee} items={getShopView(shop)}
-    purchaseMessage="" onBuy={() => {}} onRestart={() => {}}
+    purchaseMessage="" onBuy={() => {}} onContinue={() => {}}
   />)
   expect(html.match(/class="rum-shop"/g)).toHaveLength(3)
   const buyTongue = { type: 'BUY', id: 'golden_tongue' } as const
@@ -85,7 +85,7 @@ it('settles once after choosing a resident and renders the ledger', () => {
   expect(reduce(bought, { type: 'BUY', id: 'echo' }).state).toBe(bought)
   expect(reduce(bought, { type: 'BUY', id: 'oblivion' }).state).toBe(bought)
   expect(reduce(shop, { type: 'BUY', id: 'oblivion' }).state).toMatchObject({
-    gold: 150, risk: 0, activeRumorId: null, purchased: ['oblivion'],
+    gold: 150, risk: 0, rumors: [], purchased: ['oblivion'],
   })
 })
 

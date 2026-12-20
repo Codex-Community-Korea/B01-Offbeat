@@ -1,8 +1,12 @@
 import '../../styles/parts.css'
 import type { CardId } from '../preview/types.tmp'
 import Card from "./Card"
-export type KeepPanelProps = { cards:CardId[]; keptId:CardId|null; onKeep:(id:CardId|null)=>void }
-export function KeepPanel({cards,keptId,onKeep}: KeepPanelProps) {
+export type KeepPanelProps<T extends CardId = CardId> = {
+  cards: T[]
+  keptId: T | null
+  onKeep: (id: T | null) => void
+}
+export function KeepPanel<T extends CardId>({cards,keptId,onKeep}: KeepPanelProps<T>) {
   return <div className="rum-keep">
     {cards.map(id=><div className="ru-hold" key={id}>
       <Card id={id} state={keptId===id?'selected':'default'} onSelect={()=>onKeep(id)}/>

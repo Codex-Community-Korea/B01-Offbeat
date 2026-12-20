@@ -36,7 +36,7 @@ export function SelectScreen({ day, hand, residents, onSelectCard, onSelectResid
               <Card
                 key={card.id}
                 id={card.id}
-                state={card.selected ? 'selected' : 'default'}
+                state={card.selected ? 'selected' : card.kept ? 'kept' : 'default'}
                 onSelect={() => onSelectCard(card.id)}
               />
             ))}
