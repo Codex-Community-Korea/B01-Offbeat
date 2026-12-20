@@ -198,27 +198,41 @@
 }
 
 .game-stage, .game-content { height: 100%; }
-.game-content[data-unfolding=true] {
-  animation:selection-unfold var(--parchment-duration) var(--parchment-easing);
+.s03-map[data-dealing=true] .s03-map-sheet {
+  animation:deal-map-unfold var(--parchment-duration) var(--parchment-easing) var(--map-unfold-delay) both;
 }
-.selection-unfold-rolls { position:absolute; inset:0; z-index:5; pointer-events:none; }
-.selection-unfold-rolls .parchment-roll {
-  inset-block:0;
-  width:34px;
+.s03-map .deal-map-roll {
+  --roll-start:50%;
+  inset-block:1px;
+  z-index:5;
   opacity:0;
-  animation:selection-unfold-roll var(--parchment-duration) var(--parchment-easing);
+  animation:deal-map-roll var(--parchment-duration) var(--parchment-easing) var(--map-unfold-delay) forwards;
 }
-@keyframes selection-unfold {
-  from { clip-path:inset(0 48%); }
+.deal-map-roll::after {
+  content:'';
+  position:absolute;
+  inset-block:3px;
+  width:28px;
+}
+.deal-map-roll.parchment-roll-left::after {
+  left:100%;
+  background:linear-gradient(to right, color-mix(in srgb,var(--ink) 55%,transparent), transparent);
+}
+.deal-map-roll.parchment-roll-right::after {
+  right:100%;
+  background:linear-gradient(to left, color-mix(in srgb,var(--ink) 55%,transparent), transparent);
+}
+@keyframes deal-map-unfold {
+  from { clip-path:inset(0 50%); }
   to { clip-path:inset(0); }
 }
-@keyframes selection-unfold-roll {
+@keyframes deal-map-roll {
   from { left:var(--roll-start); opacity:1; }
   82% { opacity:1; }
   to { left:var(--roll-end); opacity:0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .game-content[data-unfolding=true], .selection-unfold-rolls .parchment-roll { animation:none; }
+  .s03-map[data-dealing=true] .s03-map-sheet, .s03-map .deal-map-roll { animation:none; }
 }
 .tutorial-layer { position: absolute; inset: 0; z-index: 10; }
 .game-stage[data-reduced=true] * { transition: none !important; animation: none !important; }

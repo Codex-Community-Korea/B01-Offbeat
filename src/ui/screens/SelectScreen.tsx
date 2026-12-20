@@ -1,10 +1,10 @@
-import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { RumorGuide, guideProgress } from './RumorGuide'
 import AssetImage from '../components/AssetImage'
 import Card from '../components/Card'
 import ResidentCard from '../components/ResidentCard'
 import { Paper } from '../components/Ornament'
-import { CardBack, DateTransition, DealingCard, useDayDeal, useRevealTimer, AnimatedNumber } from '../components/Presentation'
+import { CardBack, DateTransition, DealingCard, useDayDeal, useRevealTimer, AnimatedNumber, FIRST_CARD_FLIP_MS } from '../components/Presentation'
 import { recipes } from '../components/labels'
 import type { ResidentId, CardId, TurnPreview, TurnResult } from '../preview/types.tmp'
 
@@ -145,8 +145,13 @@ export function SelectScreen({ dealKey, realizing=false, onRevealDone, day, gold
           <div className="s03-risk-scale" aria-hidden="true"><span>0%</span><span>{collapseRisk}% · 붕괴</span></div>
         </div>
       </header>
-      <div className="s03-map">
-        <div inert={busy}>{map}</div>
+      <div className="s03-map" data-dealing={dealing}
+        style={{ '--map-unfold-delay': FIRST_CARD_FLIP_MS + 'ms' } as CSSProperties}>
+        <div className="s03-map-sheet" inert={busy}>{map}</div>
+        {dealing && map && <>
+          <span className="parchment-roll deal-map-roll parchment-roll-left" aria-hidden="true"/>
+          <span className="parchment-roll deal-map-roll parchment-roll-right" aria-hidden="true"/>
+        </>}
         {realizing && <button className="s03-reveal-skip" type="button" onClick={onRevealDone}>소문 현실화 중 · 정산 보기</button>}
       </div>
       <section className="s03-hand" ref={handSection} aria-label="손패">

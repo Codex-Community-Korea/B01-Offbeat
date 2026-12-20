@@ -16,6 +16,7 @@ export function useReducedMotion() {
 }
 
 export const DEAL_DURATION = 1850
+export const FIRST_CARD_FLIP_MS = 1200
 
 export function useDayDeal(dealKey?: string, day=1) {
   const reduced=useReducedMotion()
@@ -69,7 +70,7 @@ export function DealingCard({ index, children }: { index: number; children: Reac
     '--shuffle-x': (index%2===0 ? -38 : 38) + 'px',
     '--shuffle-angle': (index%2===0 ? -5 : 5) + 'deg',
     '--flight-start': (650 + index*55) + 'ms',
-    '--flip-start': (1200 + index*85) + 'ms',
+    '--flip-start': (FIRST_CARD_FLIP_MS + index*85) + 'ms',
   } as CSSProperties
   return <div className="deal-slot" style={style} inert aria-hidden="true">
     <div className="deal-transport"><div className="deal-shuffle"><div className="deal-turn">
