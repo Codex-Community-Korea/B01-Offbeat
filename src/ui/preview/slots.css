@@ -1,0 +1,20 @@
+.slots{padding:36px;display:grid;grid-template-columns:1016px 320px;gap:20px 32px}
+.slots header,.slots footer,.slots aside>button{display:flex;align-items:center;justify-content:space-between}
+.slots header{grid-column:1/-1;border-bottom:1px solid var(--sepia);padding-bottom:14px}
+.slots h1,.slots h2{margin:0;font-family:var(--font-title)}
+.slots small,.slots a,.slots output{color:var(--gold-light)}
+.slots p{line-height:1.6;font-size:15px}
+.slots aside{padding:20px 0}
+.slots aside>button,.slots footer button{font:600 15px var(--font-body);border:none;cursor:pointer;color:var(--paper-light);background:var(--ink-dark);padding:12px}
+.slots aside>button{width:100%;margin-top:9px}
+.slots :is(aside,footer) button:is([aria-pressed=true],:hover){background:var(--paper);color:var(--ink-dark)}
+.slots footer{margin:20px 0;gap:8px}
+.slots footer span{margin-left:auto}
+.slots .village-image{cursor:crosshair}
+.slots .rum-object{pointer-events:none}
+.slot-pin{position:absolute;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;background:var(--ink-dark);border:2px solid var(--gold-light);color:var(--paper-light);font:20px var(--font-number);cursor:pointer;box-shadow:var(--shadow-paper)}
+.slot-pin[aria-pressed=true]{background:var(--wax);outline:2px solid var(--ink);outline-offset:2px;z-index:3}
+.slots textarea{width:100%;height:96px}
+/* 전체 슬롯을 동시에 검수할 때는 마커 중심을 좌표에 일치시킨다. */
+.slots .village-objects .rum-object > .object-caption{display:none}
+.slots .village-name{z-index:2}
