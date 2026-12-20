@@ -203,13 +203,13 @@
 .s03-confirm[data-guide]:enabled {
   filter: drop-shadow(0 0 5px var(--wax));
 }
-@keyframes first-rumor-glow {
+@keyframes rumor-guide-glow {
   50% { filter: drop-shadow(0 0 7px #ffbd38) brightness(1.13); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .screen-select [data-guide]:is(fieldset, .s03-confirm),
   .s03-people[data-guide] .rum-resident:enabled > svg {
-    animation: first-rumor-glow 1.5s ease-in-out infinite;
+    animation: rumor-guide-glow 1.5s ease-in-out infinite;
   }
 }
 [data-reduced=true] .screen-select [data-guide],

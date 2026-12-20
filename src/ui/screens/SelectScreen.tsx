@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { FirstRumorGuide, guideProgress, useFirstRumorGuide } from './FirstRumorGuide'
+import { RumorGuide, guideProgress } from './RumorGuide'
 import AssetImage from '../components/AssetImage'
 import Card from '../components/Card'
 import ResidentCard from '../components/ResidentCard'
@@ -104,7 +104,7 @@ export function SelectScreen({ dealKey, realizing=false, onRevealDone, day, gold
   const selected = cardCategories.flatMap(category => hand.filter(card => card.selected && card.category === category))
   const complete = selected.length === cardCategories.length
   const resident = residents.find(item => item.selected && !item.reason)
-  const guide = useFirstRumorGuide(day, realizing, busy) ? guideProgress(selected, !!resident) : null
+  const guide = busy ? null : guideProgress(selected, !!resident)
   const target = guide?.current[0]
   const entity = selected.find(card => card.category === 'entity')
   const effect = preview?.newRumorEffect
@@ -150,7 +150,7 @@ export function SelectScreen({ dealKey, realizing=false, onRevealDone, day, gold
         {realizing && <button className="s03-reveal-skip" type="button" onClick={onRevealDone}>소문 현실화 중 · 정산 보기</button>}
       </div>
       <section className="s03-hand" ref={handSection} aria-label="손패">
-        {guide ? <FirstRumorGuide {...guide}/> :
+        {guide ? <RumorGuide {...guide}/> :
           <p>손에 든 소문 · 유형마다 한 장 <span>{selected.length} / 3장 선택</span></p>}
         <div className="s03-cards" inert={busy}>
           {cardCategories.map(category => (
