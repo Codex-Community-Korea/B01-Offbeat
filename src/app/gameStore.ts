@@ -1,7 +1,8 @@
-import { useEffect, useReducer } from 'react'
+import { useCallback, useEffect, useReducer } from 'react'
 import { attachTurnText, createGame, reduce } from '../game'
-import { makeRunId } from '../game/runId'
-import { defaultConfig, type GameEvent, type GameState, type TurnText } from '../shared'
+import { loadDiscovered, saveDiscovered } from '../game/persistence'
+import { makeRunId } from './runId'
+import { recipes, defaultConfig, type GameEvent, type GameState, type TurnText } from '../shared'
 import { useRumorText } from '../ai/useRumorText'
 
 export function newRun() {
@@ -12,22 +13,44 @@ type Action = GameEvent | { type: 'TEXT'; runId: string; day: number; text: Turn
 
 export function gameReducer(state: GameState, event: Action) {
   if (event.type === 'TEXT') {
-    if (state.phase !== 'resolving' || state.runId !== event.runId || state.day !== event.day) return state
-    const saved = attachTurnText(state, event.runId, event.day, event.text)
-    return reduce(saved, { type: 'RESOLVE_DONE' }, defaultConfig).state
+    if (event.runId !== state.runId || state.turnTexts[event.day] ||
+        !state.history.some(turn => turn.day === event.day)) return state
+    return attachTurnText(state, event.runId, event.day, event.text)
   }
-  return reduce(state, event, defaultConfig).state
+  const next = reduce(state, event, defaultConfig).state
+  // Settlement is ready as soon as the engine finishes. Text arrives independently.
+  return next.phase === 'resolving'
+    ? reduce(next, { type: 'RESOLVE_DONE' }, defaultConfig).state
+    : next
+}
+
+function begin(state: GameState) {
+  // A reload or restart may interrupt the first description request.
+  const discoveredRecipes = state.discoveredRecipes.map(entry => {
+    if (entry.description || entry.id === 'generic') return entry
+    return { ...entry, description: recipes[entry.id].effect }
+  })
+  state = { ...state, discoveredRecipes }
+  return { state, startDiscovered: state.discoveredRecipes.map(entry => entry.id) }
+}
+
+function runReducer(run: ReturnType<typeof begin>, action: Action) {
+  const state = gameReducer(run.state, action)
+  if (state === run.state) return run
+  return action.type === 'RESTART' ? begin(state) : { ...run, state }
 }
 
 export function useGameStore() {
-  const [state, dispatch] = useReducer(gameReducer, undefined, () => {
+  const [{ state, startDiscovered }, dispatch] = useReducer(runReducer, undefined, () => {
     const { seed, runId } = newRun()
-    return createGame(seed, defaultConfig, runId)
+    return begin(createGame(seed, defaultConfig, runId, loadDiscovered()))
   })
-  const text = useRumorText(state)
-  const { phase, runId, day } = state
+  const accept = useCallback((runId: string, day: number, text: TurnText) => {
+    dispatch({ type: 'TEXT', runId, day, text })
+  }, [])
+  const text = useRumorText(state, accept)
   useEffect(() => {
-    if (phase === 'resolving' && text) dispatch({ type: 'TEXT', runId, day, text })
-  }, [phase, runId, day, text])
-  return [state, dispatch] as const
+    saveDiscovered(state.discoveredRecipes)
+  }, [state.discoveredRecipes])
+  return { state, dispatch, text, startDiscovered }
 }

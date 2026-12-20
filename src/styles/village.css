@@ -1,0 +1,30 @@
+@import './tokens.css';
+.village{position:relative;isolation:isolate;width:1016px;height:468px;color:var(--ink-dark)}
+.village-image{position:absolute;inset:8px;width:1000px;height:452px;box-shadow:0 0 0 1px var(--ink);user-select:none}
+.village-image>.asset-map{pointer-events:none}
+.village-image>.asset-map img{object-fit:contain}
+.village-image>.asset-map b{display:none}
+.village>i{position:absolute;top:7px;left:13px;width:16px;height:16px;border-radius:50%;border:1px solid var(--ink);background:radial-gradient(circle at 35% 30%,var(--gold-light),var(--gold) 60%,var(--sepia));box-shadow:var(--shadow-paper);pointer-events:none}
+.village>i:last-child{left:985px}
+.village-links,.village-objects{position:absolute;inset:0;pointer-events:none}
+.village-links line{stroke:var(--wax);stroke-width:3;stroke-dasharray:9 4;filter:drop-shadow(0 1px var(--paper-light))}
+.village-name{position:absolute;transform:translate(-50%,-50%);padding:2px 6px;font:900 18px var(--font-title);color:var(--ink-dark);text-shadow:0 0 3px var(--paper-light),0 0 5px var(--paper-light);background:none;border:none;cursor:pointer}
+.village-name[aria-pressed=true],.village-name:hover{background:var(--paper-light);outline:2px dashed var(--wax);outline-offset:3px;color:var(--wax);filter:var(--glow);z-index:2}
+.village-objects .rum-object{pointer-events:auto;width:max-content;max-width:150px}
+.village-objects .rum-object > .object-caption{display:block;white-space:nowrap;max-width:138px;overflow:hidden;text-overflow:ellipsis}
+.village-objects .rum-object:hover{z-index:1}
+
+/* 슬롯은 그림의 바닥 중심을 가리킨다. 설명은 그 아래에 띄운다. */
+.village-objects .rum-object{height:0;width:150px;--size:64px}
+.village-objects .rum-object[data-recipe=golden_tree]{--size:86px}
+.village-objects .rum-object[data-recipe=gold_eater]{--size:74px}
+.village-objects .rum-object[data-recipe=sacred_well]{--size:58px}
+.village-objects .rum-object[data-recipe=cursed_market]{--size:76px}
+.village-objects .rum-object[data-recipe=tree_of_time]{--size:78px}
+.village-objects .rum-object .object-art{
+  position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+  width:var(--size);height:var(--size);
+}
+.village-objects .rum-object[data-state=chain] .object-art{filter:var(--glow)}
+.village-objects .rum-object[data-state=removing]:before{top:calc(-1 * var(--size));z-index:1}
+.village-name:last-of-type{translate:58px 0}

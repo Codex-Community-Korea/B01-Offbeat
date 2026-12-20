@@ -1,6 +1,7 @@
 import { clueTextLimit, rumorTextLimits } from '../shared/ai'
 import type { ClueTextRequest, ClueTextResponse, RumorTextRequest, RumorTextResponse } from '../shared/ai'
 import { getClueFallback, getRumorFallback } from './fallback'
+import { isValidAiText } from './textValidation'
 
 const CLIENT_TIMEOUT_MS = 4000
 
@@ -11,10 +12,6 @@ function isTextResponse(response: unknown, requestId: string): response is TextR
   if (!response || typeof response !== 'object') return false
   const body = response as Record<string, unknown>
   return body.requestId === requestId && (body.source === 'ai' || body.source === 'fallback')
-}
-
-function isText(value: unknown, limit: number): value is string {
-  return typeof value === 'string' && Boolean(value.trim()) && [...value].length <= limit
 }
 
 async function postText(url: string, request: Request): Promise<TextResponse | null> {
@@ -43,9 +40,9 @@ export async function requestRumorText(request: RumorTextRequest): Promise<Rumor
   const response = await postText('/api/rumor-text', request)
   if (response) {
     const { rumorTitle, rumorText, residentDialogue, eventDescription, source } = response
-    if (isText(rumorTitle, rumorTextLimits.rumorTitle) && isText(rumorText, rumorTextLimits.rumorText)
-      && isText(residentDialogue, rumorTextLimits.residentDialogue)
-      && isText(eventDescription, rumorTextLimits.eventDescription)) {
+    if (isValidAiText(rumorTitle, rumorTextLimits.rumorTitle) && isValidAiText(rumorText, rumorTextLimits.rumorText)
+      && isValidAiText(residentDialogue, rumorTextLimits.residentDialogue)
+      && isValidAiText(eventDescription, rumorTextLimits.eventDescription)) {
       return { requestId: request.requestId, rumorTitle, rumorText, residentDialogue, eventDescription, source }
     }
   }
@@ -55,7 +52,7 @@ export async function requestRumorText(request: RumorTextRequest): Promise<Rumor
 
 export async function requestClueText(request: ClueTextRequest): Promise<ClueTextResponse> {
   const response = await postText('/api/clue-text', request)
-  if (response && isText(response.clueText, clueTextLimit)) {
+  if (response && isValidAiText(response.clueText, clueTextLimit)) {
     return { requestId: request.requestId, clueText: response.clueText, source: response.source }
   }
 

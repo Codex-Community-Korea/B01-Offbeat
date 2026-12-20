@@ -1,12 +1,14 @@
+import { lastTurnIndex } from '../shared/recipes';
+import { wrongPhase } from './devWarn';
 import { defaultConfig, type BalanceConfig, type GameState } from '../shared';
 import { createGame } from './createGame';
 
 export function resolveDone(state: GameState, _config?: BalanceConfig): GameState {
-  return state.phase === 'resolving' ? { ...state, phase: 'settlement' } : state;
+  return state.phase === 'resolving' ? { ...state, phase: 'settlement' } : wrongPhase(state, 'RESOLVE_DONE');
 }
 
 export function isCollapsed(state: GameState, config: BalanceConfig): boolean {
-  const result = state.history.at(-1);
+  const result = state.history.at(lastTurnIndex);
   return (result?.riskAfter ?? state.risk) >= config.collapseRisk;
 }
 
@@ -17,7 +19,7 @@ function collapseAfterSettlement(state: GameState, config: BalanceConfig): GameS
 }
 
 export function openShop(state: GameState, config: BalanceConfig): GameState {
-  if (state.phase !== 'settlement') return state;
+  if (state.phase !== 'settlement') return wrongPhase(state, 'OPEN_SHOP');
   const end = collapseAfterSettlement(state, config);
   if (end) return end;
   if (state.day === config.totalDays && config.skipDay7Shop) return state;
@@ -30,19 +32,21 @@ function enterKeep(state: GameState, config: BalanceConfig): GameState {
 }
 
 export function skipShop(state: GameState, config: BalanceConfig): GameState {
-  if (state.phase !== 'settlement') return state;
+  if (state.phase !== 'settlement') return wrongPhase(state, 'SKIP_SHOP');
   return collapseAfterSettlement(state, config) ?? enterKeep(state, config);
 }
 
 export function goKeep(state: GameState, config: BalanceConfig): GameState {
-  if (state.phase === 'settlement') return collapseAfterSettlement(state, config) ?? state;
-  if (state.phase !== 'shop' || isCollapsed(state, config)) return state;
+  if (state.phase === 'settlement') return collapseAfterSettlement(state, config) ?? wrongPhase(state, 'GO_KEEP');
+  if (state.phase !== 'shop') return wrongPhase(state, 'GO_KEEP');
+  if (isCollapsed(state, config)) return state;
   return enterKeep(state, config);
 }
 
 export function goPay(state: GameState, config: BalanceConfig): GameState {
-  if (state.phase === 'settlement') return collapseAfterSettlement(state, config) ?? state;
-  if (state.phase !== 'keep' || isCollapsed(state, config)) return state;
+  if (state.phase === 'settlement') return collapseAfterSettlement(state, config) ?? wrongPhase(state, 'GO_PAY');
+  if (state.phase !== 'keep') return wrongPhase(state, 'GO_PAY');
+  if (isCollapsed(state, config)) return state;
   return { ...state, phase: 'payment' };
 }
 

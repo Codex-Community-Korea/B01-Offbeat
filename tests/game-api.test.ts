@@ -63,8 +63,8 @@ it('공개 API를 앱에서 사용하는 인자와 반환 타입으로 호출할
   expectTypeOf(game.getKeepView(s, v13)).toEqualTypeOf<game.KeepView>();
   expectTypeOf(game.getClue(hand, discoveredRecipes)).toEqualTypeOf<game.Clue | null>();
   expect(game.getKeepView(s)).toEqual(game.getKeepView(s, v13));
-  expect(game.getClue(s)).toBeNull();
-  expect(game.getClue(hand, discoveredRecipes)).toBeNull();
+  expect(game.getClue(s)).toEqual({ recipeId: 'golden_tree', place: 'forest', entity: 'gold', property: 'multiply' });
+  expect(game.getClue(hand, discoveredRecipes)).toEqual(game.getClue(s));
   expectTypeOf(game.canBuy(s, 'echo', v13)).toEqualTypeOf<boolean>();
   expectTypeOf(game.getFee(s, v13)).toEqualTypeOf<number>();
 });

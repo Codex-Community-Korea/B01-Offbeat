@@ -127,3 +127,24 @@
 .rum-select dialog::backdrop { background:rgba(0,0,0,.65) }
 .day-info { color:var(--paper-light); font-size:18px; line-height:1.4 }
 .rum-select [role="status"] { margin:12px 0 }
+
+.rum-table .map-open { position:absolute; top:48px; left:54px; padding:10px 20px; font-size:16px }
+.rum-select .map-open { left:194px }
+.rum-table dialog.map-panel {
+  background:var(--desk); color:var(--paper-light); text-align:center;
+  padding:20px; border:1px solid var(--gold); max-height:none; max-width:none;
+  zoom:min(1, calc(100vw / 1100px), calc(100vh / 720px));
+}
+.map-panel::backdrop { background:rgba(0,0,0,.7) }
+.map-panel .village-name:disabled { cursor:default; outline:none; background:none; filter:none }
+.rum-select .map-panel .village-name:enabled { background:var(--paper-light); outline:2px solid var(--wax) }
+
+.village-objects .rum-object:is(:hover,:focus) { z-index:3 }
+.village-objects .rum-object:is(:hover,:focus) > .object-caption {
+  white-space:normal; overflow:visible; height:auto; word-break:keep-all;
+}
+
+.ending-report { display:grid; grid-template-columns:1fr 1fr; gap:48px; width:1080px; margin:12px 0 32px; font-size:20px; color:var(--paper-light) }
+.ending-report section { padding:20px 30px; border:1px solid var(--sepia); background:rgba(0,0,0,.2) }
+.ending-report h2,.ending-report strong { color:var(--gold-light); font-family:var(--font-title) }
+.ending-report p { margin:12px 0; line-height:1.4 }

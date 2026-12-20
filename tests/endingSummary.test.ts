@@ -1,0 +1,63 @@
+import { expect, it } from 'vitest';
+import { v13, type GameState, type TurnResult } from '../src/shared';
+import { sampleState } from './fixtures/sampleState';
+import { settleAndAdvance } from './helpers/baselineRunner';
+import { buildEndingSummary, confirmTurn } from './helpers/runWithInvariants';
+
+function play(state: GameState, selection: TurnResult['cards']) {
+  return settleAndAdvance(confirmTurn({ ...state, selection, residentId: 'merchant' }, v13));
+}
+
+const tree = { place: 'forest', entity: 'gold', property: 'multiply' } as const;
+const generic = { place: 'forest', entity: 'water', property: 'heal' } as const;
+
+it('종료 전에는 요약을 만들지 않는다', () => {
+  expect(buildEndingSummary(sampleState, [])).toBeNull();
+});
+
+it('붕괴일의 소문과 발견은 남기고 미지급 수익과 최고 연쇄 후보는 제외한다', () => {
+  const before = play({ ...sampleState, risk: 80 }, tree);
+  const cards = { place: 'forest', entity: 'monster', property: 'greed' } as const;
+  const end = play(before, cards);
+  expect(end.history.at(-1)).toMatchObject({
+    productionIncome: 320, goldBefore: before.gold, goldAfterIncome: before.gold,
+  });
+  const result = buildEndingSummary(end, ['golden_tree']);
+  expect(result).toMatchObject({
+    ending: 'collapse', daysPlayed: 2, finalGold: before.gold, totalIncome: 200,
+    bestChain: { day: 1, recipeId: 'golden_tree', amount: 150 },
+    newlyDiscovered: ['gold_eater'],
+  });
+  expect(result?.rumors).toEqual([
+    { day: 1, recipeId: 'golden_tree', cards: tree, residentId: 'merchant' },
+    { day: 2, recipeId: 'gold_eater', cards, residentId: 'merchant' },
+  ]);
+  expect(result?.villageChanges.at(-1)).toContain('무너지고');
+});
+
+it('첫날 붕괴하면 지급 수익과 최고 연쇄가 없다', () => {
+  expect(buildEndingSummary(play({ ...sampleState, risk: 90 }, tree), [])).toMatchObject({
+    ending: 'collapse', totalIncome: 0, bestChain: null, daysPlayed: 1,
+  });
+});
+
+it('일반 소문만으로 파산하면 마지막 날 수익까지 포함하고 조용한 마을 한 문장만 남긴다', () => {
+  let state = sampleState;
+  for (let day = 0; day < v13.totalDays && !state.ending; day++) state = play(state, generic);
+  const result = buildEndingSummary(state, []);
+  expect(result).toMatchObject({
+    ending: 'bankruptcy', daysPlayed: 4, finalGold: 110, totalIncome: 360,
+    bestChain: null, newlyDiscovered: [], villageChanges: ['마을은 조용했다.'],
+  });
+  expect(result?.rumors.map(r => r.recipeId)).toEqual(Array(4).fill('generic'));
+});
+
+it('마지막 날 납부 성공 시 위험도 70% 경계에서 묘사만 달라진다', () => {
+  const state = play({ ...sampleState, day: v13.totalDays, gold: 1500, risk: 60 }, tree);
+  const result = buildEndingSummary(state, []);
+  expect(result?.ending).toBe('success');
+  expect(result?.villageChanges).toEqual([
+    '숲에는 황금 나무 1그루가 자랐다.', '마을에는 신성한 우물이 없었다.', '마을 사람들은 불안에 떨었다.',
+  ]);
+  expect(buildEndingSummary({ ...state, risk: 69 }, [])?.villageChanges.at(-1)).toContain('평온');
+});

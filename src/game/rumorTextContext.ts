@@ -1,13 +1,6 @@
-import { highIncomeFeeMultiplier, isCardId } from '../shared/ai'
-import type { RumorTextRequest, TodayResult } from '../shared/ai'
+import { getTodayResult, isCardId } from '../shared/ai'
+import type { RumorTextRequest } from '../shared/ai'
 import type { GameState, TurnResult } from '../shared/types'
-
-function getTodayResult({ totalIncome, fee, riskBefore, riskAfter }: TurnResult): TodayResult {
-  const riskChange = riskAfter > riskBefore ? 'up' : riskAfter < riskBefore ? 'down' : 'same'
-  if (totalIncome <= 0 || totalIncome < fee) return { income: 'low', riskChange }
-  if (totalIncome >= fee * highIncomeFeeMultiplier) return { income: 'high', riskChange }
-  return { income: 'normal', riskChange }
-}
 
 function getEffectSummary(turn: TurnResult): string {
   const effects: string[] = []

@@ -13,7 +13,7 @@ function newRumorEffect(result: TurnResult, config: BalanceConfig): TurnPreview[
   const { golden_tree, gold_eater, tree_of_time } = config.recipes;
   const texts = {
     golden_tree: `매일 황금 ${golden_tree.goldPerTree}개 생산`,
-    gold_eater: `황금 ${gold_eater.goldPerMonster}개를 보석 ${gold_eater.gemsPerGold}개로 변환`,
+    gold_eater: `황금 ${gold_eater.goldPerMonster}개를 보석 ${gold_eater.goldPerMonster * gold_eater.gemsPerGold}개로 변환`,
     infinite_crystal: `보석 판매가 ×${config.crystalMultiplierBase}`,
     sacred_well: '수익 없음',
     tree_of_time: `오늘 지속 생산 수익 ×${tree_of_time.multiplier}`,

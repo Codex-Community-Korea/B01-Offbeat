@@ -2,7 +2,9 @@ import type { GameState, TurnText } from '../shared';
 
 export function attachTurnText(state: GameState, runId: string, day: number, text: TurnText): GameState {
   if (runId !== state.runId) return state;
-  const description = text.eventDescription;
+  const { rumorTitle, rumorText, residentDialogue, eventDescription, source } = text;
+  const stored: TurnText = { rumorTitle, rumorText, residentDialogue, eventDescription, source };
+  const description = eventDescription;
   const activeRumors = state.activeRumors.map(r =>
     r.createdDay === day && !r.description ? { ...r, description } : r);
   const discoveredRecipes = state.discoveredRecipes.map(entry => {
@@ -12,6 +14,6 @@ export function attachTurnText(state: GameState, runId: string, day: number, tex
   });
   return {
     ...state, activeRumors, discoveredRecipes,
-    turnTexts: { ...state.turnTexts, [day]: { ...text } },
+    turnTexts: { ...state.turnTexts, [day]: stored },
   };
 }

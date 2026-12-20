@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { cards } from '../src/shared';
-import { confirmTurn, createGame, previewTurn, reduce } from './helpers/runWithInvariants';
+import { buildEndingSummary, createGame, previewTurn, reduce } from './helpers/runWithInvariants';
 import { v12 } from '../src/shared/presets/v12';
 import { v13 } from '../src/shared/presets/v13';
 import { makeSelectState } from './helpers/baselineRunner';
@@ -37,7 +37,7 @@ test.each([
     const snapshot = structuredClone(selected);
     const preview = previewTurn(selected, config);
     expect(selected).toEqual(snapshot);
-    const settled = confirmTurn(selected, config);
+    const settled = reduce(selected, { type: 'CONFIRM' }, config).state;
     expect(selected).toEqual(snapshot);
     expect(settled.history).toHaveLength(i + 1);
     const result = settled.history[i];
@@ -98,4 +98,13 @@ test.each([
     }
   }
   expect(state).toMatchObject({ day: 7, phase: 'ending', ending: 'success', risk: 56, gold: after.at(-1) });
+  expect(buildEndingSummary(state, [])).toMatchObject({
+    ending: 'success', daysPlayed: 7, finalGold: after.at(-1), totalIncome: 8749,
+    bestChain: { day: 6, recipeId: 'tree_of_time', amount: 2560 },
+    villageChanges: [
+      '숲에는 황금 나무 2그루가 자랐다.', '괴물 2마리가 숲을 어슬렁거렸다.',
+      '광산에는 무한 수정 2개가 빛났다.', '신성한 우물에서 맑은 물이 솟았다.',
+      '마을 사람들은 평온한 저녁을 맞았다.',
+    ],
+  });
 });

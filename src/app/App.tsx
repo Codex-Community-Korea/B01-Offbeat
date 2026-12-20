@@ -1,3 +1,5 @@
+import { EndingReport } from './EndingReport'
+import { MapPanel } from './MapPanel'
 import KeepPanel from '../ui/components/KeepPanel'
 import SettlementSheet from '../ui/components/SettlementSheet'
 import { SelectScreen } from '../ui/screens/SelectScreen'
@@ -7,15 +9,15 @@ import { newRun, useGameStore } from './gameStore'
 import { getKeepView, getShopView, previewTurn } from '../game'
 import { defaultConfig as config, cards, upgrades } from '../shared'
 import { useClueText } from '../ai/useClueText'
-import { dailyClue, selectProps } from './gameViews'
+import { selectProps } from './gameViews'
 import RumorNotebook from '../ui/components/RumorNotebook'
 import { useRef } from 'react'
 
 export function App() {
-  const [state, dispatch] = useGameStore()
+  const { state, dispatch, text, startDiscovered } = useGameStore()
 
   const book = useRef<HTMLDialogElement>(null)
-  const clue = useClueText(state, dailyClue(state))?.clueText ?? ''
+  const clue = useClueText(state)?.clueText ?? ''
   const result = state.history.at(-1)!
   const finalDay = config.totalDays
   const last = state.shopPurchases.at(-1)
@@ -33,7 +35,8 @@ export function App() {
       return (
         <main className="rum-table settlement">
           <h1>{Object.values(result.cards).map(id => cards[id].name).join(' · ')}</h1>
-          <SettlementSheet result={result} text={state.turnTexts[state.day]} />
+          <MapPanel state={state} />
+          <SettlementSheet collapsed={state.risk >= config.collapseRisk} result={result} text={text ?? undefined} />
           <button className="table-action" type="button" onClick={() => dispatch({ type: skip ? 'SKIP_SHOP' : 'OPEN_SHOP' })}>
             {state.risk >= config.collapseRisk ? '결과 보기' : skip ? '납부로' : '상점으로'}
           </button>
@@ -79,8 +82,7 @@ export function App() {
     case 'ending':
       return (
         <main className="rum-table">
-          <h1>{state.ending === 'success' ? '마을에서 탈출했습니다' : state.ending === 'collapse' ? '마을이 무너졌습니다' : '납부액이 부족합니다'}</h1>
-          <p>{state.day}일차 · 남은 골드 {state.gold.toLocaleString('ko-KR')} G</p>
+          <EndingReport state={state} initial={startDiscovered} />
           <button className="table-action" type="button" onClick={() => dispatch({ type: 'RESTART', ...newRun() })}>
             시작 화면으로
           </button>
@@ -92,6 +94,7 @@ export function App() {
           day={state.day}
           {...selectProps(state)}
           info={<>
+            <MapPanel state={state} choose={id => dispatch({ type: 'SELECT_CARD', id })} />
             <div className="day-info">{state.gold} G · 위험도 {state.risk}% · {clue}</div>
             <button className="table-action notebook-open" type="button" onClick={() => book.current?.showModal()}>소문 수첩</button>
             <dialog ref={book} aria-label="소문 수첩">

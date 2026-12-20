@@ -1,9 +1,10 @@
-import { expect } from 'vitest';
+import { assertInvariants } from '../../src/game/invariants';
+import { beforeEach, expect } from 'vitest';
 import * as game from '../../src/game';
 import * as hands from '../../src/game/dealHand';
 import {
   cardIds, cards, defaultConfig, specialRecipeIds, type BalanceConfig, type CardId,
-  type GameState, type TurnResult,
+  type GameEvent, type GameState, type TurnResult,
 } from '../../src/shared';
 
 function checkHand(hand: CardId[], state: GameState, config: BalanceConfig) {
@@ -31,7 +32,7 @@ function checkResult(result: TurnResult, config: BalanceConfig) {
   expect(result.incomeBreakdown.reduce((sum, item) => sum + item.amount, 0)).toBe(result.totalIncome);
   expect(result.goldAfterIncome).toBe(result.goldBefore +
     (result.riskAfter >= config.collapseRisk ? 0 : result.totalIncome));
-  expect(result.producedGems).toBe(result.consumedGoldResource);
+  expect(result.producedGems).toBe(result.consumedGoldResource * config.recipes.gold_eater.gemsPerGold);
   expect(result.consumedGoldResource).toBeLessThanOrEqual(result.producedGoldResource);
   expect(result.productionMultiplier).toBeLessThanOrEqual(config.maxProductionMultiplier);
 }
@@ -103,7 +104,33 @@ export const confirmTurn = runWithInvariants(game.confirmTurn);
 export const previewTurn = runWithInvariants(game.previewTurn);
 export const computeTurn = runWithInvariants(game.computeTurn);
 export const resolveDone = runWithInvariants(game.resolveDone);
-export const reduce = runWithInvariants(game.reduce);
+// 같은 상태에서 분기한 경우에는 해당 시점의 로그를, 복사한 상태는 같은 runId의 최신 로그를 사용한다.
+type Purchase = Extract<GameEvent, { type: 'BUY' }>;
+const runLogs = new Map<string, readonly Purchase[]>();
+let snapshots = new WeakMap<GameState, readonly Purchase[]>();
+beforeEach(() => {
+  runLogs.clear();
+  snapshots = new WeakMap();
+});
+
+export const reduce = runWithInvariants((state: GameState, event: GameEvent, config: BalanceConfig) => {
+  const result = game.reduce(state, event, config);
+  const next = result.state;
+  assertInvariants(next, config);
+  const prior = snapshots.get(state) ?? runLogs.get(state.runId) ?? [];
+  let log = event.type === 'RESTART' ? [] : prior;
+  if (event.type === 'BUY' && next !== state) log = [...log, { ...event }];
+  for (const id of ['golden_tongue', 'echo'] as const) {
+    const limit = config.upgrades[id].maxPerRun;
+    if (limit !== undefined && log.filter(entry => entry.id === id).length > limit) {
+      throw new Error(`BUY: ${id} 게임당 구매 한도 초과`);
+    }
+  }
+  snapshots.set(state, prior);
+  snapshots.set(next, log);
+  runLogs.set(next.runId, log);
+  return result;
+});
 export const openShop = runWithInvariants(game.openShop);
 export const skipShop = runWithInvariants(game.skipShop);
 export const buy = runWithInvariants(game.buy);
@@ -127,3 +154,4 @@ export const dealHand = runWithInvariants((state: GameState, config: BalanceConf
   checkHand(hand, state, config);
   return hand;
 });
+export const buildEndingSummary = runWithInvariants(game.buildEndingSummary);

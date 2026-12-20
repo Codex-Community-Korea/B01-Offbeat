@@ -72,6 +72,11 @@ it('settles once after choosing a resident and renders the ledger', () => {
   expect(settled.result).toMatchObject({
     recipeId: 'golden_tree', totalIncome: 200, riskAfter: 10, goldAfterIncome: 300, fee: 50,
   })
+  const collapsed = renderToStaticMarkup(<SettlementSheet collapsed
+    result={{ ...settled.result, goldAfterIncome: settled.result.goldBefore }} />)
+  expect(collapsed).toContain('미지급 수익')
+  expect(collapsed).toContain('+0')
+  expect(collapsed).not.toContain('오늘 바칠 몫')
   expect(renderToStaticMarkup(<SettlementSheet result={settled.result} />)).toContain('황금 나무')
   expect(reduce(settled, confirm).state).toBe(settled)
   expect(reduce(settled, { type: 'RESTART' }).state.phase).toBe('title')

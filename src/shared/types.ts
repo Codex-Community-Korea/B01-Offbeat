@@ -116,3 +116,20 @@ export type BalanceConfig = DeepReadonly<{
   residents: typeof residentRules;
   upgrades: UpgradeRules;
 }>;
+
+export interface EndingSummary {
+  ending: EndingId;
+  headline: string;
+  daysPlayed: number;
+  finalGold: number;
+  totalIncome: number;
+  rumors: {
+    day: number;
+    recipeId: RecipeId;
+    cards: TurnResult['cards'];
+    residentId: ResidentId;
+  }[];
+  bestChain: { day: number; recipeId: RecipeId; amount: number } | null;
+  villageChanges: string[];
+  newlyDiscovered: RecipeId[];
+}

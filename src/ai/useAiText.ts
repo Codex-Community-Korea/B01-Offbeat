@@ -17,7 +17,7 @@ export function useAiText<Request extends Identified, Response extends Identifie
 
     let current = true
     void pending.current.result.then(result => {
-      if (current) setResponse(result)
+      if (current && result.requestId === requestId) setResponse(result)
     })
     return () => { current = false }
   }, [request, load])
