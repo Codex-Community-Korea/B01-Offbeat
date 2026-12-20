@@ -17,7 +17,7 @@ it('renders six V6 cards and reflects swaps and deselection', () => {
   }
   const screen = () => renderToStaticMarkup(
     <SelectScreen day={1} {...selectProps(state)}
-      onSelectCard={select} onSelectResident={() => {}} onConfirm={() => {}} onRestart={() => {}} />,
+      onSelectCard={select} onSelectResident={() => {}} onConfirm={() => {}} />,
   )
   expect(screen().match(/class="rum-card"/g)).toHaveLength(6)
   expect(screen().match(/class="rum-resident"/g)).toHaveLength(3)

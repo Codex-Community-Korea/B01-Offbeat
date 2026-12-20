@@ -17,16 +17,6 @@
   font: 700 46px var(--font-title);
 }
 
-.rum-title h1 {
-  font: 132px var(--font-date);
-  letter-spacing: 8px;
-}
-
-.rum-title p {
-  font: 32px var(--font-rumor);
-  margin: 0 0 56px;
-}
-
 .hand-row {
   display: flex;
   gap: 52px;
@@ -48,7 +38,7 @@
   color: var(--gold-light);
 }
 
-.rum-select .restart {
+.pause-open {
   position: absolute;
   top: 48px;
   right: 54px;
@@ -122,9 +112,9 @@
   min-height: 1.5em;
 }
 
-.rum-select .notebook-open { position:absolute; top:48px; left:54px; padding:10px 20px; font-size:16px }
-.rum-select dialog { background:var(--desk); color:var(--paper-light); text-align:center; max-height:85vh }
-.rum-select dialog::backdrop { background:rgba(0,0,0,.65) }
+.game-stage .notebook-open { position:absolute; top:48px; left:54px; padding:10px 20px; font-size:16px }
+.game-notebook { background:var(--desk); color:var(--paper-light); text-align:center; max-height:85vh }
+.game-notebook::backdrop { background:rgba(0,0,0,.65) }
 .day-info { color:var(--paper-light); font-size:18px; line-height:1.4 }
 .rum-select [role="status"] { margin:12px 0 }
 
@@ -144,7 +134,8 @@
   white-space:normal; overflow:visible; height:auto; word-break:keep-all;
 }
 
-.ending-report { display:grid; grid-template-columns:1fr 1fr; gap:48px; width:1080px; margin:12px 0 32px; font-size:20px; color:var(--paper-light) }
-.ending-report section { padding:20px 30px; border:1px solid var(--sepia); background:rgba(0,0,0,.2) }
-.ending-report h2,.ending-report strong { color:var(--gold-light); font-family:var(--font-title) }
-.ending-report p { margin:12px 0; line-height:1.4 }
+.game-stage, .game-content { height: 100%; }
+.tutorial-layer { position: absolute; inset: 0; z-index: 10; }
+.game-stage[data-reduced=true] * { transition: none !important; animation: none !important; }
+.game-notebook { zoom: min(1, calc(100vw / 1230px), calc(100vh / 730px)); max-height: none; max-width: none; }
+.fullscreen-error { position: absolute; bottom: 12px; width: 100%; text-align: center; z-index: 11; }

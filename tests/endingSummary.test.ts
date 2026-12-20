@@ -1,3 +1,6 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { EndingReport } from '../src/app/EndingReport';
 import { expect, it } from 'vitest';
 import { v13, type GameState, type TurnResult } from '../src/shared';
 import { sampleState } from './fixtures/sampleState';
@@ -60,4 +63,20 @@ it('마지막 날 납부 성공 시 위험도 70% 경계에서 묘사만 달라�
     '숲에는 황금 나무 1그루가 자랐다.', '마을에는 신성한 우물이 없었다.', '마을 사람들은 불안에 떨었다.',
   ]);
   expect(buildEndingSummary({ ...state, risk: 69 }, [])?.villageChanges.at(-1)).toContain('평온');
+});
+
+it('실제 엔딩 세 종류에서 장부와 편지가 게임 기록을 표시한다', () => {
+  let unpaid = sampleState;
+  for (let i = 0; i < v13.totalDays && !unpaid.ending; i++) unpaid = play(unpaid, generic);
+  const escaped = play({ ...sampleState, day: v13.totalDays, gold: 1500 }, tree);
+  const collapsed = play({ ...sampleState, risk: 90 }, tree);
+  for (const state of [escaped, unpaid, collapsed]) {
+    const summary = buildEndingSummary(state, [])!;
+    const html = renderToStaticMarkup(createElement(EndingReport, { state, initial: [], onRestart: () => {} }));
+    expect(html).toContain('data-ending="' + summary.ending + '"');
+    expect(html).toContain(summary.headline);
+    expect(html).toContain(summary.finalGold.toLocaleString('ko-KR') + ' G');
+    expect(html).toContain(summary.villageChanges[0]);
+    expect(html.match(/처음으로/g)).toHaveLength(1);
+  }
 });
