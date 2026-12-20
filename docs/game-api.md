@@ -2,7 +2,7 @@
 
 앱은 [src/game](../src/game/index.ts)에서 함수와 화면 조회 타입을, [src/shared](../src/shared/index.ts)에서 GameState, GameEvent, BalanceConfig와 defaultConfig(v13)를 가져온다. 한 실행에서는 같은 설정을 사용한다.
 
-## 조여언 전달 목록 · S9a 대비
+## 앱 연동에 필요한 게임 API
 
 - **호출 수정 필요** — `attachTurnText(state, day, text)`에 요청 당시의 runId를 추가해 `attachTurnText(state, runId, day, text)`로 호출한다. 응답이 도착한 시점의 새 실행 ID를 넣으면 이전 응답을 걸러낼 수 없다.
 - **기존 호출 호환** — `resolveDone(state, config?)`는 config 생략 가능. `restart(state, runId, seed, config = defaultConfig)`는 실험용 설정을 네 번째 인자로 받는다. RESTART 이벤트에는 runId와 seed만 보낸다.
@@ -145,7 +145,9 @@ D17은 나무 수 T ≥ 괴물 수 M일 때만 무리 전체의 공급을 인정
 
 ## 담당자 전달 및 통합
 
-[앱 패치](handoff/app-3d82851.patch)는 조여언의 3d82851, [AI·서버 패치](handoff/ai-3d1ba6b.patch)는 이예주의 3d1ba6b 소스 기준이다. 두 패치는 이번 게임·공통 변경과 최신 AI 훅의 onResolved 콜백을 전제로 한다. 각 담당 브랜치에는 아직 적용하지 않았다. 위 useGame은 저장과 이벤트 연결을 보여 주는 최소 예제다.
+위 `useGame`은 저장과 이벤트 연결을 보여 주는 최소 예제다. `feat/game`의 [앱 패치](handoff/app-3d82851.patch)와 [AI·서버 패치](handoff/ai-3d1ba6b.patch)는 각각 3d82851과 3d1ba6b 기준의 과거 전달본이다. 통합된 `main`에는 다시 적용하지 않는다.
+
+`main`의 선택 화면은 `getFee(state, config)`로 오늘 납부액을 표시한다. `previewTurn`이 null이면 확정을 막는다. 미리보기가 있으면 `newRumorEffect`와 `warnings`를 표시하고 경고가 있을 때만 확인창을 연다. ‘다시 선택하기’는 창만 닫고 ‘그래도 확정하기’는 `CONFIRM`을 보낸다.
 
 ### 담당자 합의에 따른 연동 기준
 
