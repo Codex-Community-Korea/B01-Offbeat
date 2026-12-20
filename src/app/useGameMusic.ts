@@ -64,11 +64,8 @@ function fade(param: AudioParam, now: number, duration: number, incoming: boolea
   }
 }
 
-function createMusic(setBlocked: (blocked: boolean) => void) {
+function createMusic() {
   const context = new AudioContext()
-  const update = () => setBlocked(context.state !== 'running')
-  context.onstatechange = update
-  update()
   const master = context.createGain()
   master.connect(context.destination)
   let current: { track: Track; source: AudioBufferSourceNode; gain: GainNode } | undefined
@@ -109,12 +106,11 @@ function createMusic(setBlocked: (blocked: boolean) => void) {
     if (document.hidden) void context.suspend().catch(() => {})
     else if (context.state !== 'running') void context.resume().catch(() => {})
   }
-  return { sync, visibility, dispose() { context.onstatechange = null; revision++; void context.close() } }
+  return { sync, visibility, dispose() { revision++; void context.close() } }
 }
 
 export function useGameMusic(phase: GameState['phase'], risk: number, intro = false) {
   const [musicVolume, onMusicVolume] = useState(initialVolume)
-  const [blocked, setBlocked] = useState(false)
   const track = musicFor(phase, risk, intro)
   const player = useRef<ReturnType<typeof createMusic> | null>(null)
   const enabled = musicVolume > 0
@@ -125,13 +121,14 @@ export function useGameMusic(phase: GameState['phase'], risk: number, intro = fa
       if (player.current) return player.current.visibility()
       if (!musicVolume || !track) return
       try {
-        player.current = createMusic(setBlocked)
+        player.current = createMusic()
         player.current.visibility()
         void player.current.sync(track, musicVolume)
       } catch { /* Keep gameplay available without audio. */ }
     }
     const visibility = () => player.current?.visibility()
     document.addEventListener('pointerdown', start, true)
+    document.addEventListener('touchend', start, true)
     document.addEventListener('keydown', start, true)
     document.addEventListener('click', start, true)
     document.addEventListener('visibilitychange', visibility)
@@ -139,15 +136,16 @@ export function useGameMusic(phase: GameState['phase'], risk: number, intro = fa
     else start()
     return () => {
       document.removeEventListener('pointerdown', start, true)
+      document.removeEventListener('touchend', start, true)
       document.removeEventListener('keydown', start, true)
       document.removeEventListener('click', start, true)
       document.removeEventListener('visibilitychange', visibility)
     }
   }, [track, musicVolume])
   useEffect(() => () => { player.current?.dispose(); player.current = null }, [])
-  return { blocked, resumeMusic: () => player.current?.visibility(), musicVolume, onMusicVolume(value: number) {
+  return { musicVolume, onMusicVolume(value: number) {
     if (!player.current && value && window.AudioContext) {
-      try { player.current = createMusic(setBlocked); player.current.visibility() } catch { /* Audio unavailable. */ }
+      try { player.current = createMusic(); player.current.visibility() } catch { /* Audio unavailable. */ }
     }
     onMusicVolume(value)
     try { localStorage.setItem(storageKey, String(value)) } catch { /* Session only. */ }

@@ -21,7 +21,7 @@ type Props = {
 
 export function GameMenu({ risk, sound, children, phase, day, notebook, clue, onStart, onRestart }: Props) {
   const [panel, setPanel] = useState<'pause' | 'tutorial' | 'intro' | null>(null)
-  const { blocked, resumeMusic, ...music } = useGameMusic(phase, risk, panel === 'intro')
+  const music = useGameMusic(phase, risk, panel === 'intro')
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const systemReduced=useReducedMotion()
   const effectiveReduced=reduced||systemReduced
@@ -122,12 +122,6 @@ export function GameMenu({ risk, sound, children, phase, day, notebook, clue, on
             onClick={openNotebook}>소문 수첩</button>
         )}
       </div>
-      {phase === 'title' && !panel && (blocked || !music.musicVolume) && (
-        <button type="button" className="table-action title-music"
-          onClick={() => music.musicVolume ? resumeMusic() : music.onMusicVolume(35)}>
-          ♫ 음악 켜기
-        </button>
-      )}
       {panel === 'intro' && (
         <StoryIntro onSpeech={sound.onSpeech} reducedMotion={effectiveReduced} onBack={() => setPanel(null)} onComplete={() => {
           setPanel(null)

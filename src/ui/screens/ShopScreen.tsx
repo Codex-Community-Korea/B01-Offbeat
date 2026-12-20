@@ -93,7 +93,7 @@ export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee,
             <div><dt>구매 후 잔액</dt><dd>{selected.state === 'available' ? `${format(selected.goldAfterPurchase)} G` : '—'}</dd></div>
           </dl>
           <button type="button" className="shop-confirm-buy" disabled={!ready} onClick={confirmPurchase}>
-            {format(selected.price)} G로 구매
+            {ready ? format(selected.price) + ' G로 구매' : '구매 불가'}
           </button>
           {isOblivion && targets.length > 0 && <div className="shop-target">
             <strong id="shop-target-label">망각 대상</strong>

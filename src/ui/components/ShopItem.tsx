@@ -55,7 +55,7 @@ export function ShopItem({ id, state, price = rules[id].price, reason, onSelect,
       <strong>{upgrades[id].name}</strong>
       <span className="shop-effect">{item.effect}</span>
       <small className="shop-limit">{item.limit}</small>
-      <span className="ru-price"><Paper shape="tag"/>{price.toLocaleString('ko-KR')} <em>G</em></span>
+      <span className="ru-price"><Paper/>{price.toLocaleString('ko-KR')} <em>G</em></span>
       <span className="shop-purchase">{status}</span>
       <span className="shop-reason" key={denial} data-denied={denial>0} aria-live="polite">{state !== 'available' && message}</span>
       {!available && !purchased && !boughtToday && <ShopLock/>}
