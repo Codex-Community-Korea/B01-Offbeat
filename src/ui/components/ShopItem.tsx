@@ -8,6 +8,7 @@ export type ShopItemProps = {
   id: UpgradeId
   state: 'available' | 'owned' | 'sold' | 'insufficient'
   boughtToday?: boolean
+  runLimitReached?: boolean
   price?: number
   reason?: string
   selected?: boolean
@@ -31,13 +32,14 @@ const itemLabels = {
   },
 }
 
-export function ShopItem({ id, state, price = rules[id].price, reason, onSelect, selected, boughtToday }: ShopItemProps) {
+export function ShopItem({ id, state, price = rules[id].price, reason, onSelect, selected, boughtToday, runLimitReached }: ShopItemProps) {
   const [denial,setDenial]=useState(0)
   const lastClick=useRef(0)
   const item = itemLabels[id]
-  const purchased = state === 'owned' || (state === 'sold' && boughtToday)
+  const exhausted = state === 'owned' || (state === 'sold' && runLimitReached)
+  const purchased = exhausted || (state === 'sold' && boughtToday)
   const available = state === 'available'
-  const status = available ? (selected ? '선택됨' : '선택') : state === 'owned' ? '보유 중' : purchased ? '오늘 구매함' : '구매 불가'
+  const status = available ? (selected ? '선택됨' : '선택') : exhausted ? '구매 한도 도달' : purchased ? '오늘 구매 종료' : '구매 불가'
   const message = reason || (state === 'insufficient' ? '구매하면 오늘 납부액이 부족합니다' : '')
   function attempt(){
     if(state!=='available')setDenial(n=>n+1)
@@ -56,12 +58,30 @@ export function ShopItem({ id, state, price = rules[id].price, reason, onSelect,
       <span className="ru-price"><Paper shape="tag"/>{price.toLocaleString('ko-KR')} <em>G</em></span>
       <span className="shop-purchase">{status}</span>
       <span className="shop-reason" key={denial} data-denied={denial>0} aria-live="polite">{state !== 'available' && message}</span>
+      {!available && !purchased && !boughtToday && <ShopLock/>}
       {boughtToday && <span className="shop-purchase-stamp">구매 완료</span>}
     </button>
   )
 }
 
 export default ShopItem
+
+function ShopLock() {
+  return (
+    <svg className="shop-lock" aria-hidden="true" viewBox="0 0 64 76"
+      stroke="var(--ink-dark)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round">
+      <path fill="var(--sepia)" d="M12 34V23a20 20 0 0 1 40 0v11H42V23a10 10 0 0 0-20 0v11Z"/>
+      <path fill="none" stroke="var(--paper-light)" strokeWidth="2" d="M16 26v-4A16 16 0 0 1 36 7"/>
+      <path fill="var(--gold)" d="M5 30Q32 23 59 30v30L48 70l-16 4-16-4L5 60Z"/>
+      <path fill="var(--gold-light)" strokeWidth="1.5" d="M10 34Q32 28 54 34v23l-9 9-13 3-13-3-9-9Z"/>
+      <path fill="var(--ink-dark)" stroke="none" d="M29 51a7 7 0 1 1 6 0l2 11H27Z"/>
+      <path fill="none" strokeWidth="1.5" d="m14 39 4-4m-4 9 9-9m18 28 9-9m-4 9 5-5"/>
+      <g fill="var(--ink)" strokeWidth="1">
+        <circle cx="16" cy="53" r="2.5"/><circle cx="48" cy="41" r="2.5"/>
+      </g>
+    </svg>
+  )
+}
 
 function Emblem({id}:{id:UpgradeId}){
   return <svg viewBox="0 0 160 160" aria-hidden="true" fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">

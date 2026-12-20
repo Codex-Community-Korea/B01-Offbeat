@@ -5,7 +5,7 @@ import { AnimatedNumber } from "../components/Presentation"
 import { Paper } from '../components/Ornament'
 import ShopItem, { type ShopItemProps } from '../components/ShopItem'
 
-type Item = Pick<ShopItemProps, 'id' | 'state' | 'reason'> & {
+type Item = Pick<ShopItemProps, 'id' | 'state' | 'reason' | 'runLimitReached'> & {
   price: number
   goldAfterPurchase: number
 }
@@ -76,9 +76,9 @@ export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee,
       </aside>
       <section className="shop-stall" aria-label="상품">
         <div className="shop-row" role="group" aria-label="상품 선택">
-          {items.map(({ id, state, reason, price }) => (
+          {items.map(({ id, state, reason, price, runLimitReached }) => (
             <ShopItem key={id} id={id} state={state} reason={reason} price={price}
-              boughtToday={purchases.includes(id)} selected={id === selected?.id && !completed}
+              runLimitReached={runLimitReached} boughtToday={purchases.includes(id)} selected={id === selected?.id && !completed}
               onSelect={() => setSelection(id === selected?.id && !completed ? undefined : { id })} />
           ))}
         </div>
