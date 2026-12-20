@@ -201,3 +201,56 @@ button.rum-shop:focus-visible { outline: 3px solid var(--gold-light); outline-of
   button.rum-shop:enabled:is(:hover, [aria-pressed=true]), .shop-continue:hover { transform: none; transition: none; }
   .shop-purchase-stamp { animation: none; }
 }
+
+/* Keep the engraved border still while the individual marks move. */
+@media (prefers-reduced-motion: no-preference) {
+  .rum-shop[data-state=available][data-bought-today=false] .shop-emblem {
+    --shop-lift: 5px;
+    --shop-swing: 6deg;
+    --shop-gleam: 1;
+    --shop-echo: 3.5px;
+  }
+  .rum-shop[data-state=available]:is(:hover, :focus-visible, [aria-pressed=true]) .shop-emblem {
+    --shop-lift: 9px;
+    --shop-swing: 10deg;
+    --shop-gleam: 1.45;
+    --shop-echo: 5px;
+  }
+  .rum-shop[data-state=available][data-bought-today=false] {
+    & .shop-lips { animation: shop-whisper 2.8s ease-in-out infinite; transform-origin: 80px 67px; }
+    & .shop-tongue { animation: shop-gold 2.8s ease-in-out infinite; }
+    & .shop-glint { animation: shop-spark 2.8s ease-in-out infinite; transform-origin: 96px 90px; }
+    & .shop-waves path { animation: shop-echo 1.9s ease-in-out infinite; }
+    & .shop-waves path:nth-child(2) { animation-delay: .18s; }
+    & .shop-waves path:nth-child(3) { animation-delay: .36s; }
+    & .shop-waves path:nth-child(4) { animation-delay: .54s; }
+    & .shop-quill { animation: shop-write 3.4s ease-in-out infinite; transform-origin: 80px 80px; }
+    & .shop-ink { animation: shop-erase 3.4s ease-in-out infinite; stroke-dasharray: 1; }
+  }
+}
+@keyframes shop-whisper {
+  0%, 42%, 72%, 100% { transform: scaleY(1); }
+  22%, 56% { transform: scaleY(1.16); }
+}
+@keyframes shop-gold {
+  0%, 42%, 72%, 100% { transform: translateY(0); }
+  22%, 56% { transform: translateY(var(--shop-lift)); }
+}
+@keyframes shop-spark {
+  0%, 28%, 68%, 100% { opacity: 0; transform: scale(.1); }
+  48% { opacity: 1; transform: scale(var(--shop-gleam)); }
+}
+@keyframes shop-echo {
+  0%, 68%, 100% { opacity: .28; transform: translateX(-2px); }
+  28% { opacity: 1; stroke-width: var(--shop-echo); transform: translateX(3px); }
+}
+@keyframes shop-write {
+  0%, 100% { transform: rotate(0); }
+  24% { transform: translate(4px, -3px) rotate(var(--shop-swing)); }
+  58% { transform: translate(12px, -5px) rotate(calc(-1 * var(--shop-swing))); }
+  82% { transform: translate(3px, -6px) rotate(2deg); }
+}
+@keyframes shop-erase {
+  0%, 10%, 100% { stroke-dashoffset: 0; opacity: 1; }
+  56%, 68% { stroke-dashoffset: -1; opacity: 0; }
+}
