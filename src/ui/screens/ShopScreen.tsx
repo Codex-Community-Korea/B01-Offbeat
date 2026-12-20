@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import AssetImage from '../components/AssetImage'
+import { AnimatedNumber } from "../components/Presentation"
 import { Paper } from '../components/Ornament'
 type PersistentRecipeId = 'golden_tree' | 'gold_eater' | 'infinite_crystal' | 'sacred_well'
 import ShopItem, { type ShopItemProps } from '../components/ShopItem'
@@ -36,9 +37,9 @@ export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee,
       <header className="shop-header">
         <h1>상인의 좌판</h1>
         <dl className="shop-balances">
-          <div><dt>보유 골드</dt><dd>{format(gold)} <em>G</em></dd></div>
+          <div><dt>보유 골드</dt><dd><AnimatedNumber value={gold} format={format}/> <em>G</em></dd></div>
           <div><dt>오늘 납부액</dt><dd>{format(fee)} <em>G</em></dd></div>
-          <div><dt>마을의 의심</dt><dd>{risk}<em>%</em></dd></div>
+          <div><dt>마을의 의심</dt><dd><AnimatedNumber value={risk}/><em>%</em></dd></div>
         </dl>
       </header>
       <aside className="shop-merchant">

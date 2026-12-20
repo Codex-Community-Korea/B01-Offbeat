@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import Card from '../components/Card'
 import ResidentCard from '../components/ResidentCard'
 import { Paper } from '../components/Ornament'
-import { CardBack, DateTransition, DealingCard, useDayDeal, useRevealTimer } from '../components/Presentation'
+import { CardBack, DateTransition, DealingCard, useDayDeal, useRevealTimer, AnimatedNumber } from '../components/Presentation'
 import { recipes } from '../components/labels'
 import type { ResidentId, CardId, TurnPreview, TurnResult } from '../preview/types.tmp'
 
@@ -58,6 +58,7 @@ export function SelectScreen({ dealKey, realizing=false, onRevealDone, day, gold
   const chance = preview && 'a' in preview.dayTotal ? preview.dayTotal.chance : null
   const values = (render: (outcome: Outcome) => string) => outcomes.length ? outcomes.map(render).join(' / ') : '—'
   const predictedRisk = values(outcome => outcome.riskAfter + '%')
+  const animatedValues=(field:keyof Outcome,formatter:(value:number)=>string)=>outcomes.length?outcomes.map((outcome,i)=><span key={i}>{i>0?' / ':''}<AnimatedNumber value={outcome[field]} format={formatter}/></span>):'—'
 
   return (
     <main className="screen-select rum-select" data-realizing={realizing}>
@@ -67,12 +68,13 @@ export function SelectScreen({ dealKey, realizing=false, onRevealDone, day, gold
         </div></div>
         <div className="s03-gold"><small>금고</small><strong>{format(gold)} <em>G</em></strong></div>
         <div className="s03-fee"><Paper/><small>오늘 바칠 몫</small><strong>{format(fee)} <em>G</em></strong></div>
-        <div className="s03-risk"><small>마을의 의심</small>
+        <div className="s03-risk"><small>마을의 의심 · 위험도</small>
           <div className="s03-risk-line"><strong>{risk}%</strong>{outcomes.length > 0 && <span> → {predictedRisk}</span>}</div>
-          <div className="s03-risk-meter" role="meter" aria-label="현재 위험도" aria-valuenow={risk} aria-valuemin={0} aria-valuemax={collapseRisk}>
+          <div className="s03-risk-meter" role="meter" aria-label="마을의 의심 위험도" aria-valuenow={risk} aria-valuemin={0} aria-valuemax={collapseRisk}>
             <span style={{ width: 100 * risk / collapseRisk + '%' }}/>
             {outcomes.map((outcome, i) => <i key={i} style={{ left: 100 * outcome.riskAfter / collapseRisk + '%' }} title={'예상 ' + outcome.riskAfter + '%'}/>)}
           </div>
+          <div className="s03-risk-scale" aria-hidden="true"><span>0%</span><span>{collapseRisk}% · 붕괴</span></div>
         </div>
       </header>
       <div className="s03-map">
@@ -100,29 +102,29 @@ export function SelectScreen({ dealKey, realizing=false, onRevealDone, day, gold
         <Paper shape="page"/>
         <header className="s03-ledger-heading"><h1>제 {roman[day - 1]} 일 · 오늘의 소문</h1></header>
         <p className="s03-clue" aria-label="오늘의 단서" aria-live="polite" aria-atomic="true">{clue}</p>
-        <div className="s03-sentence" aria-label={complete ? selected.map(card => card.name).join(' + ') : "선택한 소문 문장"}>
+        <div className="s03-sentence" data-complete={complete} aria-label={complete ? selected.map(card => card.name).join(' + ') : "선택한 소문 문장"}>
           {cardCategories.map((category, index) => {
             const card = selected.find(item => item.category === category)
             const ending = index === 0 ? '에서' : index === 1 ? subjectParticle(card?.name) : (card && propertyEndings[card.id]) || '된다더라.'
             return <div key={category} className="s03-phrase">
-              <span data-category={category} data-empty={!card}><Paper/>{card?.name ?? categoryLabels[category]}</span>
+              <span data-category={category} data-empty={!card}><Paper/><span key={card?.id??category} className={card?"ink-word":undefined}>{card?.name ?? categoryLabels[category]}</span></span>
               <span>{ending}</span>
             </div>
           })}
         </div>
-        <section className="s03-rumor">
+        <section className="s03-rumor" data-special={Boolean(preview&&preview.recipeId!=='generic')}>
           <small>이번 소문</small>
           {preview && effect ? <>
-            <div className="s03-rumor-title"><h2>{recipes[preview.recipeId]}</h2><span data-duration={effect.duration}>{duration}</span></div>
+            <div className="s03-rumor-title"><h2 key={preview.recipeId}>{recipes[preview.recipeId]}</h2><span data-duration={effect.duration}>{duration}</span></div>
             <p>{effectText} · 위험 {signed(effect.riskDelta)}%p</p>
           </> : <p className="s03-placeholder">{complete ? '주민을 고르면 소문 효과가 나타납니다.' : '장소, 대상, 속성 카드를 골라 소문을 만드세요.'}</p>}
         </section>
         <section className="s03-preview" aria-label="예상 정산" aria-live="polite">
           {chance !== null && <p className="s03-chance">아이 · 성공 {Math.round(chance * 100)}% / 실패 {Math.round((1 - chance) * 100)}%</p>}
           <dl>
-            <div><dt>오늘 수익 (예상)</dt><dd>{values(o => signed(o.totalIncome) + ' G')}</dd></div>
-            <div><dt>정산 후 금고 (예상)</dt><dd>{values(o => format(o.goldAfterIncome) + ' G')}</dd></div>
-            <div><dt>위험도 (예상)</dt><dd>{outcomes.length ? risk + '% → ' + predictedRisk : '—'}</dd></div>
+            <div><dt>오늘 수익 (예상)</dt><dd>{animatedValues('totalIncome',v=>signed(v)+' G')}</dd></div>
+            <div><dt>정산 후 금고 (예상)</dt><dd>{animatedValues('goldAfterIncome',v=>format(v)+' G')}</dd></div>
+            <div><dt>위험도 (예상)</dt><dd>{outcomes.length ? <>{risk}% → {animatedValues('riskAfter',v=>v+'%')}</> : '—'}</dd></div>
           </dl>
           {preview?.warnings.length ? <p className="s03-warning">{preview.warnings.join(' · ')}</p> : null}
         </section>

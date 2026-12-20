@@ -55,7 +55,7 @@ export function App() {
       bannedPlace={selectionState.bannedPlaceToday}
       realizing={realizing}
       onRevealDone={finishReveal}
-      map={<VillageMap {...mapView(state)} risk={state.risk}
+      map={<VillageMap {...mapView(state)} risk={state.risk} showIncome={realizing}
         revealPlace={realizing ? cardIds.place.find(id => id === result.cards.place) : undefined}
         selectedPlace={cardIds.place.find(id => id === selectionState.selection.place)}
         availablePlaces={cardIds.place.filter(id => selectionState.hand.includes(id) && id !== selectionState.bannedPlaceToday)}

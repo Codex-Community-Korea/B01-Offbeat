@@ -28,7 +28,15 @@ export function mapView(state: GameState) {
       }
     }
   }
-  return { objects, chains }
+  // Use actual aggregated sales, with one label per producing recipe/location.
+  const income = []
+  for (const line of result?.incomeBreakdown ?? []) {
+    const object = line.source === '황금 판매' ? objects.find(o => o.recipeId === 'golden_tree')
+      : line.source === '보석 판매' ? objects.find(o => o.recipeId === 'gold_eater')
+      : line.source === '즉시 수익' ? objects.find(o => o.state === 'effect') : undefined
+    if (object && line.amount > 0) income.push({slotId: object.slotId, state: object.state, label: line.source, amount: line.amount})
+  }
+  return income.length ? { objects, chains, income } : { objects, chains }
 }
 
 export function MapPanel({ state, choose }: { state: GameState; choose?: (id: PlaceId) => void }) {

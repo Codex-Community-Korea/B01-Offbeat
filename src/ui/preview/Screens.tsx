@@ -41,8 +41,8 @@ function Example(){
       const win=page==='success'
       const broke=page==='bankruptcy'
       return <EndingView ending={page} fees={fees} daysPlayed={win?7:broke?6:5}
-        finalGold={win?4899:broke?770:day3.afterPayment} risk={win?56:broke?undefined:100}
-        records={win?<><p>최고 연쇄 <b>VI · +2,816 G</b></p><p>소문 수첩 <b>5 / 6</b></p></>:broke?<p>부족한 금액 <b>230 G</b></p>:null}
+        finalGold={win?4899:broke?770:day3.afterPayment} risk={win?56:broke?68:100}
+        records={win?<><p>최고 연쇄 <b>VI · +2,816 G</b></p><p>소문 수첩 <b>5 / 6</b></p></>:null}
         letter={win?'일곱 밤이 지나고, 당신이 떠난 마을에는 황금 나무가 남았습니다.':broke?'여섯 번째 밤, 장부의 마지막 칸은 끝내 비어 있었습니다.':'이제 마을에서는 누구도 소문과 현실을 구분하지 못합니다.'}
         onRestart={()=>go('title')}/>
     }

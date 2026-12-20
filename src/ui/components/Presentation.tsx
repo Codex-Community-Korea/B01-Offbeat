@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode, type CSSProperties } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react'
 import '../../styles/presentation.css'
+import '../../styles/motion.css'
 
 export const MotionPreference = createContext(false)
 export function useReducedMotion() {
@@ -86,4 +87,39 @@ export function useRevealTimer(realizing: boolean, onDone?: () => void) {
     const timer = window.setTimeout(onDone, 1150)
     return () => window.clearTimeout(timer)
   }, [realizing, reduced, onDone])
+}
+
+// Only presentation values interpolate. The underlying result is supplied by the engine.
+export function AnimatedNumber({value,from,format=String,skip=false,duration=550}:{value:number;from?:number;format?:(value:number)=>string;skip?:boolean;duration?:number}) {
+  const reduced=useReducedMotion()
+  const [display,setDisplay]=useState(typeof window === "undefined" ? value : from??value)
+  const current=useRef(from??value)
+  useEffect(()=>{
+    if(skip||reduced){current.current=value;setDisplay(value);return}
+    const start=current.current
+    if(start===value){setDisplay(value);return}
+    let frame=0
+    const begin=performance.now()
+    function tick(now:number){
+      const progress=Math.min(1,(now-begin)/duration)
+      current.current=Math.round(start+(value-start)*(1-Math.pow(1-progress,3)))
+      setDisplay(current.current)
+      if(progress<1) frame=requestAnimationFrame(tick)
+    }
+    frame=requestAnimationFrame(tick)
+    return ()=>cancelAnimationFrame(frame)
+  },[value,skip,reduced,duration])
+  return <span className="motion-number" aria-label={format(value)}>{format(skip||reduced?value:display)}</span>
+}
+
+export function usePresentation(duration:number){
+  const reduced=useReducedMotion()
+  const [finished,setFinished]=useState(false)
+  useEffect(()=>{
+    if(finished)return
+    if(reduced){setFinished(true);return}
+    const timer=window.setTimeout(()=>setFinished(true),duration)
+    return ()=>window.clearTimeout(timer)
+  },[duration,finished,reduced])
+  return {running:typeof window !== "undefined"&&!finished&&!reduced,skip:()=>setFinished(true)}
 }

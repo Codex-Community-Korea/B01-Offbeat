@@ -1,3 +1,4 @@
+import type { PointerEvent } from 'react'
 import AssetImage from './AssetImage'
 import '../../styles/parts.css'
 import type { CardId } from '../preview/types.tmp'
@@ -10,7 +11,17 @@ export function Card({id,state,onSelect}:CardProps) {
   const entity=['gold','monster','gem','water','ancient_tree'].includes(id)
   const kind=place?'장소 · PLACE':entity?'대상 · ENTITY':'속성 · PROPERTY'
   const outline=place?'M1 207V60C1 -19 143 -19 143 60V207Z':entity?'M16 1H128L143 16V192L128 207H16L1 192V16Z':'M1 1H143V207L72 191L1 207Z'
-  return <button className="rum-card" type="button" data-state={state} data-kind={kind} disabled={state==='locked'} aria-label={cards[id]+' '+labels[state]} aria-pressed={state==='selected'} onClick={onSelect}>
+  function tilt(event:PointerEvent<HTMLButtonElement>){
+    if(event.pointerType!=='mouse'||state==='locked')return
+    const bounds=event.currentTarget.getBoundingClientRect()
+    event.currentTarget.style.setProperty('--card-rx',((.5-(event.clientY-bounds.top)/bounds.height)*6)+'deg')
+    event.currentTarget.style.setProperty('--card-ry',(((event.clientX-bounds.left)/bounds.width-.5)*6)+'deg')
+  }
+  function resetTilt(event:PointerEvent<HTMLButtonElement>){
+    event.currentTarget.style.removeProperty('--card-rx')
+    event.currentTarget.style.removeProperty('--card-ry')
+  }
+  return <button className="rum-card" type="button" data-state={state} data-kind={kind} disabled={state==='locked'} aria-label={cards[id]+' '+labels[state]} aria-pressed={state==='selected'} onClick={onSelect} onPointerMove={tilt} onPointerLeave={resetTilt}>
     <svg className="ru-frame" aria-hidden viewBox="0 0 144 208">
       <path d={outline} fill="var(--paper-light)" stroke="var(--sepia)"/>
       <path d={outline} transform="translate(7 6) scale(.903 .94)" fill="none" stroke="currentColor"/>

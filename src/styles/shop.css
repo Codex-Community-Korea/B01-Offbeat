@@ -35,11 +35,11 @@ button.rum-shop .ru-price { width: 124px; margin: 9px 0 6px; font-size: 30px; li
   border-bottom: 1px solid var(--gold);
 }
 button.rum-shop .shop-reason { color: var(--paper-light); font-size: 14px; line-height: 1.35; margin-top: 6px; min-height: 38px; max-width: 250px; }
-button.rum-shop:disabled { cursor: not-allowed; color: var(--paper-light); }
+button.rum-shop:is(:disabled,[aria-disabled=true]) { cursor: not-allowed; color: var(--paper-light); }
 button.rum-shop[data-state=sold], button.rum-shop[data-state=insufficient] { opacity: 1; --sheet: var(--paper-light); }
-button.rum-shop:disabled .shop-emblem { opacity: .68; }
+button.rum-shop:is(:disabled,[aria-disabled=true]) .shop-emblem { opacity: .68; }
 button.rum-shop[data-purchased=true] .shop-emblem { opacity: 1; }
-button.rum-shop:disabled .shop-purchase {
+button.rum-shop:is(:disabled,[aria-disabled=true]) .shop-purchase {
   background: var(--ink-dark);
   border: 1px solid var(--sepia);
   color: var(--paper-light);

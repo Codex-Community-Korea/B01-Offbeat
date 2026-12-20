@@ -4,7 +4,7 @@ import { PauseView, TutorialView } from '../ui/components/LedgerViews'
 import RumorNotebook from '../ui/components/RumorNotebook'
 import { TitleScreen } from '../ui/screens/TitleScreen'
 import { StoryIntro } from '../ui/components/StoryIntro'
-import { MotionPreference } from '../ui/components/Presentation'
+import { MotionPreference, useReducedMotion } from '../ui/components/Presentation'
 
 type Props = {
   children: ReactNode
@@ -19,6 +19,21 @@ type Props = {
 export function GameMenu({ children, phase, day, notebook, clue, onStart, onRestart }: Props) {
   const [panel, setPanel] = useState<'pause' | 'tutorial' | 'intro' | null>(null)
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const systemReduced=useReducedMotion()
+  const effectiveReduced=reduced||systemReduced
+  const [closing,setClosing]=useState(false)
+  const [bookClosing,setBookClosing]=useState(false)
+  const closeTimer=useRef<number|undefined>(undefined)
+  const bookTimer=useRef<number|undefined>(undefined)
+  const previousIds=useRef(notebook.map(entry=>entry.id))
+  const pendingDiscovery=useRef<GameState['discoveredRecipes'][number]['id']|undefined>(undefined)
+  const [highlight,setHighlight]=useState<GameState['discoveredRecipes'][number]['id']|undefined>()
+  useEffect(()=>{
+    const newEntry=notebook.find(entry=>!previousIds.current.includes(entry.id))
+    if(newEntry) pendingDiscovery.current=newEntry.id
+    previousIds.current=notebook.map(entry=>entry.id)
+  },[notebook])
+  useEffect(()=>()=>{window.clearTimeout(closeTimer.current);window.clearTimeout(bookTimer.current)},[])
   const [fullscreen, setFullscreen] = useState(() => typeof document !== 'undefined' && Boolean(document.fullscreenElement))
   const [fullscreenError, setFullscreenError] = useState(false)
   const book = useRef<HTMLDialogElement>(null)
@@ -47,8 +62,31 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
   }
 
   function resume() {
-    setPanel(null)
-    requestAnimationFrame(() => pause.current?.focus())
+    if(closeTimer.current!==undefined)return
+    function done(){
+      closeTimer.current=undefined
+      setClosing(false)
+      setPanel(null)
+      requestAnimationFrame(() => pause.current?.focus())
+    }
+    if(effectiveReduced){done();return}
+    setClosing(true)
+    closeTimer.current=window.setTimeout(done,260)
+  }
+
+  function openNotebook(){
+    if(book.current?.open)return
+    setHighlight(pendingDiscovery.current)
+    pendingDiscovery.current=undefined
+    setBookClosing(false)
+    book.current?.showModal()
+  }
+  function closeNotebook(){
+    if(bookTimer.current!==undefined)return
+    function done(){bookTimer.current=undefined;book.current?.close();setBookClosing(false)}
+    if(effectiveReduced){done();return}
+    setBookClosing(true)
+    bookTimer.current=window.setTimeout(done,260)
   }
 
   useEffect(() => {
@@ -64,7 +102,7 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
   }, [panel, playing])
 
   return (
-    <MotionPreference.Provider value={reduced}><div className="game-stage" data-reduced={reduced}>
+    <MotionPreference.Provider value={effectiveReduced}><div className="game-stage" data-reduced={effectiveReduced} data-menu-closing={closing}>
       <div className="game-content" inert={panel !== null}>
         {phase === 'title'
           ? <TitleScreen onStart={() => setPanel('intro')} onTutorial={() => setPanel('tutorial')} />
@@ -75,11 +113,11 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
         )}
         {phase === 'select' && (
           <button className="table-action notebook-open" type="button"
-            onClick={() => book.current?.showModal()}>소문 수첩</button>
+            onClick={openNotebook}>소문 수첩</button>
         )}
       </div>
       {panel === 'intro' && (
-        <StoryIntro reducedMotion={reduced} onComplete={() => {
+        <StoryIntro reducedMotion={effectiveReduced} onComplete={() => {
           setPanel(null)
           onStart()
         }}/>
@@ -95,17 +133,17 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
       )}
       {panel === 'pause' && (
         <PauseView day={day} onResume={resume} onTutorial={() => setPanel('tutorial')}
-          onNotebook={() => book.current?.showModal()}
+          onNotebook={openNotebook}
           onRestart={() => { setPanel(null); onRestart() }}
-          reducedMotion={reduced} fullscreen={fullscreen} onMotion={setReduced}
+          reducedMotion={effectiveReduced} fullscreen={fullscreen} onMotion={setReduced}
           onFullscreen={toggleFullscreen} />
       )}
       {panel === 'pause' && fullscreenError && (
         <p className="fullscreen-error" role="alert">이 창에서는 전체 화면을 전환할 수 없습니다.</p>
       )}
-      <dialog ref={book} className="game-notebook" aria-label="소문 수첩">
-        <RumorNotebook discovered={notebook} clue={clue} />
-        <form method="dialog"><button className="table-action">닫기</button></form>
+      <dialog ref={book} className="game-notebook" data-closing={bookClosing} aria-label="소문 수첩" onCancel={e=>{e.preventDefault();closeNotebook()}}>
+        <RumorNotebook discovered={notebook} clue={clue} highlightId={highlight} />
+        <form method="dialog" onSubmit={e=>{e.preventDefault();closeNotebook()}}><button className="table-action">닫기</button></form>
       </dialog>
     </div></MotionPreference.Provider>
   )

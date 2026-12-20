@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import AssetImage from './AssetImage'
+import { useReducedMotion } from "./Presentation"
 import { Paper } from './Ornament'
 import '../../styles/story-intro.css'
 
@@ -23,41 +24,48 @@ const scenes = [
 ] as const
 const roman = ['I', 'II', 'III', 'IV']
 
-function TypedDialogue({ text, reducedMotion }: { text: string; reducedMotion: boolean }) {
+function TypedDialogue({ text, reducedMotion, finished, onFinished, onAdvance }: { text: string; reducedMotion: boolean; finished:boolean; onFinished:()=>void; onAdvance:()=>void }) {
   const characters = Array.from(text)
   const [count, setCount] = useState(reducedMotion ? characters.length : 0)
   useEffect(() => {
-    if (reducedMotion) return
+    if (reducedMotion || finished) return
     const start = performance.now()
     let frame = 0
     function tick(now: number) {
       const shown = Math.min(characters.length, Math.floor((now - start) / 27) + 1)
       setCount(shown)
       if (shown < characters.length) frame = requestAnimationFrame(tick)
+      else onFinished()
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [text, reducedMotion, characters.length])
-  const visible = reducedMotion ? text : characters.slice(0, count).join('')
-  return <p className="story-dialogue-text" aria-label={text}>
+  }, [text, reducedMotion, finished, onFinished, characters.length])
+  const visible = reducedMotion || finished ? text : characters.slice(0, count).join('')
+  return <button type="button" className="story-dialogue-text" aria-label={text} onClick={onAdvance}>
     <span aria-hidden="true">{visible}</span>
-    {!reducedMotion && count < characters.length && <span className="story-caret" aria-hidden="true">▏</span>}
-  </p>
+    {!reducedMotion && !finished && count < characters.length && <span className="story-caret" aria-hidden="true">▏</span>}
+  </button>
 }
 
 export function StoryIntro({ onComplete, reducedMotion = false }: { onComplete: () => void; reducedMotion?: boolean }) {
   const [index, setIndex] = useState(0)
+  const [finished,setFinished]=useState(false)
+  const systemReduced=useReducedMotion()
+  const reduced=reducedMotion||systemReduced
+  const complete=finished||reduced
   const nextButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => { nextButton.current?.focus() }, [])
+  useEffect(() => { nextButton.current?.focus() }, [index])
   const scene = scenes[index]
   const last = index === scenes.length - 1
+  const finishTyping=useCallback(()=>setFinished(true),[])
   function advance() {
+    if(!complete){setFinished(true);return}
     if (last) onComplete()
-    else setIndex(current => current + 1)
+    else {setFinished(false);setIndex(current => current + 1)}
   }
 
   return (
-    <main className="story-intro" data-reduced={reducedMotion} aria-label="멘닥스 이야기">
+    <main className="story-intro" data-reduced={reduced} aria-label="멘닥스 이야기">
       <div className="story-backgrounds" aria-hidden="true">
         {scenes.map((item, i) => (
           <div key={item.title} className="story-scene" data-scene={i} data-active={i === index}>
@@ -77,12 +85,12 @@ export function StoryIntro({ onComplete, reducedMotion = false }: { onComplete: 
       <div className="story-portrait">
         <AssetImage asset="resident-priest"/>
       </div>
-      <article className="story-dialogue" aria-label="사제의 대사">
+      <article className="story-dialogue" key={index} aria-label="사제의 대사">
         <Paper/>
         <div className="story-speaker"><Paper/>사제</div>
-        <TypedDialogue key={index} text={scene.dialogue} reducedMotion={reducedMotion}/>
+        <TypedDialogue key={index} text={scene.dialogue} reducedMotion={reduced} finished={complete} onFinished={finishTyping} onAdvance={advance}/>
         <nav className="story-actions" aria-label="이야기 장면 선택">
-          <button type="button" className="story-previous" disabled={index === 0} onClick={() => setIndex(current => current - 1)}>← 이전</button>
+          <button type="button" className="story-previous" disabled={index === 0} onClick={() => {setFinished(false);setIndex(current => current - 1)}}>← 이전</button>
           <button ref={nextButton} type="button" className="story-next" onClick={advance}>
             <Paper/><span className="story-wax" aria-hidden="true">R</span>
             {last ? '첫 번째 소문을 퍼뜨리기' : '다음 →'}
