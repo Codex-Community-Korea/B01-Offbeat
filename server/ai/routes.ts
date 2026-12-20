@@ -1,6 +1,7 @@
 import { entities, getClueFallback, getRumorFallback, places, properties, reactions, special } from '../../src/ai/fallback.ts'
 import { isValidAiText } from '../../src/ai/textValidation.ts'
-import { generateText } from './openai.ts'
+import { generateText, type TextFailure } from './openai.ts'
+import { reserveAiCall } from './rateLimit.ts'
 import { cluePrompt, rumorPrompt } from './prompts.ts'
 
 const MAX_BODY_BYTES = 2048
@@ -90,6 +91,16 @@ function json(body: object, status = 200, headers?: Record<string, string>) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
 }
 
+function rateLimitResponse(): Response | null {
+  const retryAfter = reserveAiCall()
+  return retryAfter === null ? null : json({ error: 'rate_limited' }, 429, { 'Retry-After': String(retryAfter) })
+}
+
+function reportFallback(route: Route, requestId: string, failure: TextFailure) {
+  const status = failure.reason === 'upstream_http' ? failure.status : undefined
+  console.warn('AI text fallback', { route, requestId, reason: failure.reason, ...(status === undefined ? {} : { status }) })
+}
+
 async function readJson(request: Request): Promise<unknown> {
   const reader = request.body?.getReader()
   if (!reader) throw new SyntaxError('Empty request body')
@@ -122,34 +133,33 @@ async function generateRumor(data: Record<string, unknown> & { requestId: string
   const { fallbackInput, risk, activeRecipeIds, effectSummary } = input
   const fallback = getRumorFallback(fallbackInput)
   if (apiKey) {
-    try {
-      const { cards, recipeId, residentId, todayResult } = fallbackInput
-      const output = await generateText(apiKey, {
-        name: 'rumor_text',
-        instructions: rumorPrompt,
-        fields: Object.keys(rumorLimits),
-        maxOutputTokens: 350,
-        data: {
-          day,
-          place: places[cards.place],
-          entity: entities[cards.entity],
-          property: propertyNames[cards.property],
-          title: recipeId === 'generic' ? null : fallback.rumorTitle,
-          resident: { merchant: '상인', priest: '사제', child: '아이' }[residentId],
-          todayResult,
-          mood: risk >= 70 ? '주민들이 서로 의심하고 불안해한다' : '마을은 잔잔하다',
-          existing: activeRecipeIds.flatMap(id => id === 'generic' ? [] : [special[id].rumorTitle]),
-          effectSummary,
-        },
-      })
-      const text = parseRumorText(output)
-      if (text) {
-        const rumorTitle = recipeId === 'generic' ? text.rumorTitle : fallback.rumorTitle
-        return json({ requestId, ...text, rumorTitle, source: 'ai' })
-      }
-    } catch {
-      // API 오류, 타임아웃, 잘못된 응답도 게임 진행을 막지 않는다.
+    const limited = rateLimitResponse()
+    if (limited) return limited
+    const { cards, recipeId, residentId, todayResult } = fallbackInput
+    const result = await generateText(apiKey, {
+      name: 'rumor_text',
+      instructions: rumorPrompt,
+      fields: Object.keys(rumorLimits),
+      maxOutputTokens: 350,
+      data: {
+        day,
+        place: places[cards.place],
+        entity: entities[cards.entity],
+        property: propertyNames[cards.property],
+        title: recipeId === 'generic' ? null : fallback.rumorTitle,
+        resident: { merchant: '상인', priest: '사제', child: '아이' }[residentId],
+        todayResult,
+        mood: risk >= 70 ? '주민들이 서로 의심하고 불안해한다' : '마을은 잔잔하다',
+        existing: activeRecipeIds.flatMap(id => id === 'generic' ? [] : [special[id].rumorTitle]),
+        effectSummary,
+      },
+    })
+    const text = result.ok ? parseRumorText(result.output) : null
+    if (text) {
+      const rumorTitle = recipeId === 'generic' ? text.rumorTitle : fallback.rumorTitle
+      return json({ requestId, ...text, rumorTitle, source: 'ai' })
     }
+    reportFallback('rumor-text', requestId, result.ok ? { reason: 'invalid_response' } : result)
   }
   return json({ requestId, ...fallback })
 }
@@ -158,19 +168,18 @@ async function generateClue(data: Record<string, unknown> & { requestId: string 
   const { place, entity, requestId } = data
   if (!hasKey(place, places) || !hasKey(entity, entities)) return json({ error: 'invalid_clue_request' }, 400)
   if (apiKey) {
-    try {
-      const output = await generateText(apiKey, {
-        name: 'clue_text',
-        instructions: cluePrompt,
-        data: { place: places[place], entity: entities[entity] },
-        fields: ['clueText'],
-        maxOutputTokens: 120,
-      })
-      const clueText = parseClueText(output, places[place], entities[entity])
-      if (clueText) return json({ requestId, clueText, source: 'ai' })
-    } catch {
-      // 장소 단서가 남아 있으므로 모델이 실패해도 카드를 고를 수 있다.
-    }
+    const limited = rateLimitResponse()
+    if (limited) return limited
+    const result = await generateText(apiKey, {
+      name: 'clue_text',
+      instructions: cluePrompt,
+      data: { place: places[place], entity: entities[entity] },
+      fields: ['clueText'],
+      maxOutputTokens: 120,
+    })
+    const clueText = result.ok ? parseClueText(result.output, places[place], entities[entity]) : null
+    if (clueText) return json({ requestId, clueText, source: 'ai' })
+    reportFallback('clue-text', requestId, result.ok ? { reason: 'invalid_response' } : result)
   }
   return json({ requestId, clueText: getClueFallback(place), source: 'fallback' })
 }
