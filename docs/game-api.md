@@ -223,3 +223,9 @@ export function useGame(runId: string, seed: number) {
   "growthEvents": []
 }
 ```
+
+## AI API 배포
+
+- OpenAI 호출이 실패하거나 출력 검증에 실패하면 서버 로그에서 `AI text fallback`을 검색한다. 경로, 요청 ID, 원인 분류와 해당하는 HTTP 상태를 확인할 수 있다.
+- 한 서버 실행 인스턴스에서 두 경로를 합쳐 최근 1분간 최대 60회의 OpenAI 호출을 시작한다. 초과 요청에는 `429`와 `Retry-After`를 반환하며 브라우저는 로컬 문장을 사용한다.
+- 공개 배포에서는 Vercel Firewall의 경로별 요청 제한도 적용한다. 적용 경로는 `/api/rumor-text`와 `/api/clue-text`다. 두 경로에 같은 규칙을 적용할 수 있다. [Vercel WAF 요청 제한](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)

@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { handleAiRequest } from '../../server/ai/routes.ts'
 import { getClueFallback, getRumorFallback } from '../../src/ai/fallback.ts'
 
@@ -37,6 +37,8 @@ function modelResponse(output: object) {
     output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(output) }] }],
   })
 }
+
+beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => {}))
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -91,6 +93,9 @@ test('키가 없으면 API 호출 없이 폴백을 반환하고, 시간이 지�
   abort.abort()
   expect(timeout).toHaveBeenCalledWith(3000)
   expect(await (await pending).json()).toMatchObject({ source: 'fallback' })
+  expect(console.warn).toHaveBeenCalledWith('AI text fallback', {
+    route: 'rumor-text', requestId: rumor.requestId, reason: 'timeout',
+  })
 })
 
 test.each([
@@ -103,6 +108,11 @@ test.each([
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({ source: 'fallback' })
   expect(fetchMock).toHaveBeenCalledOnce()
+  expect(console.warn).toHaveBeenCalledWith('AI text fallback', {
+    route: 'rumor-text',
+    requestId: rumor.requestId,
+    ...(status === 429 ? { reason: 'upstream_http', status } : { reason: 'invalid_response' }),
+  })
 })
 
 test.each([
@@ -129,4 +139,29 @@ test('잘못된 ID와 UTF-8 기준 2KB 초과 요청은 유료 호출 전에 거
   expect(invalid.status).toBe(400)
   expect(tooBig.status).toBe(413)
   expect(fetchMock).not.toHaveBeenCalled()
+})
+
+test('소문과 단서가 호출 한도를 공유하고 시간이 지나면 OpenAI 호출을 재개한다', async () => {
+  vi.resetModules()
+  const { handleAiRequest: freshHandler } = await import('../../server/ai/routes.ts')
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(100_000)
+  const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_url, init) => {
+    const { text: { format: { name } } } = JSON.parse(String(init?.body))
+    return modelResponse(name === 'clue_text' ? { clueText: '우물 깊은 곳에서 맑은 것이 찰랑인대.' } : modelRumor)
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  for (let index = 0; index < 30; index++) {
+    expect((await freshHandler(request(rumor), 'rumor-text', 'mock-key')).status).toBe(200)
+    expect((await freshHandler(request(clue, 'clue-text'), 'clue-text', 'mock-key')).status).toBe(200)
+  }
+  const limited = await freshHandler(request(rumor), 'rumor-text', 'mock-key')
+  expect(limited.status).toBe(429)
+  expect(limited.headers.get('Retry-After')).toBe('60')
+  expect(fetchMock).toHaveBeenCalledTimes(60)
+  expect((await freshHandler(request(rumor), 'rumor-text')).status).toBe(200)
+
+  clock.mockReturnValue(160_000)
+  expect((await freshHandler(request(clue, 'clue-text'), 'clue-text', 'mock-key')).status).toBe(200)
+  expect(fetchMock).toHaveBeenCalledTimes(61)
 })

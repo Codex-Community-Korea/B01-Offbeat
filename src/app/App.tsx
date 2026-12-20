@@ -14,7 +14,7 @@ import RumorNotebook from '../ui/components/RumorNotebook'
 import { useRef } from 'react'
 
 export function App() {
-  const { state, dispatch, text, startDiscovered } = useGameStore()
+  const { state, dispatch, text, startDiscovered, notebook } = useGameStore()
 
   const book = useRef<HTMLDialogElement>(null)
   const clue = useClueText(state)?.clueText ?? ''
@@ -99,7 +99,7 @@ export function App() {
             <div className="day-info">{state.gold} G · 위험도 {state.risk}% · {clue}</div>
             <button className="table-action notebook-open" type="button" onClick={() => book.current?.showModal()}>소문 수첩</button>
             <dialog ref={book} aria-label="소문 수첩">
-              <RumorNotebook discovered={state.discoveredRecipes} clue={clue} />
+              <RumorNotebook discovered={notebook} clue={clue} />
               <form method="dialog"><button className="table-action">닫기</button></form>
             </dialog>
             <div className="day-info">{outcomes.length

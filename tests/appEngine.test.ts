@@ -5,7 +5,7 @@ import { assetList } from '../src/assets/manifest'
 import VillageMap from '../src/ui/components/VillageMap'
 import { mapView } from '../src/app/MapPanel'
 import { expect, it } from 'vitest'
-import { gameReducer } from '../src/app/gameStore'
+import { gameReducer, notebookEntries } from '../src/app/gameStore'
 import { getClue } from '../src/game'
 import { createGame, buildRumorTextRequest } from '../src/game'
 import { defaultConfig, recipes, type SpecialRecipeId } from '../src/shared'
@@ -87,6 +87,13 @@ it('settles before text arrives and accepts a late reply only for its original r
   expect(settled.phase).toBe('settlement')
   expect(settled.turnTexts).toEqual({})
   const text = getRumorFallback(buildRumorTextRequest('first', settled.history[0], settled.activeRumors)!)
+  const pending = notebookEntries(settled)
+  expect(pending[0].description).toBe(text.eventDescription)
+  const earlyRestart = gameReducer(settled, { type: 'RESTART', runId: 'restart', seed: 42 })
+  expect(earlyRestart.discoveredRecipes).toEqual(pending)
+  const ai = { ...text, eventDescription: '숲에 금빛 열매가 맺혔다.', source: 'ai' as const }
+  const resolved = gameReducer(settled, { type: 'TEXT', runId: 'first', day: 1, text: ai })
+  expect(notebookEntries(resolved)[0].description).toBe(ai.eventDescription)
   const reply = { type: 'TEXT', runId: 'first', day: 1, text } as const
   const keep = gameReducer(settled, { type: 'SKIP_SHOP' })
   const tomorrow = gameReducer(gameReducer(keep, { type: 'GO_PAY' }), { type: 'PAY' })
