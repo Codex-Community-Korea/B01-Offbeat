@@ -72,7 +72,7 @@ test('HTTP 오류와 JSON 파싱 오류에서 각각 로컬 폴백을 반환한�
   })).resolves.toMatchObject({ clueText: '오늘 손패에 숲의 소문이 숨어 있습니다.', source: 'fallback' })
 })
 
-test.each(['황금이 １２개 열렸소.', '사람들이 술렁인한대.', '가'.repeat(51)])(
+test.each(['황금이 １２개 열렸소.', '사람들이 술렁인다더라더라.', '가'.repeat(51)])(
   '수치, 어미 오류, 글자 수 초과가 있는 대사는 전체 폴백으로 교체한다', async residentDialogue => {
     const fallback = getRumorFallback(request)
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
