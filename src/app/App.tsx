@@ -1,8 +1,9 @@
 import SettlementSheet from '../ui/components/SettlementSheet'
 import { SelectScreen } from '../ui/screens/SelectScreen'
+import { ShopScreen } from '../ui/screens/ShopScreen'
 import { TitleScreen } from '../ui/screens/TitleScreen'
 import { useGameStore } from './gameStore'
-import { getHandView, getResidentViews } from './mockGame'
+import { getHandView, getLastPurchase, getResidentViews, getShopView } from './mockGame'
 
 export function App() {
   const [state, dispatch] = useGameStore()
@@ -15,10 +16,22 @@ export function App() {
         <main className="rum-table settlement">
           <h1>{state.combination}</h1>
           <SettlementSheet result={state.result} />
-          <button className="table-action" type="button" onClick={() => dispatch({ type: 'RESTART' })}>
-            시작 화면으로
+          <button className="table-action" type="button" onClick={() => dispatch({ type: 'OPEN_SHOP' })}>
+            상점으로
           </button>
         </main>
+      )
+    case 'shop':
+      return (
+        <ShopScreen
+          gold={state.gold}
+          risk={state.risk}
+          fee={state.result.fee}
+          items={getShopView(state)}
+          purchaseMessage={getLastPurchase(state)}
+          onBuy={(id) => dispatch({ type: 'BUY', id })}
+          onRestart={() => dispatch({ type: 'RESTART' })}
+        />
       )
     case 'select':
       return (

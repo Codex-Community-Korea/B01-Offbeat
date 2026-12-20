@@ -1,4 +1,4 @@
-import type { TurnResult } from '../ui/preview/types.tmp'
+import type { TurnResult, UpgradeId } from '../ui/preview/types.tmp'
 
 const cards = {
   forest: { category: 'place', name: '숲' },
@@ -24,6 +24,43 @@ const residents = [
 
 export type ResidentId = typeof residents[number]['id']
 
+const shopPrices = { golden_tongue: 120, echo: 200, oblivion: 150 } as const
+const shopItems = ['golden_tongue', 'echo', 'oblivion'] as const
+const itemNames = { golden_tongue: '황금 혀', echo: '메아리', oblivion: '망각' }
+
+type ShopState = {
+  phase: 'shop'
+  result: TurnResult
+  gold: number
+  risk: number
+  activeRumorId: string | null
+  purchased: UpgradeId[]
+}
+
+function getShopItem(state: ShopState, id: UpgradeId): {
+  id: UpgradeId
+  state: 'available' | 'owned' | 'sold' | 'insufficient'
+  reason?: string
+} {
+  if (state.purchased.includes(id)) return { id, state: id === 'golden_tongue' ? 'owned' : 'sold' }
+  if (id === 'oblivion' && !state.activeRumorId) {
+    return { id, state: 'insufficient', reason: '지울 지속 소문이 없습니다' }
+  }
+  if (state.gold - shopPrices[id] < state.result.fee) {
+    return { id, state: 'insufficient', reason: '구매하면 납부액이 부족합니다' }
+  }
+  return { id, state: 'available' }
+}
+
+export function getShopView(state: ShopState) {
+  return shopItems.map((id) => getShopItem(state, id))
+}
+
+export function getLastPurchase(state: ShopState) {
+  const id = state.purchased.at(-1)
+  return id ? `${itemNames[id]} 구매 완료 · ${shopPrices[id]} G 사용` : ''
+}
+
 function residentRestriction(selection: SelectedCards, id: ResidentId) {
   if (cardCategories.some((category) => !selection[category])) return '카드 3장 필요'
   if (id === 'priest' && selection.entity === 'gold') return '황금 소문은 거절합니다'
@@ -32,11 +69,14 @@ function residentRestriction(selection: SelectedCards, id: ResidentId) {
 export type GameState =
   | { phase: 'title' }
   | { phase: 'settlement'; result: TurnResult; combination: string }
+  | ShopState
   | { phase: 'select'; day: number; hand: readonly CardId[]; selection: SelectedCards; residentId: ResidentId | null }
 
 export type GameEvent =
   | { type: 'START' }
   | { type: 'CONFIRM'; roll: number }
+  | { type: 'OPEN_SHOP' }
+  | { type: 'BUY'; id: UpgradeId }
   | { type: 'SELECT_CARD'; id: CardId }
   | { type: 'SELECT_RESIDENT'; id: ResidentId }
   | { type: 'RESTART' }
@@ -85,6 +125,29 @@ export function reduce(state: GameState, event: GameEvent): { state: GameState }
       const combination = [place, entity, property].map(id => cards[id].name).join(' · ')
       const result = settleFirstDay(day, place, entity, property, residentId, event.roll)
       return { state: { phase: 'settlement', result, combination } }
+    }
+    case 'OPEN_SHOP': {
+      if (state.phase !== 'settlement') return { state }
+      const { result } = state
+      return {
+        state: {
+          phase: 'shop', result, gold: result.goldAfterIncome, risk: result.riskAfter,
+          activeRumorId: result.newRumorId, purchased: [],
+        },
+      }
+    }
+    case 'BUY': {
+      if (state.phase !== 'shop' || getShopItem(state, event.id).state !== 'available') return { state }
+      const forget = event.id === 'oblivion'
+      return {
+        state: {
+          ...state,
+          gold: state.gold - shopPrices[event.id],
+          risk: forget ? Math.max(0, state.risk - 10) : state.risk,
+          activeRumorId: forget ? null : state.activeRumorId,
+          purchased: [...state.purchased, event.id],
+        },
+      }
     }
     case 'RESTART':
       return { state: createGame() }

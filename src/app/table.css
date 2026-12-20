@@ -112,3 +112,12 @@
   outline: 3px solid var(--gold-light);
   outline-offset: 6px;
 }
+.shop-row {
+  display: flex;
+  gap: 64px;
+  margin: 32px 0 16px;
+}
+
+.rum-market [role="status"] {
+  min-height: 1.5em;
+}

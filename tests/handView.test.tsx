@@ -1,8 +1,9 @@
 import SettlementSheet from '../src/ui/components/SettlementSheet'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { createGame, getHandView, getResidentViews, reduce, type CardId } from '../src/app/mockGame'
+import { createGame, getHandView, getResidentViews, getShopView, reduce, type CardId } from '../src/app/mockGame'
 import { SelectScreen } from '../src/ui/screens/SelectScreen'
+import { ShopScreen } from '../src/ui/screens/ShopScreen'
 
 it('renders six V6 cards and reflects swaps and deselection', () => {
   let state = reduce(createGame(), { type: 'START' }).state
@@ -69,6 +70,23 @@ it('settles once after choosing a resident and renders the ledger', () => {
   expect(renderToStaticMarkup(<SettlementSheet result={settled.result} />)).toContain('황금 나무')
   expect(reduce(settled, confirm).state).toBe(settled)
   expect(reduce(settled, { type: 'RESTART' }).state.phase).toBe('title')
+
+  const shop = reduce(settled, { type: 'OPEN_SHOP' }).state
+  if (shop.phase !== 'shop') throw new Error('Expected shop')
+  const html = renderToStaticMarkup(<ShopScreen
+    gold={shop.gold} risk={shop.risk} fee={shop.result.fee} items={getShopView(shop)}
+    purchaseMessage="" onBuy={() => {}} onRestart={() => {}}
+  />)
+  expect(html.match(/class="rum-shop"/g)).toHaveLength(3)
+  const buyTongue = { type: 'BUY', id: 'golden_tongue' } as const
+  const bought = reduce(shop, buyTongue).state
+  expect(bought).toMatchObject({ gold: 180, purchased: ['golden_tongue'] })
+  expect(reduce(bought, buyTongue).state).toBe(bought)
+  expect(reduce(bought, { type: 'BUY', id: 'echo' }).state).toBe(bought)
+  expect(reduce(bought, { type: 'BUY', id: 'oblivion' }).state).toBe(bought)
+  expect(reduce(shop, { type: 'BUY', id: 'oblivion' }).state).toMatchObject({
+    gold: 150, risk: 0, activeRumorId: null, purchased: ['oblivion'],
+  })
 })
 
 it('applies one child outcome to a generic rumor', () => {
@@ -82,5 +100,13 @@ it('applies one child outcome to a generic rumor', () => {
   })
   expect(reduce(state, { type: 'CONFIRM', roll: 0.8 }).state).toMatchObject({
     result: { totalIncome: 240, riskAfter: 15 },
+  })
+  const settled = reduce(state, { type: 'CONFIRM', roll: 0.8 }).state
+  const shop = reduce(settled, { type: 'OPEN_SHOP' }).state
+  if (shop.phase !== 'shop') throw new Error('Expected shop')
+  expect(getShopView(shop).find(({ id }) => id === 'oblivion')?.reason).toBe('지울 지속 소문이 없습니다')
+  expect(reduce(shop, { type: 'BUY', id: 'oblivion' }).state).toBe(shop)
+  expect(reduce(shop, { type: 'BUY', id: 'echo' }).state).toMatchObject({
+    gold: 140, purchased: ['echo'],
   })
 })
