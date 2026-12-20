@@ -1,0 +1,177 @@
+import { expect, it } from 'vitest';
+import { computeTurn, confirmTurn, createGame, reduce, selectCard } from '../src/game';
+import { v13, type GameState, type ResidentId, type SpecialRecipeId } from '../src/shared';
+import { makeSelectState, settleAndAdvance } from './helpers/baselineRunner';
+
+const initial = createGame(42, v13, 'run');
+function select(id: SpecialRecipeId, state = initial, resident: ResidentId = 'merchant') {
+  const [place, entity, property] = v13.recipes[id].cards;
+  return makeSelectState(state.day, state.gold, state.risk, state.activeRumors, state,
+    { place, entity, property }, resident);
+}
+function advance(id: SpecialRecipeId, state = initial) {
+  return settleAndAdvance(confirmTurn(select(id, state), v13));
+}
+function last(state: GameState) {
+  const result = state.history.at(-1);
+  if (!result) throw new Error('정산 기록 없음');
+  return result;
+}
+
+it('불완전한 선택과 잘못된 phase는 무시하고 hand와 무관하게 한 번만 확정한다', () => {
+  const s = { ...select('golden_tree'), hand: [] };
+  for (const key of ['place', 'entity', 'property'] as const) {
+    const missing = { ...s, selection: { ...s.selection, [key]: null } };
+    expect(confirmTurn(missing, v13)).toBe(missing);
+  }
+  for (const invalid of [{ ...s, residentId: null }, select('golden_tree', initial, 'priest'),
+    select('gold_eater', { ...initial, lastResidentId: 'priest' }, 'priest')]) {
+    expect(confirmTurn(invalid, v13)).toBe(invalid);
+  }
+  const next = reduce(s, { type: 'CONFIRM' }, v13).state;
+  expect(next.phase).toBe('resolving');
+  expect(next.hand).toEqual([]);
+  expect(confirmTurn(next, v13)).toBe(next);
+  expect(next.history).toHaveLength(1);
+  expect(next.activeRumors[0]).toMatchObject({ id: 'run:1:golden_tree', title: '황금 나무',
+    slotId: 'forest_1', description: '', assetKey: 'obj-golden_tree' });
+});
+
+it('붕괴일에는 소문 발견과 수익을 반영하되 먹이 처리와 증식은 생략한다', () => {
+  const fed = advance('infinite_crystal', advance('gold_eater', advance('golden_tree')));
+  const s = select('tree_of_time', { ...fed, risk: 95 });
+  const next = confirmTurn(s, v13);
+  expect(next).toMatchObject({ risk: 100, gold: s.gold + 1408, phase: 'resolving', ending: null,
+    lastResidentId: 'merchant' });
+  expect(last(next)).toMatchObject({ totalIncome: 1408, goldAfterIncome: s.gold + 1408,
+    riskDelta: 32, riskAfter: 100, growthEvents: [] });
+  expect(last(next).incomeBreakdown.reduce((a, item) => a + item.amount, 0)).toBe(1408);
+  expect(next.activeRumors.find(r => r.recipeId === 'gold_eater')).toMatchObject({ quantity: 1, fedStreak: 2 });
+  expect(next.discoveredRecipes).toContainEqual({ id: 'tree_of_time', description: '' });
+  for (const type of ['OPEN_SHOP', 'GO_KEEP', 'PAY'] as const) {
+    expect(reduce(next, { type }, v13).state).toBe(next);
+  }
+});
+
+it('시장은 즉시 수익을 주며 금지된 날에는 선택과 직접 확정을 모두 거부한다', () => {
+  const market = confirmTurn(select('cursed_market'), v13);
+  expect(last(market)).toMatchObject({ instantIncome: 600, totalIncome: 660, effectSlotId: 'market_1',
+    newRumorId: null, riskDelta: 30 });
+  expect(market.activeRumors).toEqual([]);
+  expect(market.bannedPlaceToday).toBe('market');
+  const next = settleAndAdvance(market);
+  const invalid = select('cursed_market', next);
+  const unselected = { ...invalid, selection: initial.selection };
+  const rejected = selectCard(unselected, 'market');
+  expect(rejected.state).toBe(unselected);
+  expect(rejected.reason).toBeTruthy();
+  expect(confirmTurn(invalid, v13)).toBe(invalid);
+  expect(confirmTurn(select('golden_tree', next), v13).bannedPlaceToday).toBeNull();
+});
+
+it('포식자 재제작은 기존 무리와 발견 기록을 유지하고 최대 수량 초과 시 일반 정산한다', () => {
+  const fed = advance('gold_eater', advance('golden_tree'));
+  const pack = fed.activeRumors.find(r => r.recipeId === 'gold_eater')!;
+  expect(pack).toMatchObject({ fedStreak: 1, slotId: 'forest_3' });
+  const discoveredRecipes = [{ id: 'gold_eater' as const, description: '기존 설명' }];
+  const added = confirmTurn(select('gold_eater', { ...fed, discoveredRecipes }, 'priest'), v13);
+  expect(added.activeRumors).toContainEqual({ ...pack, quantity: 2 });
+  expect(last(added).newRumorId).toBe(pack.id);
+  expect(added.discoveredRecipes).toEqual(discoveredRecipes);
+  const over = confirmTurn(select('gold_eater', settleAndAdvance(added)), v13);
+  expect(last(over)).toMatchObject({ recipeId: 'generic', genericReason: 'limit', instantIncome: 240,
+    effectSlotId: 'forest_1', newRumorId: null, riskDelta: 41 });
+  expect(over.discoveredRecipes).toEqual(discoveredRecipes);
+});
+
+it('시간의 나무와 메아리가 겹쳐도 연쇄 종류별 한 번만 기록한다', () => {
+  const fed = advance('infinite_crystal', advance('gold_eater', advance('golden_tree')));
+  const next = confirmTurn(select('tree_of_time', { ...fed, echoPending: true }), v13);
+  expect(next.echoPending).toBe(false);
+  expect(last(next)).toMatchObject({ productionIncome: 1280, residentBonus: 128,
+    productionMultiplier: 2, totalIncome: 1408, effectSlotId: 'tower_1',
+    comboEvents: [
+      { kind: 'convert', from: 'golden_tree', to: 'gold_eater', value: 1 },
+      { kind: 'amplify', from: 'infinite_crystal', to: 'gold_eater', value: 2 },
+      { kind: 'double', from: 'tree_of_time', value: 2 },
+    ] });
+  expect(last(next).incomeBreakdown.map(item => item.amount)).toEqual([1280, 128]);
+});
+
+it('지속 생산이 없어도 메아리는 소모되고 먹이 없는 포식자의 위험은 부과된다', () => {
+  const next = confirmTurn(select('gold_eater', { ...initial, echoPending: true }), v13);
+  expect(next.echoPending).toBe(false);
+  expect(last(next)).toMatchObject({ productionIncome: 0, riskDelta: 13, comboEvents: [] });
+  expect(last(next).incomeBreakdown.map(item => item.amount)).toEqual([50]);
+});
+
+it('메아리는 판매 수익만 두 배로 만들고 황금 혀는 전체 기본 수익에 적용한다', () => {
+  const s = { ...advance('golden_tree'), echoPending: true, ownedGoldenTongue: true };
+  const result = last(confirmTurn(select('cursed_market', s), v13));
+  expect(result).toMatchObject({ productionIncome: 300, instantIncome: 600, residentBonus: 180,
+    totalIncome: 1080, comboEvents: [{ kind: 'double', from: 'echo', value: 2 }] });
+  expect(result.incomeBreakdown.map(item => item.amount)).toEqual([300, 600, 180]);
+});
+
+it('일반 조합은 장소의 대표 슬롯에 표시하며 위험 변화는 하한 적용 전 값이다', () => {
+  const state = makeSelectState(1, 100, 0, [], initial,
+    { place: 'mine', entity: 'water', property: 'heal' }, 'priest');
+  const next = confirmTurn(state, v13);
+  expect(last(next)).toMatchObject({ recipeId: 'generic', genericReason: 'not_recipe', effectSlotId: 'mine_1',
+    riskAfter: 0, riskDelta: -20, instantIncome: 40, totalIncome: 40 });
+  expect(next.discoveredRecipes).toEqual([]);
+});
+
+it('아이 결과는 결정적이고 실패 위험을 항목으로 남긴다', () => {
+  const outcomes = new Set<string>();
+  for (let seed = 0; seed < 32; seed++) {
+    const s = select('golden_tree', { ...initial, seed }, 'child');
+    const next = confirmTurn(s, v13);
+    const result = last(next);
+    expect(confirmTurn(s, v13)).toEqual(next);
+    outcomes.add(result.residentOutcome);
+    if (result.residentOutcome === 'child_gold') {
+      expect(result).toMatchObject({ residentBonus: 45, riskDelta: 5 });
+    } else {
+      expect(result).toMatchObject({ residentBonus: 0, riskDelta: 15 });
+      expect(result.riskBreakdown).toContainEqual({ source: '아이', delta: 10 });
+    }
+  }
+  expect(outcomes).toEqual(new Set(['child_gold', 'child_risk']));
+});
+
+it('미리보기용 계산은 아이의 두 결과를 추첨 없이 분리하고 상태를 바꾸지 않는다', () => {
+  const state = select('golden_tree', initial, 'child');
+  const before = structuredClone(state);
+  const config = { ...v13, minRisk: 7 };
+  const gold = computeTurn(state, config, 'gold');
+  const risk = computeTurn(state, config, 'risk');
+  expect(gold?.result).toMatchObject({ totalIncome: 195, riskDelta: 5, riskAfter: 7 });
+  expect(risk?.result).toMatchObject({ totalIncome: 150, riskDelta: 15, riskAfter: 15 });
+  expect(computeTurn(state, config, 'gold')).toEqual(gold);
+  expect(state).toEqual(before);
+});
+
+it('먹이가 부족하면 기존 연속 공급 일수가 초기화된다', () => {
+  const fed = advance('gold_eater', advance('golden_tree'));
+  const activeRumors = fed.activeRumors.filter(r => r.recipeId === 'gold_eater');
+  expect(activeRumors[0].fedStreak).toBe(1);
+  const next = confirmTurn(select('infinite_crystal', { ...fed, activeRumors }), v13);
+  expect(next.activeRumors[0].fedStreak).toBe(0);
+  expect(last(next)).toMatchObject({ riskDelta: 19, comboEvents: [], growthEvents: [] });
+});
+
+it('기존 슬롯을 유지하고 가장 작은 빈 슬롯을 다시 사용한다', () => {
+  const two = advance('golden_tree', advance('golden_tree'));
+  expect(two.activeRumors.map(r => r.slotId)).toEqual(['forest_1', 'forest_2']);
+  const activeRumors = two.activeRumors.filter(r => r.slotId === 'forest_2');
+  const next = confirmTurn(select('golden_tree', { ...two, activeRumors }), v13);
+  expect(next.activeRumors.map(r => r.slotId)).toEqual(['forest_2', 'forest_1']);
+  expect(next.discoveredRecipes).toHaveLength(1);
+});
+
+it('위험이 정확히 상한에 도달한 경우에도 수익이 잔액에 반영된다', () => {
+  const next = confirmTurn(select('cursed_market', { ...initial, risk: 70 }), v13);
+  expect(next).toMatchObject({ gold: 760, risk: 100, phase: 'resolving', ending: null });
+  expect(last(next)).toMatchObject({ goldAfterIncome: 760, totalIncome: 660, riskDelta: 30 });
+});

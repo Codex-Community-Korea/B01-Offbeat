@@ -173,8 +173,10 @@ interface TurnResult {
 
 ## 5. 상태 전이 및 이벤트 계약
 
+S2 승인 사항으로 튜토리얼은 UI 오버레이에서 처리한다. Phase 타입의 tutorial은 유지한다. 선택된 주민을 다시 누르면 선택이 해제된다.
+
 ```text
-title ─START→ (tutorial) → select ─CONFIRM→ resolving → settlement
+title ─START→ select ─CONFIRM→ resolving → settlement
  settlement ─(risk=100)→ ending(collapse)
  settlement ─OPEN_SHOP→ shop ─GO_KEEP→ keep ─GO_PAY→ payment      (day 7은 상점·보관 생략: settlement → payment)
  settlement ─SKIP_SHOP→ keep ─GO_PAY→ payment
@@ -223,7 +225,7 @@ type GameEvent =
   | { type: 'KEEP_CARD'; id: CardId | null }
   | { type: 'GO_PAY' }
   | { type: 'PAY' }
-  | { type: 'RESTART' };
+  | { type: 'RESTART'; runId: string; seed: number };
 ```
 
 ## 6. 확정 수치와 프리셋
@@ -302,14 +304,15 @@ POST /api/rumor-text
 
 ●  에셋은 한주원이 public/assets/에만 올립니다. 파일명이 바뀌면 manifest도 함께 고칩니다.
 
-## 확인 필요
+## 미해결 항목 관리
 
-- D16 목표 클리어율은 미확정이다.
-- D17 가정 목록은 문서대로 구현하되 세 항목 모두 팀 확인 필요.
-  - 황금 생산량이 괴물 수 이상(T ≥ M)이면 먹이를 공급한 것으로 판정한다.
-  - 시간의 나무 사용 시 지속 생산 수익이 0이면 경고한다.
-  - 괴물 재제작 시 fedStreak를 유지한다.
-- §4 TurnPreview.dayTotal의 아이 결과 a와 b는 원문에 `{...}`로 생략돼 있다. 실제 필드 정의가 필요하다.
-- §4·§5에 확장 타입 선언 원문이 없다. TurnResult.cards의 구체적 형태와 GameEvent의 판별 필드명, START·RESTART의 runId·seed 전달 방식은 확인이 필요하다.
-- §5에서 튜토리얼 종료와 7일차 settlement → payment 전환에 쓰는 이벤트가 명시되지 않았다.
-- §8 소문 응답 예시에는 requestId만 있지만 표시 조건은 runId도 비교한다. runId를 어디에서 대조할지 확인한다.
+작업을 시작할 때 [미해결 문제와 확인 사항](docs/ISSUES.md)을 읽는다. 새 문제나 확인 사항이 생기면 한 건씩 추가한다. 해결을 검증한 항목은 삭제한다. 작업을 마치기 전에 목록이 현재 상태와 일치하는지 확인한다.
+
+## S4 팀 승인 정산 규칙
+
+- 붕괴일에도 수익과 내역을 기록하고 잔액에 전액 반영한다. 항상 `goldAfterIncome = goldBefore + totalIncome`이다. 위험 상한에 도달하면 먹이 판정·증식·상점·보관·납부를 생략한다. CONFIRM은 resolving, ending은 null로 유지한다. S6에서 settlement 연출 뒤 첫 이벤트로 붕괴 엔딩을 처리한다.
+- 금지 장소는 손패에서 제외한다. 직접 주입해도 선택과 확정을 거부하고 상태를 유지한다. `banned_place`는 타입에만 남긴다. 정산 후 기존 금지를 해제하고 저주받은 시장을 확정한 경우에만 다음 날 market을 금지한다.
+- 지속 소문 ID는 `runId:day:recipeId`로 만든다. 제목은 설정의 한글 이름, 설명은 빈 문자열이다. 포식자 재제작은 기존 무리 ID를 newRumorId에 기록하고 최초 생성 정보와 fedStreak를 유지한다. 증식과 재제작 모두 수량 상한을 지킨다.
+- 수익 내역은 배율을 적용한 황금 판매와 보석 판매, 즉시 수익, 주민 보너스를 구분한다. 0인 항목은 생략하며 합은 totalIncome과 같다. 즉시 수익과 주민 보너스에는 생산 배율을 다시 곱하지 않는다.
+- 연쇄 이벤트는 실제 효과가 있을 때 종류별 한 건만 기록한다. convert는 golden_tree → gold_eater와 변환량, amplify는 infinite_crystal → gold_eater와 보석 배율, double은 tree_of_time 또는 echo와 생산 배율을 기록한다. 중첩 시 최대 ×2이며 tree_of_time만 기록한다. 이벤트는 연출용이며 수익 계산에 재사용하지 않는다.
+- S4에서 두 프리셋의 일별 납부 전후 잔액을 임시 헬퍼로 검증한다. S6에서 실제 pay 경로로 교체한다.
