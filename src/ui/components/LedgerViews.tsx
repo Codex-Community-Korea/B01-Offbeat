@@ -125,6 +125,7 @@ export function TutorialView({fees,collapseRisk,maxStoredCards,onDone,label='시
 }
 
 type PauseProps={
+  volume?: number; onVolume?: (volume: number) => void
   day:number; onResume:()=>void; onTutorial:()=>void; onNotebook:()=>void
   onRestart:()=>void; reducedMotion:boolean; fullscreen:boolean
   onMotion:(value:boolean)=>void; onFullscreen:(value:boolean)=>void
@@ -147,6 +148,10 @@ export function PauseView(props:PauseProps){
       <button type="button" ref={restart} onClick={()=>setConfirm(true)}>처음부터 다시</button>
       <h2>설정</h2>
       <label>연출 줄이기<input type="checkbox" checked={props.reducedMotion} onChange={e=>props.onMotion(e.target.checked)}/></label>
+      {props.onVolume && <label className="sfx-volume">효과음 {props.volume === 0 ? '꺼짐' : props.volume + '%'}
+        <input type="range" min="0" max="100" step="5" value={props.volume}
+          aria-label="효과음 크기" onChange={e => props.onVolume?.(e.target.valueAsNumber)}/>
+      </label>}
       <label>전체 화면<input type="checkbox" checked={props.fullscreen} onChange={e=>props.onFullscreen(e.target.checked)}/></label>
     </section>
     {confirm&&<aside>

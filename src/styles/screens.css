@@ -134,3 +134,6 @@
   min-width: 360px;
   white-space: nowrap;
 }
+
+.screen-pause section:has(.sfx-volume) label { padding: 8px 0; }
+.screen-pause .sfx-volume input { width: 210px; cursor: pointer; }

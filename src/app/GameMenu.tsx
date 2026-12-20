@@ -5,6 +5,7 @@ import RumorNotebook from '../ui/components/RumorNotebook'
 import { TitleScreen } from '../ui/screens/TitleScreen'
 
 type Props = {
+  sound: { volume: number; onVolume: (value: number) => void }
   children: ReactNode
   phase: GameState['phase']
   day: number
@@ -14,7 +15,7 @@ type Props = {
   onRestart: () => void
 }
 
-export function GameMenu({ children, phase, day, notebook, clue, onStart, onRestart }: Props) {
+export function GameMenu({ sound, children, phase, day, notebook, clue, onStart, onRestart }: Props) {
   const [panel, setPanel] = useState<'pause' | 'tutorial' | null>(null)
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [fullscreen, setFullscreen] = useState(() => typeof document !== 'undefined' && Boolean(document.fullscreenElement))
@@ -86,7 +87,7 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
         </div>
       )}
       {panel === 'pause' && (
-        <PauseView day={day} onResume={resume} onTutorial={() => setPanel('tutorial')}
+        <PauseView {...sound} day={day} onResume={resume} onTutorial={() => setPanel('tutorial')}
           onNotebook={() => book.current?.showModal()}
           onRestart={() => { setPanel(null); onRestart() }}
           reducedMotion={reduced} fullscreen={fullscreen} onMotion={setReduced}

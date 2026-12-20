@@ -17,7 +17,7 @@ import { PaymentView } from '../ui/components/LedgerViews'
 
 export function App() {
   const { state, dispatch, text, startDiscovered, notebook } = useGameStore()
-  useGameSfx(state)
+  const sound = useGameSfx(state)
 
   const clue = useClueText(state)?.clueText ?? ''
   const result = state.history.at(-1)!
@@ -115,7 +115,7 @@ export function App() {
   }
 
   return (
-    <GameMenu phase={state.phase} day={state.day} notebook={notebook} clue={clue}
+    <GameMenu sound={sound} phase={state.phase} day={state.day} notebook={notebook} clue={clue}
       onStart={() => dispatch({ type: 'START' })} onRestart={restart}>
       {renderPhase()}
     </GameMenu>
