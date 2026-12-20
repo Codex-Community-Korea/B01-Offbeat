@@ -39,24 +39,45 @@ const signed = (value: number) => (value > 0 ? '+' : value < 0 ? '−' : '') + f
 const subjectParticle = (name?: string) => name && (name.charCodeAt(name.length - 1) - 44032) % 28 === 0 ? '가' : '이'
 const propertyEndings: Partial<Record<CardId, string>> = { greed: '을 부린다더라.', curse: '를 받는다더라.' }
 
+function setFlightOrigin(target: HTMLElement, source?: Element | null, anchor = target) {
+  if (!source) return false
+  const from = source.getBoundingClientRect()
+  const to = anchor.getBoundingClientRect()
+  if (!from.width || !to.width || !to.height) return false
+
+  // Convert viewport distances to the stage's local units when it is scaled to fit.
+  const x = (from.left + from.width / 2 - to.left - to.width / 2) * anchor.offsetWidth / to.width
+  const y = (from.top + from.height / 2 - to.top - to.height / 2) * anchor.offsetHeight / to.height
+  target.style.setProperty('--card-from-x', x + 'px')
+  target.style.setProperty('--card-from-y', y + 'px')
+  target.style.setProperty('--card-from-scale', String(from.width / to.width))
+  return true
+}
+
+function playCardReturn(slot: HTMLElement | null | undefined, handArt?: Element | null) {
+  if (!slot || slot.closest('[data-reduced="true"]') || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const art = slot.querySelector<HTMLElement>('.s03-slot-fill .s03-slot-art')
+  const layer = slot.querySelector('.s03-return-layer')
+  if (!art || !layer) return
+
+  const copy = art.cloneNode(true) as HTMLElement
+  if (!setFlightOrigin(copy, handArt, art)) return
+  copy.style.left = art.offsetLeft + 'px'
+  copy.style.top = art.offsetTop + 'px'
+  const remove = () => copy.remove()
+  copy.addEventListener('animationend', remove, { once: true })
+  copy.addEventListener('animationcancel', remove, { once: true })
+  layer.replaceChildren(copy)
+}
+
 function CombinationCard({ card, hand }: { card: HandCard; hand: RefObject<HTMLElement | null> }) {
   const art = useRef<HTMLSpanElement>(null)
 
   useLayoutEffect(() => {
     const target = art.current
-    const source = hand.current?.querySelector(`[data-art="card-${card.id}"]`)
-    if (!source || !target) return
-
-    const from = source.getBoundingClientRect()
-    const to = target.getBoundingClientRect()
-    if (!from.width || !to.width || !to.height) return
-
-    // Convert viewport distances to the stage's local units when it is scaled to fit.
-    const x = (from.left + from.width / 2 - to.left - to.width / 2) * target.offsetWidth / to.width
-    const y = (from.top + from.height / 2 - to.top - to.height / 2) * target.offsetHeight / to.height
-    target.style.setProperty('--card-from-x', x + 'px')
-    target.style.setProperty('--card-from-y', y + 'px')
-    target.style.setProperty('--card-from-scale', String(from.width / to.width))
+    if (!target) return
+    target.closest('.s03-slot')?.querySelector('.s03-return-layer')?.replaceChildren()
+    setFlightOrigin(target, hand.current?.querySelector(`[data-art="card-${card.id}"]`))
   }, [card.id, hand])
 
   return (
@@ -81,6 +102,7 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
   const chance = preview && 'a' in preview.dayTotal ? preview.dayTotal.chance : null
   const values = (render: (outcome: Outcome) => string) => outcomes.length ? outcomes.map(render).join(' / ') : '—'
   const handSection = useRef<HTMLElement>(null)
+  const sentence = useRef<HTMLDivElement>(null)
   const warningDialog = useRef<HTMLDialogElement>(null)
   const warnings = preview?.warnings ?? []
   const short = outcomes.some(o => o.riskAfter < collapseRisk && o.goldAfterIncome < fee)
@@ -119,7 +141,14 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
               {hand.filter(card => card.category === category).map(card => (
                 <Card key={card.id} id={card.id}
                   state={card.id === bannedPlace ? 'locked' : card.selected ? 'selected' : card.kept ? 'kept' : 'default'}
-                  onSelect={() => onSelectCard(card.id)}/>
+                  onSelect={() => {
+                    if (card.selected) {
+                      const slot = sentence.current?.querySelector<HTMLElement>(`.s03-slot[data-category="${category}"]`)
+                      const handArt = handSection.current?.querySelector(`[data-art="card-${card.id}"]`)
+                      playCardReturn(slot, handArt)
+                    }
+                    onSelectCard(card.id)
+                  }}/>
               ))}
             </fieldset>
           ))}
@@ -130,14 +159,15 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
         <Paper shape="page"/>
         <header className="s03-ledger-heading"><h1>제 {roman[day - 1]} 일 · 오늘의 소문</h1></header>
         <p className="s03-clue" aria-label="오늘의 단서" aria-live="polite" aria-atomic="true">{clue}</p>
-        <div className="s03-sentence" aria-label={complete ? selected.map(card => card.name).join(' + ') : "선택한 소문 문장"}>
+        <div className="s03-sentence" ref={sentence} aria-label={complete ? selected.map(card => card.name).join(' + ') : "선택한 소문 문장"}>
           {cardCategories.map((category, index) => {
             const card = selected.find(item => item.category === category)
             const ending = index === 0 ? '에서' : index === 1 ? subjectParticle(card?.name) : (card && propertyEndings[card.id]) || '된다더라.'
             return <div key={category} className="s03-phrase">
               <span className="s03-slot" data-category={category} data-empty={!card}>
                 <Paper/>
-                {card ? <CombinationCard key={card.id} card={card} hand={handSection}/> : categoryLabels[category]}
+                {card ? <CombinationCard key={card.id} card={card} hand={handSection}/> : <span className="s03-slot-placeholder">{categoryLabels[category]}</span>}
+                <span className="s03-return-layer" aria-hidden="true"/>
               </span>
               <span>{ending}</span>
             </div>

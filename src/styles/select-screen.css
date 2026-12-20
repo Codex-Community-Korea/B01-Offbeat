@@ -58,7 +58,7 @@
 .s03-slot[data-category=place] { color: var(--sage); }
 .s03-slot[data-category=entity] { color: var(--blue); }
 .s03-slot[data-category=property] { color: var(--wax); }
-.s03-slot[data-empty=true] { opacity: .72; }
+.s03-slot[data-empty=true] .ru-paper, .s03-slot-placeholder { opacity: .72; }
 .s03-slot[data-empty=true] .ru-paper { stroke-dasharray: 4 3; }
 .s03-slot-fill { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .s03-slot-art { display: block; width: 34px; height: 30px; }
@@ -70,7 +70,13 @@
   color: inherit;
   background: var(--paper);
   pointer-events: none;
-  animation: s03-card-flight var(--duration-slow) both;
+}
+.s03-slot-fill .asset-slot { animation: s03-card-flight var(--duration-slow) both; }
+.s03-return-layer { position: absolute; inset: 0; pointer-events: none; }
+.s03-return-layer .s03-slot-art {
+  position: absolute;
+  z-index: 2;
+  animation: s03-card-return var(--duration-slow) both;
 }
 .s03-slot-art img { object-fit: cover; }
 .s03-slot-art .asset-symbol { font-size: 0; }
@@ -90,6 +96,12 @@
   0% { transform: translate(var(--card-from-x, -14px), var(--card-from-y, 4px)) scale(var(--card-from-scale, 1)); animation-timing-function: ease-out; }
   18% { transform: translate(var(--card-from-x, -14px), calc(var(--card-from-y, 4px) - 7px)) scale(var(--card-from-scale, 1)); animation-timing-function: cubic-bezier(.26, .72, .28, 1); }
   100% { transform: none; }
+}
+@keyframes s03-card-return {
+  0% { transform: none; animation-timing-function: cubic-bezier(.21, .61, .38, 1); }
+  24% { transform: translate(calc(var(--card-from-x) * .18), calc(var(--card-from-y) * .18 - 34px)) rotate(-13deg) scale(1.35); }
+  80% { opacity: 1; }
+  100% { transform: translate(var(--card-from-x), var(--card-from-y)) scale(var(--card-from-scale)); opacity: 0; }
 }
 @keyframes s03-slot-arrival {
   0% { opacity: 0; }
@@ -117,7 +129,7 @@
 .game-stage[data-reduced=true] .s03-slot-fill::after { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .s03-cards .rum-card { transition: none; }
-  .s03-slot-art > .asset-slot, .s03-slot-fill::after, .s03-value-change { animation: none; }
+  .s03-slot-fill .asset-slot, .s03-return-layer .s03-slot-art, .s03-slot-fill::after, .s03-value-change { animation: none; }
 }
 .s03-chance { font-size: 12px; color: var(--ink); text-align: right; }
 .s03-warning { font: 12px/1.3 var(--font-body); color: var(--wax); max-height: 31px; overflow: auto; }
