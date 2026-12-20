@@ -69,7 +69,9 @@ export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee,
         </dl>
       </header>
       <aside className="shop-merchant">
-        <div className="shop-portrait"><ResidentPortrait id="merchant" risk={risk}/></div>
+        <div className="shop-portrait">
+          <ResidentPortrait id="merchant" risk={risk} talking={!!selected && !completed} selected={completed}/>
+        </div>
         <strong>상인</strong>
       </aside>
       <section className="shop-stall" aria-label="상품">

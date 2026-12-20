@@ -204,7 +204,15 @@ button.rum-shop:focus-visible { outline: 3px solid var(--gold-light); outline-of
 
 /* Keep the engraved border still while the individual marks move. */
 @media (prefers-reduced-motion: no-preference) {
-  .rum-shop[data-state=available][data-bought-today=false] .shop-emblem {
+  .rum-shop .shop-emblem {
+    --shop-lift: 3px;
+    --shop-swing: 3deg;
+    --shop-gleam: .65;
+    --shop-echo: 2.5px;
+    --shop-tempo: 1.6;
+  }
+  .rum-shop[data-state=available] .shop-emblem {
+    --shop-tempo: 1;
     --shop-lift: 5px;
     --shop-swing: 6deg;
     --shop-gleam: 1;
@@ -216,16 +224,16 @@ button.rum-shop:focus-visible { outline: 3px solid var(--gold-light); outline-of
     --shop-gleam: 1.45;
     --shop-echo: 5px;
   }
-  .rum-shop[data-state=available][data-bought-today=false] {
-    & .shop-lips { animation: shop-whisper 2.8s ease-in-out infinite; transform-origin: 80px 67px; }
-    & .shop-tongue { animation: shop-gold 2.8s ease-in-out infinite; }
-    & .shop-glint { animation: shop-spark 2.8s ease-in-out infinite; transform-origin: 96px 90px; }
-    & .shop-waves path { animation: shop-echo 1.9s ease-in-out infinite; }
+  .rum-shop[data-bought-today=false]:not([data-purchased=true]) {
+    & .shop-lips { animation: shop-whisper calc(2.8s * var(--shop-tempo)) ease-in-out infinite; transform-origin: 80px 67px; }
+    & .shop-tongue { animation: shop-gold calc(2.8s * var(--shop-tempo)) ease-in-out infinite; }
+    & .shop-glint { animation: shop-spark calc(2.8s * var(--shop-tempo)) ease-in-out infinite; transform-origin: 96px 90px; }
+    & .shop-waves path { animation: shop-echo calc(1.9s * var(--shop-tempo)) ease-in-out infinite; }
     & .shop-waves path:nth-child(2) { animation-delay: .18s; }
     & .shop-waves path:nth-child(3) { animation-delay: .36s; }
     & .shop-waves path:nth-child(4) { animation-delay: .54s; }
-    & .shop-quill { animation: shop-write 3.4s ease-in-out infinite; transform-origin: 80px 80px; }
-    & .shop-ink { animation: shop-erase 3.4s ease-in-out infinite; stroke-dasharray: 1; }
+    & .shop-quill { animation: shop-write calc(3.4s * var(--shop-tempo)) ease-in-out infinite; transform-origin: 80px 80px; }
+    & .shop-ink { animation: shop-erase calc(3.4s * var(--shop-tempo)) ease-in-out infinite; stroke-dasharray: 1; }
   }
 }
 @keyframes shop-whisper {
