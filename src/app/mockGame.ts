@@ -1,3 +1,5 @@
+import type { TurnResult } from '../ui/preview/types.tmp'
+
 const cards = {
   forest: { category: 'place', name: '숲' },
   mine: { category: 'place', name: '광산' },
@@ -29,10 +31,12 @@ function residentRestriction(selection: SelectedCards, id: ResidentId) {
 
 export type GameState =
   | { phase: 'title' }
+  | { phase: 'settlement'; result: TurnResult; combination: string }
   | { phase: 'select'; day: number; hand: readonly CardId[]; selection: SelectedCards; residentId: ResidentId | null }
 
 export type GameEvent =
   | { type: 'START' }
+  | { type: 'CONFIRM'; roll: number }
   | { type: 'SELECT_CARD'; id: CardId }
   | { type: 'SELECT_RESIDENT'; id: ResidentId }
   | { type: 'RESTART' }
@@ -72,8 +76,64 @@ export function reduce(state: GameState, event: GameEvent): { state: GameState }
       const residentId = state.residentId === event.id ? null : event.id
       return { state: { ...state, residentId } }
     }
+    case 'CONFIRM': {
+      if (state.phase !== 'select' || !state.residentId) return { state }
+      const { selection, residentId, day } = state
+      if (residentRestriction(selection, residentId)) return { state }
+      const { place, entity, property } = selection
+      if (!place || !entity || !property) return { state }
+      const combination = [place, entity, property].map(id => cards[id].name).join(' · ')
+      const result = settleFirstDay(day, place, entity, property, residentId, event.roll)
+      return { state: { phase: 'settlement', result, combination } }
+    }
     case 'RESTART':
       return { state: createGame() }
+  }
+}
+
+// The mock hand can produce two special recipes, with no production from earlier days.
+function settleFirstDay(
+  day: number, place: CardId, entity: CardId, property: CardId,
+  residentId: ResidentId, roll: number,
+): TurnResult {
+  const tree = place === 'forest' && entity === 'gold' && property === 'multiply'
+  const crystal = place === 'mine' && entity === 'gem' && property === 'duplicate'
+  const recipeId = tree ? 'golden_tree' : crystal ? 'infinite_crystal' : 'generic'
+  const generic = recipeId === 'generic'
+  const productionIncome = tree ? 150 : 0
+  const instantIncome = generic ? (entity === 'gold' ? 140 : 160) * 1.5 : 0
+  const base = productionIncome + instantIncome
+  const childGold = roll < 0.5
+  const effects = {
+    merchant: { source: '상인', bonus: Math.max(50, Math.floor(base * 0.1)), risk: 5 },
+    priest: { source: '사제', bonus: 0, risk: -5 },
+    child: { source: '아이', bonus: childGold ? Math.floor(base * 0.3) : 0, risk: childGold ? 0 : 10 },
+  }
+  const effect = effects[residentId]
+  const totalIncome = base + effect.bonus
+  const rumorRisk = tree ? 5 : crystal ? 6 : property === 'multiply' ? 8 : 5
+  const riskDelta = rumorRisk + effect.risk
+  const goldBefore = 100
+  return {
+    day, recipeId, residentId, genericReason: generic ? 'not_recipe' : null,
+    residentOutcome: residentId === 'child' ? (childGold ? 'child_gold' : 'child_risk') : residentId,
+    producedGoldResource: tree ? 1 : 0, consumedGoldResource: 0, producedGems: 0,
+    gemMultiplier: crystal ? 2 : 1, productionMultiplier: 1,
+    productionIncome, instantIncome, residentBonus: effect.bonus, totalIncome,
+    incomeBreakdown: [
+      { source: '황금 판매', amount: productionIncome },
+      { source: '즉시 수익', amount: instantIncome },
+      { source: effect.source + ' 보너스', amount: effect.bonus },
+    ].filter(line => line.amount > 0),
+    riskBefore: 0, riskDelta, riskAfter: Math.max(0, riskDelta),
+    riskBreakdown: [
+      { source: tree ? '황금 나무' : crystal ? '무한 수정' : '일반 소문', delta: rumorRisk },
+      { source: effect.source, delta: effect.risk },
+    ].filter(line => line.delta !== 0),
+    goldBefore, goldAfterIncome: goldBefore + totalIncome, fee: 50,
+    growthEvents: [], comboEvents: [],
+    newRumorId: generic ? null : `mock:${day}:${recipeId}`,
+    effectSlotId: generic ? (place === 'forest' ? 'forest_1' : 'mine_1') : null,
   }
 }
 

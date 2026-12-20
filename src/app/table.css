@@ -48,12 +48,28 @@
   color: var(--gold-light);
 }
 
-.rum-select .table-action {
+.rum-select .restart {
   position: absolute;
   top: 48px;
   right: 54px;
   padding: 10px 20px;
   font-size: 16px;
+}
+
+.confirm:disabled {
+  cursor: not-allowed;
+  color: var(--paper-deep);
+  background: var(--ink);
+  border-color: var(--sepia);
+  box-shadow: none;
+}
+
+.settlement {
+  gap: 24px;
+}
+
+.settlement h1 {
+  font-size: 28px;
 }
 
 .rum-select .hand-row {
