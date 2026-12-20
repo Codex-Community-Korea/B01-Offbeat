@@ -1,3 +1,4 @@
+import { ResidentPortrait } from '../ui/components/ResidentPortrait'
 import { EndingReport } from './EndingReport'
 import { MapPanel, mapView } from './MapPanel'
 import { KeepScreen } from '../ui/screens/KeepScreen'
@@ -36,7 +37,10 @@ export function App() {
   function renderPhase() {
     switch (state.phase) {
       case 'resolving':
-        return <main className="rum-table"><h1 role="status">마을에 소문이 퍼지고 있습니다…</h1></main>
+        return <main className="rum-table"><h1 role="status">
+          <span style={{display:'inline-block', width:88, height:102, verticalAlign:'middle'}}>
+            <ResidentPortrait id={result.residentId} risk={result.riskBefore} anticipating/>
+          </span> 마을에 소문이 퍼지고 있습니다…</h1></main>
       case 'title':
         return null
       case 'settlement':

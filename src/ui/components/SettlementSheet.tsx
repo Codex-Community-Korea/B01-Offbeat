@@ -1,5 +1,6 @@
 import {createContext,useContext} from 'react'
 import {LedgerText} from './LedgerText'
+import { SpeakingPortrait } from './ResidentPortrait'
 import AssetImage from './AssetImage'
 import '../../styles/parts.css'
 import type { TurnResult, TurnPreview, TurnText, CardId } from '../preview/types.tmp'
@@ -22,7 +23,7 @@ export function SettlementSheet({result:r,preview,text,collapsed=false}: Settlem
     <section className="ru-income">
       <small>제 {['','I','II','III','IV','V','VI','VII'][r.day]} 일 · 결산</small>
       <h2>오늘의 장부</h2>
-      <div className="ru-speech"><div data-art={'resident-'+r.residentId}><AssetImage asset={`resident-${r.residentId}`}/>{({merchant:'상인',child:'아이',priest:'사제'})[r.residentId]}</div>
+      <div className="ru-speech"><div data-art={'resident-'+r.residentId}><SpeakingPortrait key={r.day} result={r} dialogue={text?.residentDialogue}/>{({merchant:'상인',child:'아이',priest:'사제'})[r.residentId]}</div>
       <q><Paper/><LedgerText value={text?.residentDialogue||''} limit={50}/></q></div>
       <h3>수익</h3>
       <div className="ru-lines">
