@@ -12,6 +12,7 @@ export function getClue(
 ): Clue | null {
   const [input, options] = args
   const state = 'hand' in input ? input : undefined
+  if (state && state.phase !== 'select') return null
   const hand = 'hand' in input ? input.hand : input
   const discovered = state?.discoveredRecipes ?? (Array.isArray(options) ? options : [])
   const config = options && 'recipes' in options ? options : defaultConfig
@@ -86,7 +87,7 @@ export function createNotebookStorage(
   return {
     load(): Entries {
       // 다시 연 게임에서는 이전 실행의 AI 응답이 돌아오지 않는다.
-      memory = fillPendingDescriptions(read())
+      memory = fillPendingDescriptions(read(), [], true)
       return memory.map(entry => ({ ...entry }))
     },
     save(entries: readonly Entries[number][]): void {
@@ -100,10 +101,11 @@ export function createNotebookStorage(
   }
 }
 
-export function fillPendingDescriptions(entries: Entries, history: GameState['history'] = []): Entries {
+export function fillPendingDescriptions(entries: Entries, history: GameState['history'] = [], recoverLegacy = false): Entries {
   return entries.map(entry => {
     const { id, description, pendingDescription } = entry
-    if (!isSpecialId(id) || (description && !pendingDescription)) return entry
+    // v1 저장소만 빈 설명을 미완성으로 간주한다. v2에서 이월된 빈 문자열은 보존한다.
+    if (!isSpecialId(id) || (!pendingDescription && !(recoverLegacy && !description))) return entry
     const firstTurn = history.find(turn => turn.recipeId === id)
     return { id, description: description || describeRecipe(id, firstTurn?.riskAfter) }
   })

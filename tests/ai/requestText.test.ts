@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { buildRumorTextRequest, reduce } from '../../src/game'
-import { getRumorFallback } from '../../src/ai/fallback'
+import { getClueFallback, getRumorFallback } from '../../src/ai/fallback'
 import { requestClueText, requestRumorText } from '../../src/ai/requestText'
 import { v13 } from '../../src/shared'
 import { sampleState } from '../fixtures/sampleState'
@@ -119,4 +119,16 @@ test.each([
   await expect(requestClueText(wellClue)).resolves.toEqual({
     requestId: wellClue.requestId, clueText: '오늘 손패에 우물의 소문이 숨어 있습니다.', source: 'fallback',
   })
+})
+
+test('중단을 무시한 단서 응답도 제한 시간이 지나면 버린다', async () => {
+  vi.useFakeTimers()
+  const input = { ...request, requestId: request.requestId + '-clue', place: 'forest', entity: 'gold' } as const
+  vi.stubGlobal('fetch', vi.fn(async () => {
+    await new Promise(resolve => setTimeout(resolve, 4100))
+    return Response.json({ requestId: input.requestId, source: 'ai', clueText: '숲에 빛나는 무언가가 자란대.' })
+  }))
+  const response = requestClueText(input)
+  await vi.advanceTimersByTimeAsync(4100)
+  expect(await response).toMatchObject({ source: 'fallback', clueText: getClueFallback('forest') })
 })

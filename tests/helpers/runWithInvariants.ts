@@ -30,8 +30,7 @@ function checkResult(result: TurnResult, config: BalanceConfig) {
     Math.max(config.minRisk, result.riskBefore + result.riskDelta)));
   expect(result.totalIncome).toBe(result.productionIncome + result.instantIncome + result.residentBonus);
   expect(result.incomeBreakdown.reduce((sum, item) => sum + item.amount, 0)).toBe(result.totalIncome);
-  expect(result.goldAfterIncome).toBe(result.goldBefore +
-    (result.riskAfter >= config.collapseRisk ? 0 : result.totalIncome));
+  expect(result.goldAfterIncome).toBe(result.goldBefore + result.totalIncome);
   expect(result.producedGems).toBe(result.consumedGoldResource * config.recipes.gold_eater.gemsPerGold);
   expect(result.consumedGoldResource).toBeLessThanOrEqual(result.producedGoldResource);
   expect(result.productionMultiplier).toBeLessThanOrEqual(config.maxProductionMultiplier);

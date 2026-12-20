@@ -1,17 +1,14 @@
-import { entities, getClueFallback, getRumorFallback, places, properties, reactions, special } from '../../src/ai/fallback.ts'
-import { isValidAiText, validateClueText } from '../../src/ai/textValidation.ts'
 import { cards as cardCatalog } from '../../src/shared/cards.ts'
+import { rumorRequestMaxBytes as MAX_BODY_BYTES, rumorTextLimits as rumorLimits, validateRequestId, validateRumorTextRequest, type RumorTextRequest } from '../../src/shared/ai.ts'
+import { entities, getClueFallback, getRumorFallback, places, special } from '../../src/ai/fallback.ts'
+import { isValidAiText, validateClueText } from '../../src/ai/textValidation.ts'
 import { generateText, type TextFailure } from './openai.ts'
 import { reserveAiCall } from './rateLimit.ts'
 import { cluePrompt, rumorPrompt } from './prompts.ts'
 
-const MAX_BODY_BYTES = 2048
-const rumorLimits = { rumorTitle: 16, rumorText: 70, residentDialogue: 50, eventDescription: 60 } as const
-
 type Route = 'rumor-text' | 'clue-text'
 type Input = Parameters<typeof getRumorFallback>[0]
 type RumorText = Omit<ReturnType<typeof getRumorFallback>, 'source'>
-type RecipeId = Input['recipeId']
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -21,37 +18,19 @@ function hasKey<T extends object>(value: unknown, options: T): value is Extract<
   return typeof value === 'string' && Object.hasOwn(options, value)
 }
 
-function isRecipeId(value: unknown): value is RecipeId {
-  return value === 'generic' || hasKey(value, special)
-}
-
 function isRequestId(data: Record<string, unknown>, route: Route): data is Record<string, unknown> & {
   requestId: string
   day: number
 } {
-  const { runId, day, requestId } = data
-  if (typeof runId !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(runId)) return false
-  if (typeof day !== 'number' || !Number.isInteger(day) || day < 1 || day > 7) return false
-  const suffix = route === 'clue-text' ? '-clue' : ''
-  return requestId === `${runId}-d${day}${suffix}`
+  return validateRequestId(data, route).length === 0
 }
 
-function parseRumor(data: Record<string, unknown>) {
-  const { cards, recipeId, residentId, risk, todayResult, activeRecipeIds, effectSummary } = data
-  if (!isObject(cards) || !hasKey(cards.place, places) ||
-      !hasKey(cards.entity, entities) || !hasKey(cards.property, properties)) return null
-  if (!isRecipeId(recipeId) || !hasKey(residentId, reactions)) return null
-  if (typeof risk !== 'number' || !Number.isInteger(risk) || risk < 0 || risk > 100) return null
-  if (!isObject(todayResult)) return null
-  const { income, riskChange } = todayResult
-  if (income !== 'low' && income !== 'normal' && income !== 'high') return null
-  if (riskChange !== 'up' && riskChange !== 'same' && riskChange !== 'down') return null
-  if (!Array.isArray(activeRecipeIds) || !activeRecipeIds.every(isRecipeId)) return null
-  if (typeof effectSummary !== 'string') return null
-
+function parseRumor(data: unknown) {
+  if (validateRumorTextRequest(data).length) return null
+  const { cards, recipeId, residentId, risk, todayResult, activeRecipeIds, effectSummary } = data as RumorTextRequest
   const fallbackInput: Input = {
     cards: { place: cards.place, entity: cards.entity, property: cards.property },
-    recipeId, residentId, risk, todayResult: { income, riskChange },
+    recipeId, residentId, risk, todayResult: { income: todayResult.income, riskChange: todayResult.riskChange },
   }
   return { fallbackInput, activeRecipeIds, effectSummary, risk }
 }
@@ -133,7 +112,7 @@ async function generateRumor(data: Record<string, unknown> & { requestId: string
         resident: { merchant: '상인', priest: '사제', child: '아이' }[residentId],
         todayResult,
         mood: risk >= 70 ? '주민들이 서로 의심하고 불안해한다' : '마을은 잔잔하다',
-        existing: activeRecipeIds.flatMap(id => id === 'generic' ? [] : [special[id].rumorTitle]),
+        existing: activeRecipeIds.map(id => special[id].rumorTitle),
         effectSummary,
       },
     })
@@ -160,8 +139,7 @@ async function generateClue(data: Record<string, unknown> & { requestId: string 
       fields: ['clueText'],
       maxOutputTokens: 120,
     })
-    const clueText = result.ok && isObject(result.output)
-      ? validateClueText(result.output.clueText, place, entity) : null
+    const clueText = result.ok && isObject(result.output) ? validateClueText(result.output.clueText, place, entity) : null
     if (clueText) return json({ requestId, clueText, source: 'ai' })
     reportFallback('clue-text', requestId, result.ok ? { reason: 'invalid_response' } : result)
   }
