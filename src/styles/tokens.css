@@ -1,0 +1,60 @@
+@import url("https://fonts.googleapis.com/css2?family=Hahmlet:wght@400;600;700;800;900&family=IM+Fell+English&family=Noto+Sans+KR:wght@400;500;700&family=Pirata+One&family=Song+Myung&display=swap");
+/* RUMOR 공통 디자인 규칙 | AGENTS.md, UI 명세 §1-2 */
+:root {
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --shadow-paper: 0 3px 8px color-mix(in srgb, var(--desk) 35%, transparent);
+  --shadow-raised: 0 6px 16px color-mix(in srgb, var(--desk) 55%, transparent);
+  /* 양피지, 잉크, 책상 */
+  --paper: #DCC394;
+  --paper-light: #E9D8B4;
+  --paper-deep: #C9AE7C;
+  --sepia: #A28256;
+  --ink: #493526;
+  --ink-dark: #2E2219;
+  --desk: #1C140F;
+
+  /* 카드 유형, 금박, 밀랍 */
+  --sage: #2F6B47;
+  --blue: #27508A;
+  --terracotta: #B8361C;
+  --gold: #B69A60;
+  --gold-light: #DCC27E;
+  --wax: #8E2A20;
+
+  /* 색과 함께 유형명, 상태 기호, '예상' 표시를 사용한다. */
+  --color-place: var(--sage);
+  --color-target: var(--blue);
+  --color-property: var(--terracotta);
+  --color-income: var(--sage);
+  --color-risk: var(--terracotta);
+  --color-preview: var(--sepia);
+  --color-actual: var(--ink-dark);
+
+  /* 소문, 대사, 단서에는 가운뎃점 대신 쉼표나 /를 쓴다. */
+  --font-rumor: "Song Myung", "AppleMyungjo", Batang, serif;
+  --font-title: "Hahmlet", "AppleMyungjo", Batang, serif;
+  --font-number: "IM FELL English", Georgia, serif;
+  --font-date: "Pirata One", Georgia, serif;
+  --font-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+
+  --font-size-body: 16px;
+  --font-size-secondary: 14px;
+  --font-size-min: 12px;
+
+  /* 데스크톱 기준 화면 전체를 같은 비율로 확대, 축소한다. */
+  --stage-width: 1440px;
+  --stage-height: 810px;
+
+  /* transform과 opacity만 사용한다. 현실화 시간은 전체 연출의 상한이다. */
+  --duration-fast: 120ms;
+  --duration-slow: 240ms;
+  --duration-realization-max: 1000ms;
+}
+:root {
+  --glow: drop-shadow(0 0 9px color-mix(in srgb,var(--gold-light) 76%, transparent));
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.78' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect filter='url(%23n)' width='100%25' height='100%25' opacity='.43'/%3E%3C/svg%3E");
+}
