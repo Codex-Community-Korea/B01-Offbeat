@@ -14,15 +14,18 @@ import { useClueText } from '../ai/useClueText'
 import { selectProps } from './gameViews'
 import VillageMap from '../ui/components/VillageMap'
 import { PaymentView } from '../ui/components/LedgerViews'
+import { Modal } from '../ui/components/Modal'
 
 export function App() {
   const { state, dispatch, text, startDiscovered, notebook } = useGameStore()
 
   const [selectionSnapshot, setSelectionSnapshot] = useState<GameState | null>(null)
+  const [reviewOpen, setReviewOpen] = useState(false)
   const finishReveal = useCallback(() => setSelectionSnapshot(null), [])
   const realizing = state.phase === 'settlement' && selectionSnapshot?.runId === state.runId && selectionSnapshot.day === state.day
   const { playCombination, ...sound } = useGameSfx(state, realizing)
   const selectionState = realizing ? selectionSnapshot : state
+  const dayKey = state.runId + ':' + state.day
 
   const clue = useClueText(state)?.clueText ?? ''
   const result = state.history.at(-1)!
@@ -40,13 +43,15 @@ export function App() {
 
   const restart = () => {
     finishReveal()
+    setReviewOpen(false)
     dispatch({ type: 'RESTART', ...newRun() })
   }
+  const reviewSettlement = () => setReviewOpen(true)
 
   function renderSelect() {
     return <SelectScreen
       day={state.day}
-      dealKey={state.runId + ":" + state.day}
+      dealKey={dayKey}
       {...selectProps(selectionState)}
       gold={selectionState.gold}
       risk={selectionState.risk}
@@ -117,6 +122,7 @@ export function App() {
             purchases={state.shopPurchases}
             targets={state.activeRumors}
             onBuy={(id, targetRumorId) => dispatch({ type: 'BUY', id, targetRumorId })}
+            onReview={reviewSettlement}
             onContinue={() => dispatch({ type: 'GO_PAY' })}
           />
         )
@@ -125,18 +131,36 @@ export function App() {
           <PaymentView day={result.day} fees={config.fees} fee={result.fee} gold={state.gold}
             remaining={Math.max(0, state.gold - result.fee)}
             shortage={Math.max(0, result.fee - state.gold)}
+            backLabel={skip ? '오늘 정산 보기' : '← 상점으로'}
+            onBack={skip ? reviewSettlement : () => dispatch({ type: 'BACK_TO_SHOP' })}
             onPay={() => dispatch({ type: 'PAY' })} />
         )
       case 'ending':
-        return <EndingReport state={state} initial={startDiscovered} onRestart={restart} />
+        return <EndingReport state={state} initial={startDiscovered} onRestart={restart} onReview={reviewSettlement} />
       case 'select': return renderSelect()
     }
   }
 
   return (
-    <GameMenu risk={state.risk} sound={sound} phase={realizing ? 'select' : state.phase} day={state.day} notebook={notebook} clue={clue}
+    <GameMenu risk={state.risk} sound={sound} phase={realizing ? 'select' : state.phase} day={state.day} dayKey={dayKey} notebook={notebook} clue={clue}
       onStart={() => dispatch({ type: 'START' })} onRestart={restart}>
       {renderPhase()}
+      <Modal open={reviewOpen && !!result} onClose={() => setReviewOpen(false)} label="정산 내역">
+        {reviewOpen && result && <div className="settlement-review">
+          <h2>{result.day}일차 정산 내역</h2>
+          <p>{Object.values(result.cards).map(id => cards[id].name).join(' · ')}</p>
+          <dl>
+            {result.incomeBreakdown.map(({ source, amount }, index) => (
+              <div key={index}><dt>{source}</dt><dd>{amount.toLocaleString('ko-KR')} G</dd></div>
+            ))}
+            <div><dt>오늘 수익</dt><dd>{result.totalIncome.toLocaleString('ko-KR')} G</dd></div>
+            <div><dt>정산 직후 금고</dt><dd>{result.goldAfterIncome.toLocaleString('ko-KR')} G</dd></div>
+            <div><dt>정산 후 위험도</dt><dd>{result.riskAfter}%</dd></div>
+            {result.riskAfter < config.collapseRisk &&
+              <div><dt>오늘 납부액</dt><dd>{result.fee.toLocaleString('ko-KR')} G</dd></div>}
+          </dl>
+        </div>}
+      </Modal>
     </GameMenu>
   )
 }

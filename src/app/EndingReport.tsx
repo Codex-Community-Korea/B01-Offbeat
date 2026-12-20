@@ -5,9 +5,9 @@ import { cards, defaultConfig, residents, type GameState, type RecipeId } from '
 import { EndingView } from '../ui/components/LedgerViews'
 import { recipes } from '../ui/components/labels'
 
-type Props = { state: GameState; initial: RecipeId[]; onRestart: () => void }
+type Props = { state: GameState; initial: RecipeId[]; onRestart: () => void; onReview?: () => void }
 
-export function EndingReport({ state, initial, onRestart }: Props) {
+export function EndingReport({ state, initial, onRestart, onReview }: Props) {
   const summary = useMemo(() => buildEndingSummary(state, initial), [state, initial])
   const { loading, chronicle } = useChronicleText(state, summary)
   if (!summary) return null
@@ -29,6 +29,6 @@ export function EndingReport({ state, initial, onRestart }: Props) {
           ? <><h2>{chronicle.title}</h2>{chronicle.paragraphs.map((line, index) => <p key={index}>{line}</p>)}</>
           : villageChanges.map(line => <p key={line}>{line}</p>)}
       </>}
-      onRestart={onRestart} />
+      onRestart={onRestart} onReview={onReview} />
   )
 }

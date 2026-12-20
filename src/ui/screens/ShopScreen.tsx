@@ -21,6 +21,7 @@ type Props = {
   purchaseMessage: string
   onBuy: (id: UpgradeId, target?: string) => void
   onContinue: () => void
+  onReview?: () => void
 }
 
 const removedEffect: Record<PersistentRecipeId, string> = {
@@ -32,7 +33,7 @@ const removedEffect: Record<PersistentRecipeId, string> = {
 
 const format = (value: number) => value.toLocaleString('ko-KR')
 
-export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee, items, purchaseMessage, onBuy, onContinue }: Props) {
+export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee, items, purchaseMessage, onBuy, onContinue, onReview }: Props) {
   const [selection, setSelection] = useState<{ id: UpgradeId; targetId?: string; attempted?: boolean }>()
   const submitting = useRef(false)
   const selected = items.find(item => item.id === selection?.id)
@@ -113,6 +114,7 @@ export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee,
       </section>
       <p className="shop-feedback" role="status">{failure}</p>
       <p className="shop-purchase-announcement" role="status">{purchaseMessage}</p>
+      {onReview&&<button className="screen-secondary" type="button" onClick={onReview}>오늘 정산 보기</button>}
       <button className="shop-continue" type="button" onClick={onContinue}>
         <Paper/><span className="shop-seal" aria-hidden="true">R</span>
         납부하러 가기

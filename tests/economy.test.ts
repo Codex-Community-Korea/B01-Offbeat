@@ -125,6 +125,22 @@ it('7일차에는 망각을 포함한 구매가 불가하다', () => {
   expect(goPay(lastShop, experiment).phase).toBe('payment');
 });
 
+it('납부 전 상점으로 돌아가도 구매를 보존하고 마지막 날에는 상점을 건너뛴다', () => {
+  const purchased = buy(shop, 'golden_tongue', v13);
+  const payment = goPay(purchased, v13);
+  const back = { type: 'BACK_TO_SHOP' } as const;
+  const reopened = reduce(payment, back, v13).state;
+  expect(reopened).toEqual(purchased);
+  expect(buy(reopened, 'golden_tongue', v13)).toBe(reopened);
+  expect(goPay(reopened, v13)).toEqual(payment);
+
+  const history = Array.from({ length: v13.totalDays }, (_, index) => ({
+    ...settlement.history[0], day: index + 1, fee: v13.fees[index],
+  }));
+  const finalPayment = skipShop({ ...settlement, day: v13.totalDays, history }, v13);
+  expect(reduce(finalPayment, back, v13).state).toBe(finalPayment);
+});
+
 it.each(['OPEN_SHOP', 'SKIP_SHOP', 'GO_PAY'] as const)('붕괴 정산 뒤 %s는 엔딩만 처리한다', type => {
   const hit = confirmTurn({ ...selected, risk: 90, gold: 5000 }, v13);
   expect(hit).toMatchObject({ phase: 'resolving', ending: null, gold: 5200 });
