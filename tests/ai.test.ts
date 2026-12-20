@@ -66,6 +66,10 @@ it('기준 경로 첫날의 정산 결과로 오늘 생성된 나무를 포함�
       "residentId": "merchant",
       "risk": 10,
       "runId": "baseline",
+      "todayResult": {
+        "income": "high",
+        "riskChange": "up",
+      },
     }
   `);
   expect(request.effectSummary).not.toMatch(forbidden);

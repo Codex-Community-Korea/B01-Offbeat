@@ -1,6 +1,6 @@
 import { buildEffectSummary } from './effectSummary';
 import { startDay } from './fees';
-import { cardIds, specialRecipeIds, type CardId, type SpecialRecipeId } from './ids';
+import { cardIds, specialRecipeIds, type CardCategory, type PlaceId, type EntityId, type PropertyId, type SpecialRecipeId } from './ids';
 import { emptyRumorCounts } from './recipes';
 import { residents } from './residents';
 import type { GameState, PersistentRecipeId, TurnResult, TurnText } from './types';
@@ -35,8 +35,8 @@ export interface ClueTextRequest {
   runId: string;
   day: number;
   requestId: string;
-  place: CardId;
-  entity: CardId;
+  place: PlaceId;
+  entity: EntityId;
 }
 
 export interface ClueTextResponse {
@@ -66,7 +66,7 @@ export function buildRumorTextRequest(state: GameState, result: TurnResult): Rum
 type Clue = TurnResult['cards'] & { recipeId: SpecialRecipeId };
 
 export function buildClueTextRequest(state: GameState, clue: Clue | null): ClueTextRequest | null {
-  if (!clue) return null;
+  if (!clue || !isCardId('place', clue.place) || !isCardId('entity', clue.entity)) return null;
   const { runId, day } = state;
   return { runId, day, requestId: `${turnId(runId, day)}-clue`, place: clue.place, entity: clue.entity };
 }
@@ -116,7 +116,6 @@ export function validateRumorTextRequest(req: unknown): string[] {
   return errors;
 }
 
-import type { CardCategory, EntityId, PlaceId, PropertyId } from './ids';
 export type RumorCards = { place: PlaceId; entity: EntityId; property: PropertyId }
 export type TodayResult = {
   income: 'low' | 'normal' | 'high'
