@@ -16,6 +16,7 @@
 
 /* 슬롯은 그림의 바닥 중심을 가리킨다. 설명은 그 아래에 띄운다. */
 .village-objects .rum-object{height:0;width:94px;--size:43px}
+.village-objects .rum-object[data-recipe=generic]{--size:34px}
 .village-objects .rum-object[data-recipe=golden_tree]{--size:66px}
 .village-objects .rum-object[data-recipe=gold_eater]{--size:48px}
 .village-objects .rum-object[data-recipe=sacred_well]{--size:42px}

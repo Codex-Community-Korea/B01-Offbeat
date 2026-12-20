@@ -15,7 +15,7 @@ function Slot({asset, fallback, animation}:AssetImageProps){
   const kind=asset.split('-')[0]
   const category=Math.floor(cardIDs.indexOf(id)/5)
   return <span className={'asset-slot asset-'+kind} role="img" aria-label={name} data-status={status}>
-    {status!=='ready'&&(fallback==='rumor-note'?<RumorSlip/>:<>
+    {status!=='ready'&&((asset==='obj-generic'||fallback==='rumor-note')?<RumorSlip/>:<>
       {kind==='map'&&['숲','광산','우물','시장','탑'].map(place=><b key={place}>{place}</b>)}
       {kind==='resident'&&<span className="asset-note"><Paper/>{name}</span>}
       {kind==='card'&&<span className="asset-symbol" data-category={category}><b>{['⌂','◈','♨'][category]}</b>{name}</span>}

@@ -56,8 +56,11 @@
 .rum-object[data-state=chain] [data-art]{outline:3px solid var(--wax)}
 .rum-object[data-state=removing]{opacity:.45}
 .rum-object[data-state=removing]:before{content:'×';position:absolute;top:-20px;left:0;width:100%;font:72px var(--font-body);color:var(--wax)}
-.rum-object[data-state=effect] span+span{background:var(--terracotta)}
+.rum-object[data-state=effect] > .object-caption{background:var(--terracotta)}
 .rum-object[data-state=effect] [data-art]{outline:5px dotted var(--terracotta)}
+.rum-object[data-recipe=generic] .object-art{width:36px;height:36px;background:none;border:0;outline:none;box-shadow:none;filter:drop-shadow(0 2px 1px var(--ink))}
+.rum-object[data-recipe=generic] > .object-caption{background:var(--ink-dark)}
+.rum-object[data-recipe=generic] .asset-rumor-note{width:100%;height:100%}
 .rum-sheet,.rum-book,.ru-slip,.ru-entry,.ru-speech q{isolation:isolate;position:relative}
 .rum-sheet,.rum-book{width:1160px;height:566px;filter:drop-shadow(0 16px 24px var(--desk))}
 .rum-sheet:after,.rum-book:after,.rum-card:after{content:'';position:absolute;inset:2% 1%;background:var(--grain);mix-blend-mode:multiply;opacity:.52;pointer-events:none}
