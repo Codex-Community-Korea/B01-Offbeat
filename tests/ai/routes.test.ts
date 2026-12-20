@@ -187,3 +187,17 @@ test.each([
   expect(validateRumorTextRequest(input).length === 0).toBe(accepted)
   expect(response.status).toBe(accepted ? 200 : bytes(input) > 2048 ? 413 : 400)
 })
+
+test.each([[69, '보석 판매가 이어졌다.'], [70, '불안한 눈빛'], [100, '의심은 한계']] as const)(
+  '위험도 %s에서 실제 분위기를 보완하되 대사와 글자 수를 보존한다', async (risk, scene) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(modelResponse({
+      ...modelRumor, eventDescription: '보석 판매가 이어졌다.',
+    })))
+    const response = await handleAiRequest(request({ ...rumor, risk }), 'rumor-text', 'mock-key')
+    const result = await response.json()
+    expect(result).toMatchObject({ source: 'ai', residentDialogue: modelRumor.residentDialogue })
+    expect(result.eventDescription).toContain(scene)
+    expect([...result.eventDescription].length).toBeLessThanOrEqual(60)
+    if (risk === 69) expect(result.eventDescription).toBe(scene)
+  },
+)

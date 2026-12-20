@@ -1,9 +1,10 @@
 import { cards as cardCatalog } from '../../src/shared/cards.ts'
-import { buildChronicleEvents, chronicleTitles } from '../../src/shared/chronicleEvents.ts'
+import { residents } from '../../src/shared/residents.ts'
+import { buildChronicleEvents, chronicleTitles, exampleChroniclePlan } from '../../src/shared/chronicleEvents.ts'
 import { chronicleLimits, chronicleMaxBytes, chronicleTimeoutMs, isChronicleRequest, renderChroniclePlan } from '../../src/shared/chronicle.ts'
 import { rumorRequestMaxBytes as MAX_BODY_BYTES, rumorTextLimits as rumorLimits, validateRequestId, validateRumorTextRequest, type RumorTextRequest } from '../../src/shared/ai.ts'
 import { entities, getClueFallback, getRumorFallback, places, special } from '../../src/ai/fallback.ts'
-import { isValidAiText, validateClueText } from '../../src/ai/textValidation.ts'
+import { isValidAiText, validateClueText, validateRumorEvent } from '../../src/ai/textValidation.ts'
 import { generateText, type TextFailure } from './openai.ts'
 import { reserveAiCall } from './rateLimit.ts'
 import { chroniclePrompt, cluePrompt, rumorPrompt } from './prompts.ts'
@@ -38,18 +39,27 @@ function parseRumor(data: unknown) {
   return { fallbackInput, activeRecipeIds, effectSummary, risk }
 }
 
-function parseRumorText(output: unknown): RumorText | null {
+function parseRumorText(output: unknown, riskChange: RumorTextRequest['todayResult']['riskChange']): RumorText | null {
   if (!isObject(output)) return null
   const { rumorTitle, rumorText, residentDialogue, eventDescription } = output
   if (!isValidAiText(rumorTitle, rumorLimits.rumorTitle) || !isValidAiText(rumorText, rumorLimits.rumorText) ||
       !isValidAiText(residentDialogue, rumorLimits.residentDialogue) ||
-      !isValidAiText(eventDescription, rumorLimits.eventDescription)) return null
+      !validateRumorEvent(eventDescription, rumorLimits.eventDescription, riskChange)) return null
   return {
     rumorTitle: rumorTitle.trim(),
     rumorText: rumorText.trim(),
     residentDialogue: residentDialogue.trim(),
     eventDescription: eventDescription.trim(),
   }
+}
+
+function finishEventDescription(scene: string, risk: number, fallback: string): string {
+  if (risk < 70 || (risk < 100 && /불안|의심|수군|눈치/.test(scene)) || (risk === 100 && /한계|붕괴/.test(scene))) {
+    return scene
+  }
+  const mood = risk === 100 ? '마을의 의심은 한계에 닿았다.' : '마을에는 불안한 눈빛이 감돌았다.'
+  const combined = scene.replace(/[.!?。！？]$/u, '') + ', ' + mood
+  return isValidAiText(combined, rumorLimits.eventDescription) ? combined : fallback
 }
 
 function json(body: object, status = 200, headers?: Record<string, string>) {
@@ -112,17 +122,19 @@ async function generateRumor(data: Record<string, unknown> & { requestId: string
         entity: entities[cards.entity],
         property: cardCatalog[cards.property].name,
         title: recipeId === 'generic' ? null : fallback.rumorTitle,
-        resident: { merchant: '상인', priest: '사제', child: '아이' }[residentId],
+        resident: residents[residentId].name,
         todayResult,
-        mood: risk >= 70 ? '주민들이 서로 의심하고 불안해한다' : '마을은 잔잔하다',
+        mood: risk === 100 ? '의심이 한계에 닿아 불안이 가장 깊다'
+          : risk >= 70 ? '정산 뒤에도 마을의 불안이 크다' : '정산 뒤 마을의 불안이 경계 아래다',
         existing: activeRecipeIds.map(id => special[id].rumorTitle),
         effectSummary,
       },
     })
-    const text = result.ok ? parseRumorText(result.output) : null
+    const text = result.ok ? parseRumorText(result.output, todayResult.riskChange) : null
     if (text) {
       const rumorTitle = recipeId === 'generic' ? text.rumorTitle : fallback.rumorTitle
-      return json({ requestId, ...text, rumorTitle, source: 'ai' })
+      const eventDescription = finishEventDescription(text.eventDescription, risk, fallback.eventDescription)
+      return json({ requestId, ...text, rumorTitle, eventDescription, source: 'ai' })
     }
     reportFallback('rumor-text', requestId, result.ok ? { reason: 'invalid_response' } : result)
   }
@@ -171,6 +183,8 @@ async function generateChronicle(data: unknown, apiKey?: string) {
     return limited
   }
 
+  const events = buildChronicleEvents(facts)
+  const example = renderChroniclePlan(exampleChroniclePlan(facts, events), facts)?.plan
   const result = await generateText(apiKey, {
     name: 'chronicle_text',
     instructions: chroniclePrompt,
@@ -179,12 +193,12 @@ async function generateChronicle(data: unknown, apiKey?: string) {
       title: { type: 'string', enum: chronicleTitles(facts.ending) },
       paragraphs: {
         type: 'array', minItems: chronicleLimits.minParagraphs, maxItems: chronicleLimits.maxParagraphs,
-        items: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string' } },
+        items: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string', enum: events.map(event => event.id) } },
       },
     },
     maxOutputTokens: 600,
     timeoutMs: chronicleTimeoutMs,
-    data: { facts, events: buildChronicleEvents(facts), titles: chronicleTitles(facts.ending) },
+    data: { facts, events, titles: chronicleTitles(facts.ending), examplePlan: example },
   })
   const rendered = result.ok ? renderChroniclePlan(result.output, facts) : null
   if (rendered) {
