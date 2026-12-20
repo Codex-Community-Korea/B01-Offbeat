@@ -1,3 +1,4 @@
+import AssetImage from './AssetImage'
 import '../../styles/parts.css'
 import type { RecipeId } from '../preview/types.tmp'
 import { recipes } from './labels'
@@ -9,7 +10,7 @@ export function RumorNotebook({discovered,clue}: RumorNotebookProps) {
     {Array.from({length:6},(_,i)=>{
       const item=discovered[i]
       return <div className="ru-slip" key={i}><Paper/>{item?<>
-        <span data-art={'obj-'+item.id}/><strong>{recipes[item.id]}</strong>
+        <span data-art={'obj-'+item.id}><AssetImage asset={`obj-${item.id}`}/></span><strong>{recipes[item.id]}</strong>
         <div>{combination[item.id].map(c=><i key={c}>{c}</i>)}</div>{effects[item.id]}
         <div title={item.description}>{item.description}</div></>:<b>◯　???</b>}</div>
     })}

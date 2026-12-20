@@ -1,3 +1,4 @@
+import AssetImage from './AssetImage'
 import '../../styles/parts.css'
 import type { CardId } from '../preview/types.tmp'
 import { cards } from './labels'
@@ -17,7 +18,7 @@ export function Card({id,state,onSelect}:CardProps) {
        entity?<g fill="var(--gold)"><path d="M1 16H16V1ZM128 1V16H143ZM1 192H16V207ZM128 207V192H143ZM40 198H104V199H40Z"/><circle cx="72" cy="68" r="62" fill="none" stroke="var(--gold)" strokeWidth="2" strokeDasharray="2 4"/></g>:
        <path d="M0 0H144V5H0Z" fill="currentColor"/>}
     </svg>
-    <span className="ru-art" data-art={'card-'+id}><i>art</i></span>
+    <span className="ru-art" data-art={'card-'+id}><AssetImage asset={`card-${id}`}/></span>
     {!place&&!entity&&<svg className="ru-gem" aria-hidden viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="var(--wax)" stroke="var(--ink)"/><circle cx="14" cy="14" r="9" stroke="var(--terracotta)" strokeWidth="2" fill="none"/><path d="M14 9L19 14L14 19L9 14Z" fill="var(--gold-light)"/></svg>}
     <strong>{cards[id]}</strong><span className="ru-detail">{detail[id]}</span><small>{kind}</small>
     {state==='selected'&&<b className="ru-check">✓</b>}

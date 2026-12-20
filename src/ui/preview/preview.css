@@ -44,3 +44,13 @@
 .overview [data-row="3"] .rum-object{font-size:12px;line-height:1.15}
 .overview .rum-resident:disabled small{color:var(--paper-deep)}
 .focus [data-row="7"]{top:53.7%}
+.asset-grid{position:absolute;inset:78px 36px 16px;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:8px}
+.asset-grid figure{display:grid;justify-items:center;margin:0;align-content:center;gap:5px}
+.asset-grid figure>div{width:124px;height:106px}
+.asset-grid figure:first-child>div{width:234px}
+.asset-grid figure:nth-child(n+2):nth-child(-n+7)>div{width:90px;height:90px}
+.asset-grid figure:nth-child(n+23)>div{width:91px}
+.asset-grid figcaption{font:13px var(--font-body);color:var(--paper-light)}
+.asset-grid .asset-card{background:var(--paper-light)}
+.asset-grid .asset-map b{font-size:12px}
+.cards-all{position:absolute;inset:80px 120px 26px;display:grid;grid-template-columns:repeat(5,144px);justify-content:space-evenly;align-content:space-between}

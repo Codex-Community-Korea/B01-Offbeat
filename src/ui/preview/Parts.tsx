@@ -1,3 +1,5 @@
+import AssetImage from '../components/AssetImage'
+import {assetList,groups} from '../../assets/manifest'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import Stage from '../components/Stage'
@@ -24,7 +26,13 @@ export function Parts() {
   const [message,report] = useState('부품을 누르거나 지도 소문에 마우스를 올려 보세요.')
   const [focus,setFocus]=useState(0)
   return <Stage><Focus.Provider value={focus}><main className={focus?'parts focus':'parts overview'}>
-    <nav>{['전체','손패','주민','지도','상점','정산','보관','수첩'].map((name,i)=><button key={i} aria-pressed={focus===i} onClick={()=>setFocus(i)}>{name}</button>)}</nav>
+    <nav>{['전체','손패','주민','지도','상점','정산','보관','수첩','그림 25','카드 15'].map((name,i)=><button key={i} aria-pressed={focus===i} onClick={()=>setFocus(i)}>{name}</button>)}</nav>
+    {focus===9&&<div className="cards-all">{groups.cards.ids.map(id=>
+      <Card key={id} id={id} state="default" onSelect={()=>report('카드 선택 · '+id)}/>
+    )}</div>}
+    {focus===8&&<div className="asset-grid">{assetList.map(a=><figure key={a.key}>
+      <div><AssetImage asset={a.key}/></div><figcaption>{a.key} · {a.width}×{a.height}</figcaption>
+    </figure>)}</div>}
     <header><h1>RUMOR <i>III</i> 부품 미리보기</h1><output aria-live="polite">{message}</output></header>
     <div>
       <Row name="01  손패 · Card">
