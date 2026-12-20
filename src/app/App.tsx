@@ -1,3 +1,4 @@
+import { useGameSfx } from './useGameSfx'
 import { EndingReport } from './EndingReport'
 import { MapPanel, mapView } from './MapPanel'
 import { KeepScreen } from '../ui/screens/KeepScreen'
@@ -16,6 +17,7 @@ import { PaymentView } from '../ui/components/LedgerViews'
 
 export function App() {
   const { state, dispatch, text, startDiscovered, notebook } = useGameStore()
+  useGameSfx(state)
 
   const clue = useClueText(state)?.clueText ?? ''
   const result = state.history.at(-1)!
