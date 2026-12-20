@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { buildRumorTextRequest, reduce } from '../../src/game'
-import { getRumorFallback } from '../../src/ai/fallback'
+import { getClueFallback, getRumorFallback } from '../../src/ai/fallback'
 import { requestClueText, requestRumorText } from '../../src/ai/requestText'
 import { v13 } from '../../src/shared'
 import { sampleState } from '../fixtures/sampleState'
@@ -98,4 +98,29 @@ test('4초에 진행 중인 요청을 중단하고 로컬 폴백을 반환한다
   await vi.advanceTimersByTimeAsync(1)
   expect(signal?.aborted).toBe(true)
   await expect(result).resolves.toEqual({ requestId: request.requestId, ...getRumorFallback(request) })
+})
+
+test.each([
+  ['우물에서 물이 솟는대.', 'fallback'],
+  ['우물에서 치 유가 시작된대.', 'fallback'],
+  ['광산에서 맑은 것이 솟는대.', 'fallback'],
+  ['우물에서 맑은 것이 솟는대.', 'ai'],
+])('단서 공개 범위 %s', async (clueText, source) => {
+  const input = { ...request, requestId: request.requestId + '-clue', place: 'well', entity: 'water' } as const
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ requestId: input.requestId, source: 'ai', clueText })))
+  expect(await requestClueText(input)).toMatchObject({
+    source, clueText: source === 'ai' ? clueText : getClueFallback('well'),
+  })
+})
+
+test('중단을 무시한 단서 응답도 제한 시간이 지나면 버린다', async () => {
+  vi.useFakeTimers()
+  const input = { ...request, requestId: request.requestId + '-clue', place: 'forest', entity: 'gold' } as const
+  vi.stubGlobal('fetch', vi.fn(async () => {
+    await new Promise(resolve => setTimeout(resolve, 4100))
+    return Response.json({ requestId: input.requestId, source: 'ai', clueText: '숲에 빛나는 무언가가 자란대.' })
+  }))
+  const response = requestClueText(input)
+  await vi.advanceTimersByTimeAsync(4100)
+  expect(await response).toMatchObject({ source: 'fallback', clueText: getClueFallback('forest') })
 })

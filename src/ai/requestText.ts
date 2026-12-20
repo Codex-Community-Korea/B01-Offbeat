@@ -1,7 +1,7 @@
-import { clueTextLimit, rumorTextLimits } from '../shared/ai'
+import { rumorTextLimits } from '../shared/ai'
 import type { ClueTextRequest, ClueTextResponse, RumorTextRequest, RumorTextResponse } from '../shared/ai'
-import { getClueFallback, getRumorFallback } from './fallback'
-import { isValidAiText } from './textValidation'
+import { places, entities, getClueFallback, getRumorFallback } from './fallback'
+import { isValidAiText, parseClueText } from './textValidation'
 
 const CLIENT_TIMEOUT_MS = 4000
 
@@ -28,7 +28,7 @@ async function postText(url: string, request: Request): Promise<TextResponse | n
     if (!response.ok) return null
 
     const body: unknown = await response.json()
-    return isTextResponse(body, request.requestId) ? body : null
+    return !controller.signal.aborted && isTextResponse(body, request.requestId) ? body : null
   } catch {
     return null
   } finally {
@@ -52,8 +52,9 @@ export async function requestRumorText(request: RumorTextRequest): Promise<Rumor
 
 export async function requestClueText(request: ClueTextRequest): Promise<ClueTextResponse> {
   const response = await postText('/api/clue-text', request)
-  if (response && isValidAiText(response.clueText, clueTextLimit)) {
-    return { requestId: request.requestId, clueText: response.clueText, source: response.source }
+  const clueText = response && parseClueText({ clueText: response.clueText }, places[request.place], entities[request.entity])
+  if (response && clueText) {
+    return { requestId: request.requestId, clueText, source: response.source }
   }
 
   return { requestId: request.requestId, clueText: getClueFallback(request.place), source: 'fallback' }
