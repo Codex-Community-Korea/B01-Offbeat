@@ -1,8 +1,12 @@
+import { defaultConfig, residents } from '../shared';
+import { selectResident } from './selection';
+import { keepableCards } from './payment';
 import type {
-  BalanceConfig, CardId, GameState, ResidentId, SpecialRecipeId, TurnPreview, TurnResult, TurnText, UpgradeId,
+  BalanceConfig, CardId, GameState, ResidentId, SpecialRecipeId, TurnResult,
 } from '../shared';
 export { createGame, startGame } from './createGame';
-export { selectCard, selectResident } from './selection';
+export { selectCard } from './selection';
+export { selectResident };
 export { createRng, type RngPurpose } from './rng';
 
 export { reduce, type ReduceResult } from './reduce';
@@ -17,85 +21,44 @@ export type ResidentView = {
   effectText: string;
   reason?: string;
 };
-export type ShopItemView = {
-  id: UpgradeId;
-  state: 'available' | 'owned' | 'sold' | 'insufficient';
-  reason?: string;
-};
 export type KeepView = { cards: CardId[]; keptId: CardId | null };
 export type Clue = TurnResult['cards'] & { recipeId: SpecialRecipeId };
 
-export function previewTurn(state: GameState, config: BalanceConfig): TurnPreview | null {
-  return null;
-}
+export { previewTurn } from './previewTurn';
 
-export function resolveDone(state: GameState, config: BalanceConfig): GameState {
-  return state;
-}
-
-export function openShop(state: GameState, config: BalanceConfig): GameState {
-  return state;
-}
-
-export function skipShop(state: GameState, config: BalanceConfig): GameState {
-  return state;
-}
-
-export function buy(
-  state: GameState, id: UpgradeId, config: BalanceConfig, targetRumorId?: string,
-): GameState {
-  return state;
-}
-
-export function goKeep(state: GameState, config: BalanceConfig): GameState {
-  return state;
-}
-
-export function keepCard(state: GameState, id: CardId | null, config: BalanceConfig): GameState {
-  return state;
-}
-
-export function goPay(state: GameState, config: BalanceConfig): GameState {
-  return state;
-}
-
-export function pay(state: GameState, config: BalanceConfig): GameState {
-  return state;
-}
-
-export function restart(state: GameState, runId: string, seed: number): GameState {
-  return state;
-}
-
-export function attachTurnText(state: GameState, day: number, text: TurnText): GameState {
-  return state;
-}
+export { resolveDone, openShop, skipShop, goKeep, goPay, restart } from './flow';
+export { buy, canBuy, getShopView, type ShopItemView } from './shop';
+export { keepCard, pay } from './payment';
+export { attachTurnText } from './turnText';
 
 export function getHandView(state: GameState): HandCardView[] {
-  return [];
+  const selected = Object.values(state.selection);
+  return state.hand.map(id => {
+    if (state.phase !== 'select') return { id, state: 'locked' };
+    if (selected.includes(id)) return { id, state: 'selected' };
+    return { id, state: id === state.storedCard ? 'kept' : 'default' };
+  });
 }
 
 export function getResidentViews(state: GameState, config: BalanceConfig): ResidentView[] {
-  return [];
+  return (Object.keys(residents) as ResidentId[]).map(id => {
+    const view = { id, effectText: residents[id].effectText(config) };
+    if (state.phase !== 'select') return { ...view, state: 'disabled' };
+    const { reason } = selectResident(state, id);
+    if (reason) return { ...view, state: 'disabled', reason };
+    return { ...view, state: id === state.residentId ? 'selected' : 'default' };
+  });
 }
 
-export function getShopView(state: GameState, config: BalanceConfig): ShopItemView[] {
-  return [];
-}
-
-export function getKeepView(state: GameState, config: BalanceConfig): KeepView {
-  return { cards: [], keptId: null };
+export function getKeepView(state: GameState, config: BalanceConfig = defaultConfig): KeepView {
+  return { cards: keepableCards(state, config), keptId: state.storedCard };
 }
 
 // 이예주의 notebook.ts 구현이 준비되면 교체한다.
-export function getClue(hand: CardId[], discovered: GameState['discoveredRecipes']): Clue | null {
+export function getClue(
+  ..._args: [state: GameState] | [hand: CardId[], discovered: GameState['discoveredRecipes']]
+): Clue | null {
   return null;
-}
-
-export function canBuy(
-  state: GameState, id: UpgradeId, config: BalanceConfig, targetRumorId?: string,
-): boolean {
-  return false;
 }
 
 export { confirmTurn, computeTurn, getFee } from './turn';

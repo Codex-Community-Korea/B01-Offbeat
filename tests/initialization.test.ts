@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createGame, createRng } from '../src/game';
+import { createGame, createRng } from './helpers/runWithInvariants';
 import { makeRunId } from '../src/game/runId';
 import { v13, type GameState } from '../src/shared';
 

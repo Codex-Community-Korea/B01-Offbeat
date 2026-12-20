@@ -1,8 +1,11 @@
 import { expect, it } from 'vitest';
 import {
-  cardIds, cards, defaultConfig, lookupRecipe, residents, upgrades, v12, v13,
+  cardIds, cards, defaultConfig, lookupRecipe as identify, residents, upgrades, v12, v13,
 } from '../src/shared';
 import type { BalanceConfig } from '../src/shared';
+import { runWithInvariants } from './helpers/runWithInvariants';
+
+const lookupRecipe = runWithInvariants(identify);
 
 it('15장으로 가능한 125가지 조합에서 정확히 6가지만 특수 소문이다', () => {
   expect(Object.keys(cards)).toHaveLength(15);

@@ -1,4 +1,5 @@
-// S4 전용 임시 진행 헬퍼. S6에서 settleAndAdvance를 실제 pay 경로로 교체한다.
+import { goPay, pay, resolveDone, skipShop } from './runWithInvariants';
+import { v13 } from '../../src/shared/presets/v13';
 import { cardIds, type GameState, type ResidentId, type TurnResult } from '../../src/shared';
 
 export function makeSelectState(
@@ -14,11 +15,9 @@ export function makeSelectState(
   return { ...other, day, gold, risk, activeRumors, hand, selection, residentId, phase: 'select' };
 }
 
+// 단위 테스트에서도 임시 차감 대신 실제 게임의 상점 생략·납부 경로를 거친다.
 export function settleAndAdvance(state: GameState): GameState {
-  const result = state.history.at(-1);
-  if (!result) throw new Error('먼저 정산해야 합니다.');
-  return {
-    ...state, gold: state.gold - result.fee, day: state.day + 1,
-    selection: { place: null, entity: null, property: null }, residentId: null, phase: 'select',
-  };
+  const skipped = skipShop(resolveDone(state), v13);
+  const payment = skipped.phase === 'keep' ? goPay(skipped, v13) : skipped;
+  return pay(payment, v13);
 }

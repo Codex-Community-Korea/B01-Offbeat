@@ -1,8 +1,9 @@
 import { expect, test } from 'vitest';
-import { confirmTurn, createGame } from '../src/game';
+import { cards } from '../src/shared';
+import { confirmTurn, createGame, previewTurn, reduce } from './helpers/runWithInvariants';
 import { v12 } from '../src/shared/presets/v12';
 import { v13 } from '../src/shared/presets/v13';
-import { makeSelectState, settleAndAdvance } from './helpers/baselineRunner';
+import { makeSelectState } from './helpers/baselineRunner';
 
 const route = [
   // 소문, 주민, T, M, C, 지속 수익, 주민 보너스, 총수익, 위험 변화, 최종 위험
@@ -29,11 +30,21 @@ test.each([
     const selected = makeSelectState(state.day, state.gold, state.risk, state.activeRumors,
       state, { place, entity, property }, residentId);
     expect(new Set(selected.hand).size).toBe(6);
+    expect(selected.hand).toEqual(expect.arrayContaining([place, entity, property]));
+    expect(selected.hand.map(id => cards[id].category)).toEqual([
+      'place', 'place', 'entity', 'entity', 'property', 'property',
+    ]);
     const snapshot = structuredClone(selected);
+    const preview = previewTurn(selected, config);
+    expect(selected).toEqual(snapshot);
     const settled = confirmTurn(selected, config);
     expect(selected).toEqual(snapshot);
     expect(settled.history).toHaveLength(i + 1);
     const result = settled.history[i];
+    expect(preview).toMatchObject({
+      recipeId: result.recipeId, genericReason: result.genericReason,
+      dayTotal: { income: result.totalIncome, riskAfter: result.riskAfter },
+    });
     expect(result).toMatchObject({
       day: i + 1, recipeId, residentId, cards: selected.selection, genericReason: null,
       producedGoldResource: trees, consumedGoldResource: Math.min(trees, monsters),
@@ -47,6 +58,7 @@ test.each([
     expect(settled).toMatchObject({ phase: 'resolving', ending: null, gold: before[i], risk: riskAfter,
       lastResidentId: residentId, hand: selected.hand, selection: selected.selection });
     const pack = settled.activeRumors.find(r => r.recipeId === 'gold_eater');
+    if (result.day === 2 || result.day === 3) expect(pack?.fedStreak).toBe(result.day - 1);
     if (result.day === 4) {
       expect(pack).toMatchObject({ quantity: 2, fedStreak: 0 });
       expect(result.growthEvents).toEqual([{ rumorId: pack?.id, kind: 'breed', effectiveDay: 5 }]);
@@ -55,7 +67,35 @@ test.each([
       expect(result.growthEvents).toEqual([]);
     }
     expect(settled.activeRumors.filter(r => r.recipeId === 'infinite_crystal')).toHaveLength(crystals);
-    state = settleAndAdvance(settled);
-    expect(state.gold).toBe(after[i]);
+    const sales = result.incomeBreakdown.filter(item => item.source.endsWith('판매'));
+    if (result.day === 4) {
+      expect(sales).toEqual([{ source: '황금 판매', amount: 150 }, { source: '보석 판매', amount: 640 }]);
+    }
+    if (result.day === 7) {
+      expect(result.gemMultiplier).toBe(4);
+      expect(sales).toEqual([{ source: '보석 판매', amount: 2560 }]);
+    }
+    const settlement = reduce(settled, { type: 'RESOLVE_DONE' }, config).state;
+    expect(settlement.phase).toBe('settlement');
+    const skipped = reduce(settlement, { type: 'SKIP_SHOP' }, config).state;
+    const finalDay = settled.day === config.totalDays;
+    expect(skipped.phase).toBe(finalDay ? 'payment' : 'keep');
+    const payment = finalDay ? skipped : reduce(skipped, { type: 'GO_PAY' }, config).state;
+    expect(payment.phase).toBe('payment');
+    state = reduce(payment, { type: 'PAY' }, config).state;
+    expect(state).toMatchObject({ gold: after[i], risk: riskAfter, lastResidentId: residentId });
+    expect(state.discoveredRecipes).toEqual(settled.discoveredRecipes);
+    expect(state.discoveredRecipes.map(entry => entry.id)).toEqual(
+      [...new Set(route.slice(0, i + 1).map(([id]) => id))],
+    );
+    expect(reduce(state, { type: 'PAY' }, config).state).toBe(state);
+    if (!finalDay) {
+      expect(state).toMatchObject({
+        day: settled.day + 1, phase: 'select', residentId: null, clueStatus: 'loading',
+        selection: { place: null, entity: null, property: null },
+      });
+      expect(new Set(state.hand).size).toBe(6);
+    }
   }
+  expect(state).toMatchObject({ day: 7, phase: 'ending', ending: 'success', risk: 56, gold: after.at(-1) });
 });
