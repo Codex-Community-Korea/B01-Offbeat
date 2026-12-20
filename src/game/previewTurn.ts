@@ -28,8 +28,8 @@ function warningsFor(
 ): string[] {
   const warnings: string[] = [];
   if (first.genericReason === 'limit') warnings.push('최대 수량 초과: 일반 소문으로 처리됩니다');
-  if (first.recipeId === 'tree_of_time' && !first.producedGoldResource) {
-    warnings.push(`지속 생산이 없어 위험만 +${config.recipes.tree_of_time.risk} 됩니다(시간의 나무)`);
+  if (first.recipeId === 'tree_of_time' && !first.productionIncome) {
+    warnings.push(`지속 생산 수익이 없어 위험만 +${config.recipes.tree_of_time.risk} 됩니다(시간의 나무)`);
   }
   if (!first.producedGoldResource && activeRumors.some(r => r.recipeId === 'gold_eater')) {
     warnings.push('황금이 없어 포식자가 보석을 만들지 못하고 위험만 증가합니다');

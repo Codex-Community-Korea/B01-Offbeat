@@ -128,14 +128,15 @@ export function computeTurn(
   const riskAfter = Math.min(config.collapseRisk, Math.max(config.minRisk, state.risk + riskDelta));
 
   const collapsed = riskAfter >= config.collapseRisk;
-  const goldAfterIncome = collapsed ? state.gold : state.gold + totalIncome;
+  const goldAfterIncome = state.gold + totalIncome;
   const growth = collapsed
     ? { activeRumors, growthEvents: [] }
     : feedMonsters(activeRumors, counts.golden_tree >= counts.gold_eater, state.day, config);
   const discoveredRecipes = rememberDiscoveredRecipe(state.discoveredRecipes, { recipeId, riskAfter });
   return {
     result: {
-      ...placement, ...sales, cards: selected, day: state.day, residentId, residentOutcome,
+      ...placement, ...sales, firstDiscovery: discoveredRecipes.length > state.discoveredRecipes.length,
+      cards: selected, day: state.day, residentId, residentOutcome,
       instantIncome, residentBonus, totalIncome, riskBefore: state.risk, riskDelta, riskAfter, riskBreakdown,
       goldBefore: state.gold, goldAfterIncome, fee: getFee(state, config), growthEvents: growth.growthEvents,
     },

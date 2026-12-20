@@ -130,3 +130,17 @@ it('renders the cursed market for settlement only', () => {
   expect(renderToStaticMarkup(createElement(VillageMap, mapView(settled)))).toContain('obj-cursed_market.png')
   expect(mapView(gameReducer(settled, { type: 'OPEN_SHOP' })).objects).toEqual([])
 })
+
+it.each(['', '이전 판의 기록'])('이월한 설명 "%s"은 빈 기록, 재발견, AI 도착 및 재시작에서 유지된다', description => {
+  const prior = [{ id: 'golden_tree' as const, description }]
+  const initial = createGame(7, defaultConfig, 'carried', prior)
+  expect(notebookEntries(initial)).toEqual(prior)
+  const selected = makeSelectState(1, initial.gold, initial.risk, [], initial,
+    { place: 'forest', entity: 'gold', property: 'multiply' }, 'merchant')
+  const settled = gameReducer(selected, { type: 'CONFIRM' })
+  const text = getRumorFallback(buildRumorTextRequest('carried', settled.history[0], settled.activeRumors)!)
+  const updated = gameReducer(settled, { type: 'TEXT', runId: 'carried', day: 1,
+    text: { ...text, source: 'ai', eventDescription: '이번 판의 소문' } })
+  expect(notebookEntries(updated)).toEqual(prior)
+  expect(gameReducer(updated, { type: 'RESTART', seed: 8, runId: 'next' }).discoveredRecipes).toEqual(prior)
+})

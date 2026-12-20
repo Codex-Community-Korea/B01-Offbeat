@@ -1,4 +1,5 @@
 // npm run sim -- v13 [다른 프리셋 ...] 또는 npm run sim -- all
+import { assertInvariants } from '../src/game/invariants';
 import { argv } from 'node:process';
 import { createGame, createRng, getKeepView, reduce, selectResident } from '../src/game';
 import {
@@ -16,6 +17,7 @@ function play(seed: number, config: BalanceConfig): EndingId {
   let state = createGame(seed, config, `sim-${seed}`);
   function dispatch(event: GameEvent): GameState {
     const next = reduce(state, event, config).state;
+    assertInvariants(next, config);
     if (next === state) throw new Error(`진행 불가: seed=${seed} day=${state.day} ${state.phase} ${event.type}`);
     state = next;
     return next;

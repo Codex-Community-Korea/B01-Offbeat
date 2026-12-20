@@ -1,6 +1,6 @@
 import type { EndingSummary, GameState, RecipeId } from '../shared';
 import { headlines, villageTexts } from '../shared/endingTexts';
-import { noIncome, lastTurnIndex } from '../shared/recipes';
+import { noIncome } from '../shared/recipes';
 import { countRumors } from './rumors';
 
 function describeVillage(state: GameState, ending: EndingSummary['ending']): string[] {
@@ -18,12 +18,9 @@ export function buildEndingSummary(state: GameState, startDiscovered: RecipeId[]
   const { ending, history } = state;
   if (ending === null) return null;
 
-  // 붕괴일은 소문 기록에는 남지만 실제 지급된 수익에는 포함되지 않는다.
-  const unpaid = ending === 'collapse' ? history.at(lastTurnIndex) : undefined;
   let totalIncome = noIncome;
   let bestChain: EndingSummary['bestChain'] = null;
   for (const turn of history) {
-    if (turn === unpaid) continue;
     totalIncome += turn.totalIncome;
     const { productionIncome: amount, day, recipeId } = turn;
     if (amount > (bestChain?.amount ?? noIncome)) bestChain = { day, recipeId, amount };

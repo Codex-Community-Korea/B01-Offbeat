@@ -98,11 +98,11 @@ it('CONFIRM 뒤 설명만 바뀌어도 저장하고 앱 재시작과 재도전�
   const state: GameState = { ...sampleState, residentId: 'merchant',
     selection: { place: 'forest', entity: 'gold', property: 'multiply' } };
   const confirmed = reduce(state, { type: 'CONFIRM' }, v13).state;
-  saveDiscovered(confirmed.discoveredRecipes, store);
   expect(confirmed.discoveredRecipes[0].pendingDescription).toBe(true);
+  saveDiscovered(confirmed.discoveredRecipes, store);
   expect(loadDiscovered(store)).toEqual([{ id: 'golden_tree', description: '숲길을 따라 황금빛 가지가 고개를 숙였다.' }]);
   const filled = attachTurnText(confirmed, state.runId, state.day, {
-    rumorTitle: '', rumorText: '', residentDialogue: '', eventDescription: '숲에 황금 열매가 열렸다.', source: 'fallback',
+    rumorTitle: '나무', rumorText: '소문', residentDialogue: '대화', eventDescription: '숲에 황금 열매가 열렸다.', source: 'ai',
   });
   saveDiscovered(filled.discoveredRecipes, store);
   const restored = createGame(42, v13, 'restored', loadDiscovered(store));
@@ -121,6 +121,22 @@ it('앱 초기화 직후 첫 자동 저장이 기존 발견 목록과 설명을 
   const state = createGame(42, v13, 'mounted', app.loadDiscovered());
   app.saveDiscovered(state.discoveredRecipes);
   expect(JSON.parse(store.getItem(key)!)).toStrictEqual(entries);
+});
+
+it('v2 빈 설명은 복원 후 같은 조합을 확정해도 새 발견이나 이번 판의 설명으로 바뀌지 않는다', () => {
+  const prior = [{ id: 'golden_tree', description: '' }] as const;
+  const store = storage(JSON.stringify(prior));
+  const loaded = loadDiscovered(store);
+  const state = createGame(42, v13, 'loaded', loaded);
+  const confirmed = reduce({ ...state, phase: 'select', hand: sampleState.hand, residentId: 'merchant',
+    selection: { place: 'forest', entity: 'gold', property: 'multiply' } }, { type: 'CONFIRM' }, v13).state;
+  const updated = attachTurnText(confirmed, state.runId, state.day, {
+    rumorTitle: '나무', rumorText: '소문', residentDialogue: '대화', eventDescription: '올해의 열매', source: 'ai',
+  });
+  expect(updated.history[0].firstDiscovery).toBe(false);
+  expect(updated.activeRumors[0].description).toBe('올해의 열매');
+  saveDiscovered(updated.discoveredRecipes, store);
+  expect(loadDiscovered(store)).toStrictEqual(prior);
 });
 
 it('restores legacy notebook discoveries and prefers completed v2 descriptions', () => {

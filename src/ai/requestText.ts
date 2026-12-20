@@ -28,7 +28,7 @@ async function postText(url: string, request: Request): Promise<TextResponse | n
     if (!response.ok) return null
 
     const body: unknown = await response.json()
-    return isTextResponse(body, request.requestId) ? body : null
+    return !controller.signal.aborted && isTextResponse(body, request.requestId) ? body : null
   } catch {
     return null
   } finally {
