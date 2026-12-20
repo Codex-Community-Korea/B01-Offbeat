@@ -1,0 +1,129 @@
+.rum-table {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--grain), radial-gradient(ellipse, var(--ink), var(--desk) 85%);
+  background-blend-mode: soft-light;
+  outline: 1px solid var(--sepia);
+  outline-offset: -24px;
+}
+
+.rum-table h1 {
+  margin: 0;
+  color: var(--gold-light);
+  font: 700 46px var(--font-title);
+}
+
+.rum-title h1 {
+  font: 132px var(--font-date);
+  letter-spacing: 8px;
+}
+
+.rum-title p {
+  font: 32px var(--font-rumor);
+  margin: 0 0 56px;
+}
+
+.hand-row {
+  display: flex;
+  gap: 52px;
+  margin-top: 36px;
+}
+
+.hand-row fieldset {
+  display: flex;
+  gap: 18px;
+  border: 0;
+  border-top: 1px solid var(--sepia);
+  padding: 36px 0 0;
+}
+
+.hand-row legend {
+  margin: auto;
+  padding: 0 18px;
+  font: 600 22px var(--font-title);
+  color: var(--gold-light);
+}
+
+.rum-select .restart {
+  position: absolute;
+  top: 48px;
+  right: 54px;
+  padding: 10px 20px;
+  font-size: 16px;
+}
+
+.confirm:disabled {
+  cursor: not-allowed;
+  color: var(--paper-deep);
+  background: var(--ink);
+  border-color: var(--sepia);
+  box-shadow: none;
+}
+
+.settlement {
+  gap: 24px;
+}
+
+.settlement h1 {
+  font-size: 28px;
+}
+
+.rum-select .hand-row {
+  margin-top: 10px;
+}
+
+.resident-row {
+  display: flex;
+  gap: 88px;
+  min-height: 226px;
+}
+
+.resident-row .rum-resident small {
+  width: 174px;
+  font-size: 14px;
+  color: var(--paper-light);
+  text-wrap: balance;
+}
+
+.rum-table [role="status"] {
+  margin: 24px 0;
+  font: 28px var(--font-rumor);
+}
+
+.table-action {
+  background: var(--wax);
+  color: var(--paper-light);
+  font: 700 20px var(--font-title);
+  border: 1px solid var(--gold);
+  padding: 12px 42px;
+  box-shadow: var(--shadow-paper);
+  cursor: pointer;
+}
+
+.table-action:hover {
+  background: var(--terracotta);
+}
+
+.rum-table button:focus-visible {
+  outline: 3px solid var(--gold-light);
+  outline-offset: 6px;
+}
+.shop-row {
+  display: flex;
+  gap: 64px;
+  margin: 32px 0 16px;
+}
+
+.rum-market [role="status"] {
+  min-height: 1.5em;
+}
+
+.rum-select .notebook-open { position:absolute; top:48px; left:54px; padding:10px 20px; font-size:16px }
+.rum-select dialog { background:var(--desk); color:var(--paper-light); text-align:center; max-height:85vh }
+.rum-select dialog::backdrop { background:rgba(0,0,0,.65) }
+.day-info { color:var(--paper-light); font-size:18px; line-height:1.4 }
+.rum-select [role="status"] { margin:12px 0 }

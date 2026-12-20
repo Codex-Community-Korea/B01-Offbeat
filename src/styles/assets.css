@@ -1,0 +1,50 @@
+.asset-slot{display:grid;position:relative;place-items:center;width:100%;height:100%;font:600 14px/1.25 var(--font-title);color:var(--ink);text-align:center;isolation:isolate}
+.asset-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.asset-obj img{object-fit:contain;object-position:center bottom}
+.asset-obj>b{display:grid;place-items:center;background:var(--sage);color:var(--paper-light);height:100%;aspect-ratio:1;border-radius:50%;font-size:20px}
+.asset-note{position:relative;isolation:isolate;padding:6px 12px;white-space:nowrap}
+.asset-symbol{color:var(--sage)}
+.asset-symbol[data-category="1"]{color:var(--blue)}
+.asset-symbol[data-category="2"]{color:var(--terracotta)}
+.asset-symbol b{display:block;font:32px/1.15 var(--font-body)}
+.asset-map{background:var(--paper)}
+.asset-map b{position:absolute;transform:translate(-50%,-50%);left:50%;top:50%}
+.asset-map b:nth-child(1){left:18%;top:26%}
+.asset-map b:nth-child(2){left:77%;top:35%}
+.asset-map b:nth-child(4){left:58%;top:78%}
+.asset-map b:nth-child(5){left:90%;top:15%}
+.ru-art,.ru-portrait{overflow:hidden}
+.ru-art{grid-template-columns:100%;grid-template-rows:100%}
+.ru-speech [data-art]{position:relative}
+.ru-speech [data-art]>.asset-slot{position:absolute;top:3px;left:3px;width:90px;height:102px;overflow:hidden;border-radius:50%}
+:is(.rum-object,.ru-slip) [data-art]:has(.asset-obj){background:none;border:none}
+.rum-object [data-art] .asset-slot{margin:0}
+.asset-card img{object-fit:contain}
+
+/* 기존 아치·원·사각 테두리를 그대로 이미지 마스크로 사용한다. */
+.rum-card .ru-art {
+  padding: 0;
+  overflow: hidden;
+}
+.ru-art .asset-card,
+.ru-art .asset-card img {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+}
+.ru-art .asset-card img {
+  object-fit: cover;
+  object-position: var(--art-x, 50%) center;
+}
+
+/* 중심에서 벗어난 피사체만 보정한다. */
+.ru-art[data-art="card-forest"] { --art-x: 35%; }
+.ru-art[data-art="card-mine"] { --art-x: 82%; }
+.ru-art[data-art="card-market"] { --art-x: 58%; }
+.ru-art[data-art="card-tower"] { --art-x: 90%; }
+.ru-art[data-art="card-gold"] { --art-x: 42%; }
+.ru-art[data-art="card-monster"] { --art-x: 18%; }
+.ru-art[data-art="card-water"] { --art-x: 44%; }
+.ru-art[data-art="card-ancient_tree"] { --art-x: 56%; }
+.ru-art[data-art="card-greed"] { --art-x: 38%; }

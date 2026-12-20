@@ -16,6 +16,5 @@
 
 - [ ] **소문 응답 저장 연동** — 앱에서 `useRumorText`에 저장 콜백을 전달해 요청에 사용한 `runId`와 날짜를 `attachTurnText`로 넘긴다.
 - [ ] **수첩 저장 연동** — 앱 초기화 시 `loadDiscoveredRecipes()`를 `createGame`에 전달하고, 상태의 `discoveredRecipes`가 바뀌면 `saveDiscoveredRecipes()`를 호출한다.
-- [ ] **§9 단서 요청** — 단서 훅 연결 후 하루 한 번 호출, 대상 이름 노출·시간 초과 시 장소 문장 유지, 확정·재시작 후 지연 응답 무시를 검증한다.
 
 근거 문서: [기술 개발 명세서](기술_개발_명세서_수정본.Rmd) · [GDD](GDD.Rmd) · [밸런스 검증](밸런스_검증_수정본.Rmd)

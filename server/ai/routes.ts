@@ -1,14 +1,12 @@
 import { entities, getClueFallback, getRumorFallback, places, properties, reactions, special } from '../../src/ai/fallback.ts'
-import { isValidAiText } from '../../src/ai/textValidation.ts'
+import { isValidAiText, validateClueText } from '../../src/ai/textValidation.ts'
+import { cards as cardCatalog } from '../../src/shared/cards.ts'
 import { generateText, type TextFailure } from './openai.ts'
 import { reserveAiCall } from './rateLimit.ts'
 import { cluePrompt, rumorPrompt } from './prompts.ts'
 
 const MAX_BODY_BYTES = 2048
 const rumorLimits = { rumorTitle: 16, rumorText: 70, residentDialogue: 50, eventDescription: 60 } as const
-const propertyNames: Record<keyof typeof properties, string> = {
-  multiply: '증식', greed: '탐욕', duplicate: '복제', heal: '치유', curse: '저주',
-}
 
 type Route = 'rumor-text' | 'clue-text'
 type Input = Parameters<typeof getRumorFallback>[0]
@@ -72,21 +70,6 @@ function parseRumorText(output: unknown): RumorText | null {
   }
 }
 
-function parseClueText(output: unknown, place: string, entity: string): string | null {
-  if (!isObject(output) || !isValidAiText(output.clueText, 50)) return null
-  const clue = output.clueText.trim()
-  if (!clue.includes(place) || !/(?:대|더라)[.!?]?$/.test(clue) ||
-      /[.!?].+/.test(clue)) return null
-
-  // 장소 이름 자체에 대상이 포함되는 경우(우물 / 물)는 공개된 장소를 제외하고 검사한다.
-  const normalized = clue.normalize('NFKC').replace(/\s+/gu, '')
-  const withoutPlace = normalized.replaceAll(place, '')
-  const hiddenTerms = [...Object.values(propertyNames), ...Object.values(special).map(text => text.rumorTitle)]
-  if (withoutPlace.includes(entity) ||
-      hiddenTerms.some(term => normalized.includes(term.replace(/\s+/gu, '')))) return null
-  return clue
-}
-
 function json(body: object, status = 200, headers?: Record<string, string>) {
   return Response.json(body, { status, headers: { 'Cache-Control': 'no-store', ...headers } })
 }
@@ -145,7 +128,7 @@ async function generateRumor(data: Record<string, unknown> & { requestId: string
         day,
         place: places[cards.place],
         entity: entities[cards.entity],
-        property: propertyNames[cards.property],
+        property: cardCatalog[cards.property].name,
         title: recipeId === 'generic' ? null : fallback.rumorTitle,
         resident: { merchant: '상인', priest: '사제', child: '아이' }[residentId],
         todayResult,
@@ -177,7 +160,8 @@ async function generateClue(data: Record<string, unknown> & { requestId: string 
       fields: ['clueText'],
       maxOutputTokens: 120,
     })
-    const clueText = result.ok ? parseClueText(result.output, places[place], entities[entity]) : null
+    const clueText = result.ok && isObject(result.output)
+      ? validateClueText(result.output.clueText, place, entity) : null
     if (clueText) return json({ requestId, clueText, source: 'ai' })
     reportFallback('clue-text', requestId, result.ok ? { reason: 'invalid_response' } : result)
   }

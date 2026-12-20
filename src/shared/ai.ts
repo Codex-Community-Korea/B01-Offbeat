@@ -1,4 +1,4 @@
-import { cardIds } from './ids'
+import { cardIds } from './ids.ts'
 import type { CardCategory, EntityId, PlaceId, PropertyId, RecipeId, ResidentId } from './ids'
 import type { PersistentRecipeId, TurnText } from './types'
 
