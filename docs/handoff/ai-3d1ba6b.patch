@@ -1,0 +1,145 @@
+diff --git a/src/ai/requestText.ts b/src/ai/requestText.ts
+--- a/src/ai/requestText.ts
++++ b/src/ai/requestText.ts
+@@ -1,6 +1,6 @@
+ import { clueTextLimit, rumorTextLimits } from '../shared/ai'
+ import type { ClueTextRequest, ClueTextResponse, RumorTextRequest, RumorTextResponse } from '../shared/ai'
+-import { getClueFallback, getRumorFallback } from './fallback'
++import { entities, getClueFallback, getRumorFallback } from './fallback'
+ import { isValidAiText } from './textValidation'
+ 
+ const CLIENT_TIMEOUT_MS = 4000
+@@ -52,7 +52,8 @@
+ 
+ export async function requestClueText(request: ClueTextRequest): Promise<ClueTextResponse> {
+   const response = await postText('/api/clue-text', request)
+-  if (response && isValidAiText(response.clueText, clueTextLimit)) {
++  if (response && isValidAiText(response.clueText, clueTextLimit)
++    && !response.clueText.normalize('NFKC').includes(entities[request.entity])) {
+     return { requestId: request.requestId, clueText: response.clueText, source: response.source }
+   }
+ 
+diff --git a/server/ai/routes.ts b/server/ai/routes.ts
+--- a/server/ai/routes.ts
++++ b/server/ai/routes.ts
+@@ -1,10 +1,10 @@
+-import { entities, getClueFallback, getRumorFallback, places, properties, reactions, special } from '../../src/ai/fallback.ts'
++import { rumorRequestMaxBytes as MAX_BODY_BYTES, validateRumorTextRequest, type RumorTextRequest } from '../../src/shared/ai.ts'
++import { entities, getClueFallback, getRumorFallback, places, properties, special } from '../../src/ai/fallback.ts'
+ import { isValidAiText } from '../../src/ai/textValidation.ts'
+ import { generateText, type TextFailure } from './openai.ts'
+ import { reserveAiCall } from './rateLimit.ts'
+ import { cluePrompt, rumorPrompt } from './prompts.ts'
+ 
+-const MAX_BODY_BYTES = 2048
+ const rumorLimits = { rumorTitle: 16, rumorText: 70, residentDialogue: 50, eventDescription: 60 } as const
+ const propertyNames: Record<keyof typeof properties, string> = {
+   multiply: '증식', greed: '탐욕', duplicate: '복제', heal: '치유', curse: '저주',
+@@ -13,7 +13,6 @@
+ type Route = 'rumor-text' | 'clue-text'
+ type Input = Parameters<typeof getRumorFallback>[0]
+ type RumorText = Omit<ReturnType<typeof getRumorFallback>, 'source'>
+-type RecipeId = Input['recipeId']
+ 
+ function isObject(value: unknown): value is Record<string, unknown> {
+   return typeof value === 'object' && value !== null && !Array.isArray(value)
+@@ -21,10 +20,6 @@
+ 
+ function hasKey<T extends object>(value: unknown, options: T): value is Extract<keyof T, string> {
+   return typeof value === 'string' && Object.hasOwn(options, value)
+-}
+-
+-function isRecipeId(value: unknown): value is RecipeId {
+-  return value === 'generic' || hasKey(value, special)
+ }
+ 
+ function isRequestId(data: Record<string, unknown>, route: Route): data is Record<string, unknown> & {
+@@ -39,18 +34,9 @@
+ }
+ 
+ function parseRumor(data: Record<string, unknown>) {
+-  const { cards, recipeId, residentId, risk, todayResult, activeRecipeIds, effectSummary } = data
+-  if (!isObject(cards) || !hasKey(cards.place, places) ||
+-      !hasKey(cards.entity, entities) || !hasKey(cards.property, properties)) return null
+-  if (!isRecipeId(recipeId) || !hasKey(residentId, reactions)) return null
+-  if (typeof risk !== 'number' || !Number.isInteger(risk) || risk < 0 || risk > 100) return null
+-  if (!isObject(todayResult)) return null
++  if (validateRumorTextRequest(data).length) return null
++  const { cards, recipeId, residentId, risk, todayResult, activeRecipeIds, effectSummary } = data as unknown as RumorTextRequest
+   const { income, riskChange } = todayResult
+-  if (income !== 'low' && income !== 'normal' && income !== 'high') return null
+-  if (riskChange !== 'up' && riskChange !== 'same' && riskChange !== 'down') return null
+-  if (!Array.isArray(activeRecipeIds) || !activeRecipeIds.every(isRecipeId)) return null
+-  if (typeof effectSummary !== 'string') return null
+-
+   const fallbackInput: Input = {
+     cards: { place: cards.place, entity: cards.entity, property: cards.property },
+     recipeId, residentId, risk, todayResult: { income, riskChange },
+@@ -150,7 +136,7 @@
+         resident: { merchant: '상인', priest: '사제', child: '아이' }[residentId],
+         todayResult,
+         mood: risk >= 70 ? '주민들이 서로 의심하고 불안해한다' : '마을은 잔잔하다',
+-        existing: activeRecipeIds.flatMap(id => id === 'generic' ? [] : [special[id].rumorTitle]),
++        existing: activeRecipeIds.map(id => special[id].rumorTitle),
+         effectSummary,
+       },
+     })
+diff --git a/tests/ai/contract.test.ts b/tests/ai/contract.test.ts
+new file mode 100644
+--- /dev/null
++++ b/tests/ai/contract.test.ts
+@@ -0,0 +1,54 @@
++import { expect, it, vi } from 'vitest'
++import { handleAiRequest } from '../../server/ai/routes'
++import { validateRumorTextRequest } from '../../src/shared/ai'
++import { getClueFallback } from '../../src/ai/fallback'
++import { requestClueText } from '../../src/ai/requestText'
++
++const valid = {
++  runId: 'contract', day: 1, requestId: 'contract-d1',
++  cards: { place: 'forest', entity: 'gold', property: 'multiply' },
++  recipeId: 'golden_tree', residentId: 'merchant', activeRecipeIds: ['golden_tree'],
++  todayResult: { income: 'high', riskChange: 'up' }, risk: 10, effectSummary: '황금을 팔았다.',
++}
++const bytes = (input: unknown) => new TextEncoder().encode(JSON.stringify(input)).byteLength
++const exact = valid.effectSummary + 'a'.repeat(2048 - bytes(valid))
++
++it.each([
++  [true, {}], [true, { day: 7, requestId: 'contract-d7', risk: 100 }],
++  [true, { risk: 0, activeRecipeIds: [], recipeId: 'generic' }],
++  [false, { todayResult: undefined }], [false, { todayResult: { income: 'low', riskChange: 'bad' } }],
++  [false, { risk: 10.5 }], [false, { risk: -1 }], [false, { risk: 101 }],
++  [false, { day: 0, requestId: 'contract-d0' }], [false, { day: 8, requestId: 'contract-d8' }],
++  [false, { day: 1.5, requestId: 'contract-d1.5' }], [false, { effectSummary: '  ' }],
++  [false, { requestId: 'other-d1' }], [false, { runId: 'a b', requestId: 'a b-d1' }],
++  [false, { residentId: 'unknown' }], [false, { cards: { ...valid.cards, entity: 'tower' } }],
++  [false, { activeRecipeIds: ['tree_of_time'] }], [false, { activeRecipeIds: ['generic'] }],
++  [true, { effectSummary: exact }], [false, { effectSummary: exact + 'a' }],
++] as const)('공통 검사와 소문 라우트의 허용 여부가 같다 %#', async (accepted, patch) => {
++  const input = { ...valid, ...patch }
++  const response = await handleAiRequest(new Request('https://example.invalid/api/rumor-text', {
++    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input),
++  }), 'rumor-text')
++  expect(validateRumorTextRequest(input).length === 0).toBe(accepted)
++  expect(response.status).toBe(accepted ? 200 : bytes(input) > 2048 ? 413 : 400)
++})
++
++it('단서에 대상 이름이 노출되거나 시간이 초과되면 장소 문구만 반환한다', async () => {
++  const clue = { runId: 'contract', day: 1, requestId: 'contract-d1-clue', place: 'forest', entity: 'gold' } as const
++  const expected = { requestId: clue.requestId, clueText: getClueFallback('forest'), source: 'fallback' }
++  vi.useFakeTimers()
++  try {
++    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({
++      requestId: clue.requestId, source: 'ai', clueText: '숲에서 황금이 자라요.',
++    })).mockImplementationOnce((_, options) => new Promise((_, reject) => {
++      options.signal.addEventListener('abort', () => reject(new Error('timeout')))
++    })))
++    await expect(requestClueText(clue)).resolves.toEqual(expected)
++    const result = requestClueText(clue)
++    await vi.advanceTimersByTimeAsync(4000)
++    await expect(result).resolves.toEqual(expected)
++  } finally {
++    vi.useRealTimers()
++    vi.unstubAllGlobals()
++  }
++})

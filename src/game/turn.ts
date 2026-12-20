@@ -1,3 +1,4 @@
+import { discoveryFallback } from './turnText';
 import { wrongPhase } from './devWarn';
 import {
   cards, residents, type BalanceConfig, type EntityId, type GameState, type PersistentRecipeId,
@@ -131,12 +132,13 @@ export function computeTurn(
   const growth = collapsed
     ? { activeRumors, growthEvents: [] }
     : feedMonsters(activeRumors, counts.golden_tree >= counts.gold_eater, state.day, config);
-  const discoveredRecipes = recipeId !== 'generic' && !state.discoveredRecipes.some(r => r.id === recipeId)
-    ? [...state.discoveredRecipes, { id: recipeId, description: '' }]
+  const firstDiscovery = recipeId !== 'generic' && !state.discoveredRecipes.some(r => r.id === recipeId);
+  const discoveredRecipes = firstDiscovery
+    ? [...state.discoveredRecipes, { id: recipeId, description: discoveryFallback(recipeId, selected, riskAfter) }]
     : state.discoveredRecipes;
   return {
     result: {
-      ...placement, ...sales, cards: selected, day: state.day, residentId, residentOutcome,
+      ...placement, ...sales, firstDiscovery, cards: selected, day: state.day, residentId, residentOutcome,
       instantIncome, residentBonus, totalIncome, riskBefore: state.risk, riskDelta, riskAfter, riskBreakdown,
       goldBefore: state.gold, goldAfterIncome, fee: getFee(state, config), growthEvents: growth.growthEvents,
     },

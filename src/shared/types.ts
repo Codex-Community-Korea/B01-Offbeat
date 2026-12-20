@@ -45,6 +45,7 @@ export interface ActiveRumor {
 export interface TurnText { rumorTitle: string; rumorText: string; residentDialogue: string; eventDescription: string; source: 'ai' | 'fallback' }
 
 export interface TurnResult {
+  firstDiscovery?: boolean; // true인 날의 응답만 수첩의 빈 설명을 채운다. 과거 기록의 누락은 출처 미상이다.
   cards: { place: CardId; entity: CardId; property: CardId };
   day: number; recipeId: RecipeId; genericReason: null | 'not_recipe' | 'limit' | 'banned_place';
   residentId: ResidentId;

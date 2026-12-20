@@ -110,7 +110,7 @@ it('시장 제한은 정산 이력으로 보관을 막고 다음 날 추첨에�
 it('한도 초과로 일반 처리된 소문은 발견 기록에 추가하지 않는다', () => {
   const well: GameState = { ...selected, selection: { place: 'well', entity: 'water', property: 'heal' } };
   const first = confirmTurn(well, v13);
-  expect(first.discoveredRecipes).toEqual([{ id: 'sacred_well', description: '' }]);
+  expect(first.discoveredRecipes).toEqual([{ id: 'sacred_well', description: expect.stringMatching(/\S/) }]);
   const over = confirmTurn({ ...well, activeRumors: first.activeRumors }, v13);
   expect(over.history.at(-1)?.genericReason).toBe('limit');
   expect(over.discoveredRecipes).toEqual([]);

@@ -1,8 +1,8 @@
-import { buildEffectSummary } from './effectSummary';
-import { startDay } from './fees';
-import { cardIds, specialRecipeIds, type CardCategory, type PlaceId, type EntityId, type PropertyId, type SpecialRecipeId } from './ids';
-import { emptyRumorCounts } from './recipes';
-import { residents } from './residents';
+import { describeTurnEffects } from './effectSummary.ts';
+import { startDay } from './fees.ts';
+import { cardIds, specialRecipeIds, type CardCategory, type PlaceId, type EntityId, type PropertyId, type SpecialRecipeId } from './ids.ts';
+import { emptyRumorCounts } from './recipes.ts';
+import { residents } from './residents.ts';
 import type { GameState, PersistentRecipeId, TurnResult, TurnText } from './types';
 
 export const rumorTextLimits = {
@@ -50,16 +50,23 @@ function turnId(runId: string, day: number): string {
 }
 
 export function buildRumorTextRequest(state: GameState, result: TurnResult): RumorTextRequest {
-  const { runId } = state;
+  const request = requestFromTurn(state.runId, result, state.activeRumors);
+  if (!request) throw new Error('Invalid turn cards');
+  return request;
+}
+
+export function requestFromTurn(
+  runId: string, result: TurnResult, activeRumors: GameState['activeRumors'],
+): RumorTextRequest | null {
   const { day, cards, recipeId, residentId, riskAfter } = result;
   const { place, entity, property } = cards;
-  if (!isCardId("place", place) || !isCardId("entity", entity) || !isCardId("property", property)) throw new Error("Invalid turn cards");
+  if (!isCardId("place", place) || !isCardId("entity", entity) || !isCardId("property", property)) return null;
   return {
     runId, day, requestId: turnId(runId, day),
     cards: { place, entity, property }, todayResult: getTodayResult(result),
     recipeId, residentId, risk: riskAfter,
-    activeRecipeIds: [...new Set(state.activeRumors.map(rumor => rumor.recipeId))],
-    effectSummary: buildEffectSummary(recipeId, cards),
+    activeRecipeIds: [...new Set(activeRumors.map(rumor => rumor.recipeId))],
+    effectSummary: describeTurnEffects(result),
   };
 }
 
@@ -86,8 +93,8 @@ export function validateRumorTextRequest(req: unknown): string[] {
   } catch {
     return ['요청을 JSON으로 직렬화할 수 없습니다'];
   }
-  const { runId, day, requestId, cards, recipeId, residentId, risk, activeRecipeIds, effectSummary } = req;
-  if (typeof runId !== 'string' || !runId.trim()) errors.push('runId가 필요합니다');
+  const { runId, day, requestId, cards, recipeId, residentId, risk, activeRecipeIds, effectSummary, todayResult } = req;
+  if (typeof runId !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(runId)) errors.push('runId 형식이 잘못되었습니다');
   if (typeof day !== 'number' || !Number.isInteger(day) || day < startDay || day > lastDay) {
     errors.push('day가 허용 범위를 벗어났습니다');
   }
@@ -105,8 +112,13 @@ export function validateRumorTextRequest(req: unknown): string[] {
   if (typeof residentId !== 'string' || !Object.hasOwn(residents, residentId)) {
     errors.push('허용되지 않은 residentId입니다');
   }
-  if (typeof risk !== 'number' || !Number.isFinite(risk) || risk < minRisk || risk > maxRisk) {
+  if (typeof risk !== 'number' || !Number.isInteger(risk) || risk < minRisk || risk > maxRisk) {
     errors.push('risk가 허용 범위를 벗어났습니다');
+  }
+  if (!isRecord(todayResult)
+    || !['low', 'normal', 'high'].some(value => value === todayResult.income)
+    || !['down', 'same', 'up'].some(value => value === todayResult.riskChange)) {
+    errors.push('todayResult의 수익 등급과 위험 변화가 필요합니다');
   }
   if (!Array.isArray(activeRecipeIds) || activeRecipeIds.some(id =>
     typeof id !== 'string' || !Object.hasOwn(emptyRumorCounts, id))) {

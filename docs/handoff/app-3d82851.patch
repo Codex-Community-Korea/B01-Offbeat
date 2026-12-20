@@ -1,0 +1,203 @@
+diff --git a/src/game/runId.ts b/src/game/runId.ts
+deleted file mode 100644
+--- a/src/game/runId.ts
++++ /dev/null
+@@ -1,4 +0,0 @@
+-// 앱에서만 호출하고 생성한 값을 createGame 또는 RESTART로 전달한다.
+-export function makeRunId(): string {
+-  return globalThis.crypto.randomUUID();
+-}
+diff --git a/src/app/runId.ts b/src/app/runId.ts
+new file mode 100644
+--- /dev/null
++++ b/src/app/runId.ts
+@@ -0,0 +1,4 @@
++// 앱에서만 호출하고 생성한 값을 createGame 또는 RESTART로 전달한다.
++export function makeRunId(): string {
++  return globalThis.crypto.randomUUID();
++}
+diff --git a/src/app/gameStore.ts b/src/app/gameStore.ts
+--- a/src/app/gameStore.ts
++++ b/src/app/gameStore.ts
+@@ -1,8 +1,11 @@
+-import { useEffect, useReducer } from 'react'
++import { useCallback, useEffect, useReducer } from 'react'
+ import { attachTurnText, createGame, reduce } from '../game'
+-import { makeRunId } from '../game/runId'
++import { loadDiscovered, saveDiscovered } from '../game/persistence'
++import { makeRunId } from './runId'
+ import { defaultConfig, type GameEvent, type GameState, type TurnText } from '../shared'
+ import { useRumorText } from '../ai/useRumorText'
++
++const animationMs = 800
+ 
+ export function newRun() {
+   return { runId: makeRunId(), seed: crypto.getRandomValues(new Uint32Array(1))[0] }
+@@ -12,22 +15,37 @@
+ 
+ export function gameReducer(state: GameState, event: Action) {
+   if (event.type === 'TEXT') {
+-    if (state.phase !== 'resolving' || state.runId !== event.runId || state.day !== event.day) return state
+-    const saved = attachTurnText(state, event.runId, event.day, event.text)
+-    return reduce(saved, { type: 'RESOLVE_DONE' }, defaultConfig).state
++    // useRumorText verifies the original requestId before delivering this action.
++    return attachTurnText(state, event.runId, event.day, event.text)
+   }
+   return reduce(state, event, defaultConfig).state
+ }
+ 
++function begin(state: GameState) {
++  return { state, startDiscovered: state.discoveredRecipes.map(entry => entry.id) }
++}
++
++export function appReducer(current: ReturnType<typeof begin>, event: Action) {
++  const state = gameReducer(current.state, event)
++  if (state === current.state) return current
++  return event.type === 'RESTART' ? begin(state) : { ...current, state }
++}
++
+ export function useGameStore() {
+-  const [state, dispatch] = useReducer(gameReducer, undefined, () => {
++  const [{ state, startDiscovered }, dispatch] = useReducer(appReducer, undefined, () => {
+     const { seed, runId } = newRun()
+-    return createGame(seed, defaultConfig, runId)
++    return begin(createGame(seed, defaultConfig, runId, loadDiscovered()))
+   })
+-  const text = useRumorText(state)
+-  const { phase, runId, day } = state
++  const onResolved = useCallback((runId: string, day: number, text: TurnText) => {
++    dispatch({ type: 'TEXT', runId, day, text })
++  }, [])
++  const displayText = useRumorText(state, onResolved)
++  const { phase, runId, day, discoveredRecipes } = state
++  useEffect(() => saveDiscovered(discoveredRecipes), [discoveredRecipes])
+   useEffect(() => {
+-    if (phase === 'resolving' && text) dispatch({ type: 'TEXT', runId, day, text })
+-  }, [phase, runId, day, text])
+-  return [state, dispatch] as const
++    if (phase !== 'resolving') return
++    const timer = setTimeout(() => dispatch({ type: 'RESOLVE_DONE' }), animationMs)
++    return () => clearTimeout(timer)
++  }, [phase, runId, day])
++  return [state, dispatch, startDiscovered, displayText] as const
+ }
+diff --git a/src/app/gameViews.ts b/src/app/gameViews.ts
+--- a/src/app/gameViews.ts
++++ b/src/app/gameViews.ts
+@@ -1,5 +1,5 @@
+-import { getHandView, getResidentViews, previewTurn, type Clue } from '../game'
+-import { cards, defaultConfig, recipes, residents, specialRecipeIds, type GameState } from '../shared'
++import { getHandView, getResidentViews, getClue, type Clue } from '../game'
++import { cards, defaultConfig, residents, type GameState } from '../shared'
+ 
+ export function selectProps(state: GameState) {
+   const hand = getHandView(state).map(({ id, state: status }) => ({
+@@ -12,19 +12,6 @@
+   return { hand, residents: people }
+ }
+ 
+-// The current engine's getClue is a stub. Validate candidates with the engine.
+ export function dailyClue(state: GameState): Clue | null {
+-  if (state.phase !== 'select') return null
+-  let known: Clue | null = null
+-  for (const recipeId of specialRecipeIds) {
+-    const [place, entity, property] = recipes[recipeId].cards
+-    const selection = { place, entity, property }
+-    if (!Object.values(selection).every(id => state.hand.includes(id))) continue
+-    const preview = previewTurn({ ...state, selection, residentId: 'merchant' }, defaultConfig)
+-    if (preview?.recipeId !== recipeId) continue
+-    const clue = { recipeId, ...selection }
+-    if (!state.discoveredRecipes.some(entry => entry.id === recipeId)) return clue
+-    known ??= clue
+-  }
+-  return known
++  return getClue(state, defaultConfig)
+ }
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -4,15 +4,16 @@
+ import { ShopScreen } from '../ui/screens/ShopScreen'
+ import { TitleScreen } from '../ui/screens/TitleScreen'
+ import { newRun, useGameStore } from './gameStore'
+-import { getKeepView, getShopView, previewTurn } from '../game'
++import { buildEndingSummary, getKeepView, getShopView, previewTurn } from '../game'
+ import { defaultConfig as config, cards, upgrades } from '../shared'
+ import { useClueText } from '../ai/useClueText'
+ import { dailyClue, selectProps } from './gameViews'
+ import RumorNotebook from '../ui/components/RumorNotebook'
++import { recipes as names } from '../ui/components/labels'
+ import { useRef } from 'react'
+ 
+ export function App() {
+-  const [state, dispatch] = useGameStore()
++  const [state, dispatch, startDiscovered, displayText] = useGameStore()
+ 
+   const book = useRef<HTMLDialogElement>(null)
+   const clue = useClueText(state, dailyClue(state))?.clueText ?? ''
+@@ -33,7 +34,7 @@
+       return (
+         <main className="rum-table settlement">
+           <h1>{Object.values(result.cards).map(id => cards[id].name).join(' · ')}</h1>
+-          <SettlementSheet result={result} text={state.turnTexts[state.day]} />
++          <SettlementSheet result={result} text={displayText ?? undefined} />
+           <button className="table-action" type="button" onClick={() => dispatch({ type: skip ? 'SKIP_SHOP' : 'OPEN_SHOP' })}>
+             {state.risk >= config.collapseRisk ? '결과 보기' : skip ? '납부로' : '상점으로'}
+           </button>
+@@ -76,16 +77,25 @@
+           </button>
+         </main>
+       )
+-    case 'ending':
++    case 'ending': {
++      const summary = buildEndingSummary(state, startDiscovered)
++      if (!summary) return null
++      const best = summary.bestChain
+       return (
+-        <main className="rum-table">
+-          <h1>{state.ending === 'success' ? '마을에서 탈출했습니다' : state.ending === 'collapse' ? '마을이 무너졌습니다' : '납부액이 부족합니다'}</h1>
+-          <p>{state.day}일차 · 남은 골드 {state.gold.toLocaleString('ko-KR')} G</p>
++        <main className="rum-table" style={{ overflowY: 'auto' }}>
++          <h1>{summary.headline}</h1>
++          <p>{summary.daysPlayed}일차 · 남은 골드 {summary.finalGold.toLocaleString('ko-KR')} G · 총수익 {summary.totalIncome.toLocaleString('ko-KR')} G</p>
++          <p>최고 연쇄 {best ? `${best.day}일차 · ${names[best.recipeId]} · ${best.amount} G` : '없음'}</p>
++          <p>새로 발견한 소문 {summary.newlyDiscovered.map(id => names[id]).join(', ') || '없음'}</p>
++          <p>{summary.villageChanges.join(' ')}</p>
++          <ol>{summary.rumors.map(({ day, recipeId, cards: chosen }) =>
++            <li key={day}>{names[recipeId]} · {Object.values(chosen).map(id => cards[id].name).join(' · ')}</li>)}</ol>
+           <button className="table-action" type="button" onClick={() => dispatch({ type: 'RESTART', ...newRun() })}>
+             시작 화면으로
+           </button>
+         </main>
+       )
++    }
+     case 'select':
+       return (
+         <SelectScreen
+diff --git a/tests/initialization.test.ts b/tests/initialization.test.ts
+--- a/tests/initialization.test.ts
++++ b/tests/initialization.test.ts
+@@ -1,6 +1,6 @@
+ import { expect, it } from 'vitest';
+ import { createGame, createRng } from './helpers/runWithInvariants';
+-import { makeRunId } from '../src/game/runId';
++import { makeRunId } from '../src/app/runId';
+ import { v13, type GameState } from '../src/shared';
+ 
+ it('createGame은 전달받은 설정과 발견 기록으로 §4 필드 전체를 초기화한다', () => {
+diff --git a/tests/appEngine.test.ts b/tests/appEngine.test.ts
+--- a/tests/appEngine.test.ts
++++ b/tests/appEngine.test.ts
+@@ -25,8 +25,11 @@
+     const text = getRumorFallback(request)
+     const action = { type: 'TEXT', day: state.day, runId: state.runId, text } as const
+     expect(gameReducer(state, { ...action, runId: 'old' })).toBe(state)
++    state = gameReducer(state, { type: 'RESOLVE_DONE' })
++    expect(state.phase).toBe('settlement')
++    const beforeText = state
+     state = gameReducer(state, action)
+-    expect(state.phase).toBe('settlement')
++    expect(state).toMatchObject({ phase: 'settlement', gold: beforeText.gold, risk: beforeText.risk, history: beforeText.history })
+     expect(state.turnTexts[i+1]).toEqual(text)
+     if (i === 6) state = gameReducer(state, { type: 'SKIP_SHOP' })
+     else {

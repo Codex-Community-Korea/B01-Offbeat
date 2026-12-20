@@ -1,4 +1,5 @@
-import { defaultConfig, residents } from '../shared';
+import { countRumors } from './rumors';
+import { defaultConfig, residents, specialRecipeIds } from '../shared';
 import { selectResident } from './selection';
 import { keepableCards } from './payment';
 import type {
@@ -54,11 +55,29 @@ export function getKeepView(state: GameState, config: BalanceConfig = defaultCon
   return { cards: keepableCards(state, config), keptId: state.storedCard };
 }
 
-// 이예주의 notebook.ts 구현이 준비되면 교체한다.
+// 이전 손패 전용 호출에는 마을 상태가 없어 수량과 금지 장소는 상태 호출에서만 검사한다.
 export function getClue(
-  ..._args: [state: GameState] | [hand: CardId[], discovered: GameState['discoveredRecipes']]
+  ...args: [state: GameState, config?: BalanceConfig] | [hand: CardId[], discovered: GameState['discoveredRecipes']]
 ): Clue | null {
-  return null;
+  const [input, options] = args;
+  const state = Array.isArray(input) ? undefined : input;
+  if (state && state.phase !== 'select') return null;
+  const hand = Array.isArray(input) ? input : input.hand;
+  const config = options && !Array.isArray(options) ? options : defaultConfig;
+  const discovered = Array.isArray(options) ? options : state?.discoveredRecipes ?? [];
+  const counts = countRumors(state?.activeRumors ?? []);
+  let known: Clue | null = null;
+  for (const recipeId of specialRecipeIds) {
+    const { cards } = config.recipes[recipeId];
+    const [place, entity, property] = cards;
+    if (place === state?.bannedPlaceToday || !cards.every(id => hand.includes(id))) continue;
+    if (recipeId !== 'tree_of_time' && recipeId !== 'cursed_market'
+      && counts[recipeId] >= config.recipes[recipeId].maxQuantity) continue;
+    const clue = { recipeId, place, entity, property };
+    if (!discovered.some(entry => entry.id === recipeId)) return clue;
+    known ??= clue;
+  }
+  return known;
 }
 
 export { confirmTurn, computeTurn, getFee } from './turn';

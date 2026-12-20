@@ -18,8 +18,8 @@
 
 | 담당 | 주 업무 | 당일 산출물 (17:00 기준) |
 | --- | --- | --- |
-| 이예주 — AI | OpenAI API 연동 서버, 소문 문장·주민 대사·단서 수수께끼 프롬프트, 검증·타임아웃·폴백, UI와 AI 연결 훅. 소문 수첩 · 오늘의 단서 로직(내부 순수 함수). 기본 컴포넌트 5종(Button · Panel · Modal · Hud · RiskBar)과 ?gallery 화면 | server/ (POST /api/rumor-text, POST /api/clue-text), 폴백 문장 표, useRumorText · useClueText 훅, src/game/notebook.ts, 기본 컴포넌트 5종 · ?gallery, AI 검증 · 수첩 · 단서 테스트 |
-| 김수민 — 게임 로직 | shared 타입·설정, game 순수 모듈(추첨 · 미리보기 · 정산 · 상점 · 납부 · 승패 · 엔딩 요약), 발견 기록 저장, 정산 · 상점 · 추첨 자동 테스트 | src/shared/, src/game/, 기준 경로 테스트 통과, AGENTS.md |
+| 이예주 — AI | OpenAI API 연동 서버, 소문 문장·주민 대사·단서 수수께끼 프롬프트, 검증·타임아웃·폴백, UI와 AI 연결 훅. 소문·단서 문장과 폴백 처리. 기본 컴포넌트 5종(Button · Panel · Modal · Hud · RiskBar)과 ?gallery 화면 | server/ (POST /api/rumor-text, POST /api/clue-text), 폴백 문장 표, useRumorText · useClueText 훅, 기본 컴포넌트 5종 · ?gallery, AI 검증 · 수첩 · 단서 테스트 |
+| 김수민 — 게임 로직 | shared 타입·설정, 단서 선택, game 순수 모듈(추첨 · 미리보기 · 정산 · 상점 · 납부 · 승패 · 엔딩 요약), 발견 기록 저장, 정산 · 상점 · 추첨 자동 테스트 | src/shared/, src/game/, 기준 경로 테스트 통과, AGENTS.md |
 | 한주원 — 디자인 · 프론트(시각) | 아트 디렉션, 이미지 에셋, 디자인 토큰, 에셋이 필요한 컴포넌트 7종(Card · ResidentCard · MapObject · ShopItem · SettlementSheet · KeepPanel · RumorNotebook, 입력은 props, 상태 없음), 지도 슬롯 좌표, 시각 효과, 디자인 검수 | src/ui/components/ (에셋 의존 7종), tokens.css, public/assets/, src/assets/manifest.ts, src/data/mapSlots.ts |
 | 조여언 — 프론트(기능) | 앱 셸, phase별 화면 전환, 상태 저장소와 이벤트 연결, 카드·주민 선택, 확정·상점·납부 흐름, 지도에 오브젝트 그리기(데이터 → 컴포넌트), 최종 통합 | src/app/, src/ui/screens/, 상태 저장소, 통합 빌드 |
 | 공동 | 플레이 테스트, 밸런스, 버그 수정, 지원, 발표·제출 | — |
@@ -57,7 +57,7 @@
 | assets | public/assets/, src/assets/manifest.ts, src/data/mapSlots.ts | 한주원 | 이미지 파일, 키 → 경로 매핑, 이미지가 없을 때 대체 표시 |
 | server | server/ | 이예주 | AI 라우트, 검증, 타임아웃, 폴백 |
 | ai hook | src/ai/useRumorText.ts, src/ai/useClueText.ts | 이예주 | 요청, requestId 비교, 로딩·폴백 상태 |
-| notebook | src/game/notebook.ts | 이예주 | 오늘의 단서 정답 조합을 고른다. 수수께끼 문장은 src/ai/useClueText가 /api/clue-text로 받아 온다. |
+| 단서 선택 | src/game/index.ts | 김수민 | getClue가 조합을 선택한다. AI 훅은 문장 생성만 담당한다. |
 | ending | src/game/endingSummary.ts | 김수민 | 담당 변경 합의에 따라 buildEndingSummary로 고정 템플릿 요약을 생성한다. |
 | persistence | src/game/persistence.ts | 김수민 | 발견 기록 저장·복원과 저장소 실패 시 세션 메모리 처리를 담당한다. |
 
@@ -130,6 +130,7 @@ type Phase = 'title' | 'tutorial' | 'select' | 'resolving' | 'settlement' | 'sho
  interface TurnText { rumorTitle: string; rumorText: string; residentDialogue: string; eventDescription: string; source: 'ai' | 'fallback' }
 
  interface TurnResult {
+   firstDiscovery?: boolean;   // 합의 확장. 누락은 출처 미상
    day: number; recipeId: RecipeId; genericReason: null | 'not_recipe' | 'limit' | 'banned_place';
    residentId: ResidentId;
    residentOutcome: 'merchant' | 'priest' | 'child_gold' | 'child_risk';
@@ -173,6 +174,13 @@ interface TurnResult {
 }
 ```
 
+### 담당자 합의에 따른 연동 기준
+
+- 조여언은 src/app/runId.ts에서 makeRunId를 호출하고 게임에는 runId와 seed를 전달한다. 앱 초기화 시 loadDiscovered로 복원하고 발견 목록 또는 설명이 바뀔 때 saveDiscovered로 저장한다.
+- 저장 키 rumor.discovered.v2와 배열 형식은 유지한다. 최초 발견을 확정한 날만 TurnResult.firstDiscovery가 true다. CONFIRM 시 정산 후 위험도를 반영한 폴백 설명을 즉시 수첩에 기록한다. 같은 실행의 최초 발견 턴에서 온 유효한 AI 응답만 해당 폴백을 한 번 교체한다. 이월 항목, 출처 미상 기록과 확정된 설명은 그대로 둔다.
+- 각 판 시작 시 발견 ID 목록을 따로 보관한다. 엔딩 화면은 buildEndingSummary(state, startDiscovered)로 계산하며 재도전 시 시작 목록을 다시 잡는다.
+- 김수민의 getClue(state, config)에서만 단서를 선택한다. 현재 손패, 금지 장소, 수량 한도를 반영해 미발견 우선, 동률은 §3 순서로 고른다. 이예주의 훅은 후보가 있을 때만 같은 실행·일차에 최대 한 번 요청한다. 시간 초과나 대상 이름 노출 시 장소 문구를 유지하며 확정·재시작 이후 단서 응답을 버린다.
+
 ## 5. 상태 전이 및 이벤트 계약
 
 S2 승인 사항으로 튜토리얼은 UI 오버레이에서 처리한다. Phase 타입의 tutorial은 유지한다. 선택된 주민을 다시 누르면 선택이 해제된다.
@@ -207,7 +215,7 @@ title ─START→ select ─CONFIRM→ resolving → settlement
 
 ●  이중 방어이므로 연타해도 중복 차감·수익이 생기지 않습니다.
 
-●       단서 요청도 같은 날 clueStatus가 loading이 아니면 다시 부르지 않습니다(재렌더링 방어).
+●       단서 요청은 같은 실행·날짜의 requestId로 중복을 막습니다. loading 중 재렌더링도 포함합니다.
 
 ### v1.3 계약 확장 — GameEvent
 
@@ -256,12 +264,17 @@ POST /api/rumor-text
 
 ```text
 요청 {
-   "runId": "r_8f2", "day": 3, "requestId": "r_8f2-d3",
-   "cards": { "place": "mine", "entity": "gem", "property": "duplicate" },
-   "recipeId": "infinite_crystal", "residentId": "priest", "risk": 42,   // 정산 후 예상 위험도(정산 전 18 → 후 42)
-   "activeRecipeIds": ["golden_tree", "gold_eater", "infinite_crystal"],
-   "effectSummary": "보석의 값이 크게 뛰지만 마을의 불안이 매일 커진다"
- }
+  "runId": "r_8f2",
+  "day": 3,
+  "requestId": "r_8f2-d3",
+  "cards": { "place": "mine", "entity": "gem", "property": "duplicate" },
+  "recipeId": "infinite_crystal",
+  "residentId": "merchant",
+  "risk": 42,
+  "todayResult": { "income": "high", "riskChange": "up" },
+  "activeRecipeIds": ["golden_tree", "gold_eater", "infinite_crystal"],
+  "effectSummary": "괴물이 황금을 먹고 만든 보석을 팔았다. 주민의 도움으로 수익이 늘었다. 마을의 불안이 커졌다."
+}
  응답 {
    "requestId": "r_8f2-d3",
    "rumorTitle": "≤ 16자",
@@ -282,7 +295,9 @@ POST /api/rumor-text
 
 ●  엔딩 요약: 최종 수익 · 만든 소문 조합 · 마을의 변화는 game이 history로 만든 고정 템플릿 문자열로 먼저 구현합니다. AI가 쓰는 엔딩 요약은 시간이 남을 때만 추가하며(GDD V1.2의 선택 항목) 같은 검증 · 폴백 규칙을 씁니다.
 
-●  서버 검증: ID가 허용 목록에 있는지, day는 1\~7, risk는 0\~100, 요청 크기 ≤ 2KB.
+●  소문 요청은 공통 buildRumorTextRequest(state, result)로 생성한다. runId는 영문 대소문자·숫자·밑줄·하이픈으로 구성된 1~80자이며 requestId는 `{runId}-d{day}`다. day는 1~7, risk는 정산 후 riskAfter인 0~100 정수다. 카드 유형·조합·주민 ID를 확인하고 activeRecipeIds에는 정산 직후의 지속 소문 ID만 중복 없이 담는다. effectSummary는 실제 정산에 근거한 비어 있지 않은 문장이다. UTF-8 요청 본문은 최대 2,048바이트다.
+
+●  todayResult는 필수다. income은 low·normal·high, riskChange는 down·same·up 중 하나다. 수익이 없거나 납부액 미만이면 low, 납부액의 두 배 이상이면 high, 그 외에는 normal이다. 위험 변화는 riskBefore와 riskAfter를 비교한다. 이 분류는 문장 생성에만 쓴다.
 
 ●  키 관리: OpenAI 키는 서버 환경변수로만 둡니다. 클라이언트로 보내지 않습니다.
 
@@ -290,7 +305,7 @@ POST /api/rumor-text
 
 ●  폴백 문장 표(이예주 담당): 특수 6종 + 일반 템플릿("{장소}의 {대상}이(가) {속성 서술}…") + 주민 3명 대사.
 
-●  표시 조건: UI는 응답의 requestId와 runId가 현재 확정과 같을 때만 보여줍니다. AI 실패는 진행을 막지 않습니다.
+●  요청 당시 runId와 day로 requestId를 대조한다. 소문은 AI와 무관하게 1초 안에 정산 화면으로 전환한다. 늦은 유효 응답은 해당 실행의 확정된 원래 일차에만 기록하며 화면 단계·수익·위험·이력은 바꾸지 않는다. 재시작 전 응답은 무시한다. 단서는 현재 실행·날짜의 select에서만 표시한다.
 
 ●  모델은 gpt-5.4-mini(reasoning_effort none, Structured Outputs)로 정했습니다(12/19 사전 테스트: 32회 중 31회 통과, 90% 응답 1.8초). SDK 버전은 당일 정합니다.
 
@@ -325,5 +340,5 @@ POST /api/rumor-text
 - 전날 보관 카드는 상점까지 유지하고 GO_KEEP 또는 SKIP_SHOP으로 보관 단계에 들어갈 때 초기화한다. 재보관과 미보관이 가능하다. 마지막 확정 소문이 cursed_market이면 market은 보관할 수 없다. PAY는 다음 날 추첨 직후 장소 금지를 해제한다.
 - 마지막 날 기본 설정에서는 SKIP_SHOP으로 payment로 이동한다. 생략 플래그가 꺼져 있어도 구매와 보관은 금지한다. 망각을 허용하는 실험 근거가 없다.
 - S6·S9 공개 계약에서 canBuy는 boolean을 유지한다. getShopView는 공통 상품 판정으로 상태와 구매 불가 사유를 제공한다. 메아리 게임당 한도 도달과 망각 대상 부재는 sold로 표시한다. 망각은 대상 선택 전에도 상품을 표시할 수 있다. canBuy는 지정한 활성 소문 ID까지 확인하고 buy는 실행 시 같은 판정으로 대상을 최종 검증한다.
-- getKeepView(state)는 기본 설정을 사용한다. 실험용 config를 전달하는 호출도 유지한다. getClue(state)와 기존 getClue(hand, discovered)는 이예주 구현 연결 전까지 null을 반환한다.
-- 재도전은 발견 기록만 이월한다. attachTurnText는 runId를 검사하고 최초 발견일의 빈 설명만 채운다. 단서 구현과 notebook.ts는 이예주와 협의 전까지 변경하지 않는다.
+- getKeepView(state)는 기본 설정을 사용한다. 실험용 config를 전달하는 호출도 유지한다. 단서는 getClue(state, config)를 사용한다. 기존 손패 전용 호출은 호환용이다.
+- 재도전은 발견 기록만 이월한다. attachTurnText는 runId와 확정 일차를 검사하고 firstDiscovery가 true인 날의 수첩 폴백만 AI 설명으로 교체한다.
