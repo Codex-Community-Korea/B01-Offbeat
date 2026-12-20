@@ -49,6 +49,19 @@ function preloadMusic() {
   } catch { /* Use the live context on browsers without offline decoding. */ }
 }
 
+// Equal-power envelopes avoid a dip halfway between unrelated tracks.
+// Short linear segments let a new transition interrupt an unfinished fade.
+function fade(param: AudioParam, now: number, duration: number, incoming: boolean) {
+  const start = incoming ? 0 : param.value
+  param.cancelScheduledValues(now)
+  param.setValueAtTime(start, now)
+  for (let i = 1; i <= 24; i++) {
+    const t = i / 24
+    const level = incoming ? Math.sin(t * Math.PI / 2) : start * Math.cos(t * Math.PI / 2)
+    param.linearRampToValueAtTime(level, now + t * duration)
+  }
+}
+
 function createMusic() {
   const context = new AudioContext()
   const master = context.createGain()
@@ -60,10 +73,7 @@ function createMusic() {
     if (!current) return
     const { source, gain } = current
     const now = context.currentTime
-    const level = gain.gain.value
-    gain.gain.cancelScheduledValues(now)
-    gain.gain.setValueAtTime(level, now)
-    gain.gain.linearRampToValueAtTime(0, now + duration)
+    fade(gain.gain, now, duration, false)
     source.stop(now + duration)
     current = undefined
   }
@@ -82,10 +92,9 @@ function createMusic() {
       source.loop = true
       source.connect(gain).connect(master)
       source.onended = () => { source.disconnect(); gain.disconnect() }
-      const duration = current ? .85 : .08
+      const duration = current ? 1.2 : .12
       fadeOut(duration)
-      gain.gain.setValueAtTime(0, context.currentTime)
-      gain.gain.linearRampToValueAtTime(1, context.currentTime + duration)
+      fade(gain.gain, context.currentTime, duration, true)
       source.start()
       current = { track, source, gain }
     } catch { /* A failed preload is evicted so a later gesture can retry. */ }

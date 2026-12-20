@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GameState } from '../shared'
 
-const levels = { card_select: .45, card_combine: .42, rumor_create: .32,
-  gold_gain: .38, risk_up: .42, success: .55, failure: .55 }
+const levels = { card_select: .45, card_combine: .31, rumor_create: .27,
+  gold_gain: .33, risk_up: .23, success: .34, failure: .34 }
 type Sample = keyof typeof levels
 // Short, softly attacked notes leave the longer recorded effects in the foreground.
 const notes = {
@@ -96,10 +96,10 @@ function createPlayer(initial: number) {
   let volume = initial / 100
   let ctx: AudioContext | undefined
   const samples = new Map<Sample, HTMLAudioElement>()
-  const active = new Map<Sample, AudioBufferSourceNode>()
+  const active = new Map<Sample, { source: AudioBufferSourceNode; gain: GainNode }>()
   let output: GainNode | undefined
   const timers = new Set<number>()
-  const voices = new Set<OscillatorNode>()
+  const voices = new Map<OscillatorNode, GainNode>()
   function useMediaElements() {
     if (samples.size) return
     for (const key of sampleKeys) {
@@ -125,13 +125,25 @@ function createPlayer(initial: number) {
       if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
     } catch { useMediaElements() }
   }
+  function release(source: AudioScheduledSourceNode, gain: GainNode) {
+    const now = source.context.currentTime
+    if (typeof gain.gain.cancelAndHoldAtTime === 'function') {
+      gain.gain.cancelAndHoldAtTime(now)
+    } else {
+      const level = gain.gain.value
+      gain.gain.cancelScheduledValues(now)
+      gain.gain.setValueAtTime(level, now)
+    }
+    gain.gain.linearRampToValueAtTime(0, now + .04)
+    source.stop(now + .04)
+  }
   function stop() {
     timers.forEach(id => window.clearTimeout(id))
     timers.clear()
     samples.forEach(audio => audio.pause())
-    active.forEach(source => source.stop())
+    active.forEach(({ source, gain }) => release(source, gain))
     active.clear()
-    voices.forEach(node => node.stop())
+    voices.forEach((gain, node) => release(node, gain))
     voices.clear()
   }
   function play(key: Cue, delay = 0) {
@@ -152,18 +164,19 @@ function createPlayer(initial: number) {
       }
       const buffer = decoded.get(sample)
       if (context && output && buffer) {
-        active.get(sample)?.stop()
+        const prior = active.get(sample)
+        if (prior) release(prior.source, prior.gain)
         const source = context.createBufferSource()
         const gain = context.createGain()
         source.buffer = buffer
         gain.gain.value = levels[sample]
         source.connect(gain).connect(output)
         source.onended = () => {
-          if (active.get(sample) === source) active.delete(sample)
+          if (active.get(sample)?.source === source) active.delete(sample)
           source.disconnect()
           gain.disconnect()
         }
-        active.set(sample, source)
+        active.set(sample, { source, gain })
         source.start()
         return
       }
@@ -179,11 +192,12 @@ function createPlayer(initial: number) {
       const end = start + (tick ? .045 : key === 'stamp' ? .11 : .21)
       osc.type = key === 'stamp' || key === 'warning' ? 'triangle' : 'sine'
       osc.frequency.value = hz
+      gain.gain.value = 0 // A cancelled future note must never start at unity gain.
       gain.gain.setValueAtTime(0, start)
-      gain.gain.linearRampToValueAtTime(tick ? .035 : .12, start + .006)
+      gain.gain.linearRampToValueAtTime(tick ? .025 : .085, start + .006)
       gain.gain.exponentialRampToValueAtTime(.0001, end)
       osc.connect(gain).connect(destination)
-      voices.add(osc)
+      voices.set(osc, gain)
       osc.onended = () => { voices.delete(osc); gain.disconnect(); osc.disconnect() }
       osc.start(start)
       osc.stop(end)
@@ -191,7 +205,7 @@ function createPlayer(initial: number) {
   }
   function setVolume(value: number) {
     volume = value / 100
-    if (output) output.gain.value = volume
+    if (output && ctx) output.gain.setTargetAtTime(volume, ctx.currentTime, .008)
     samples.forEach((audio, key) => { audio.volume = levels[key] * volume })
     if (!volume) stop()
     else unlock()
