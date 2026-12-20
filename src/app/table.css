@@ -1,0 +1,73 @@
+.rum-table {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: var(--grain), radial-gradient(ellipse, var(--ink), var(--desk) 85%);
+  background-blend-mode: soft-light;
+  outline: 1px solid var(--sepia);
+  outline-offset: -24px;
+}
+
+.rum-table h1 {
+  margin: 0;
+  color: var(--gold-light);
+  font: 700 46px var(--font-title);
+}
+
+.rum-title h1 {
+  font: 132px var(--font-date);
+  letter-spacing: 8px;
+}
+
+.rum-title p {
+  font: 32px var(--font-rumor);
+  margin: 0 0 56px;
+}
+
+.hand-row {
+  display: flex;
+  gap: 52px;
+  margin-top: 36px;
+}
+
+.hand-row fieldset {
+  display: flex;
+  gap: 18px;
+  border: 0;
+  border-top: 1px solid var(--sepia);
+  padding: 36px 0 0;
+}
+
+.hand-row legend {
+  margin: auto;
+  padding: 0 18px;
+  font: 600 22px var(--font-title);
+  color: var(--gold-light);
+}
+
+.rum-table [role="status"] {
+  margin: 38px 0;
+  font: 28px var(--font-rumor);
+}
+
+.table-action {
+  background: var(--wax);
+  color: var(--paper-light);
+  font: 700 20px var(--font-title);
+  border: 1px solid var(--gold);
+  padding: 12px 42px;
+  box-shadow: var(--shadow-paper);
+  cursor: pointer;
+}
+
+.table-action:hover {
+  background: var(--terracotta);
+}
+
+.rum-table button:focus-visible {
+  outline: 3px solid var(--gold-light);
+  outline-offset: 6px;
+}
