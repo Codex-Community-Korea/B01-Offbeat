@@ -171,3 +171,46 @@
 .rum-warning button { flex:1; padding:12px; font:700 16px var(--font-body); cursor:pointer; color:var(--ink-dark); border:1px solid var(--sepia); background:var(--paper) }
 .rum-warning button:last-child { background:var(--wax); color:var(--paper-light) }
 .s03-reveal-skip{position:absolute;z-index:4;bottom:16px;right:16px;border:1px solid var(--sepia);background:var(--ink-dark);color:var(--gold-light);padding:8px 14px;font:700 14px var(--font-title);box-shadow:var(--shadow-paper);cursor:pointer}
+
+/* The guide occupies the gap above the hand without moving the dealt cards. */
+.rumor-guide {
+  height: 25px;
+  position: relative;
+  top: -17px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  color: var(--paper-light);
+  font: 700 17px/1 var(--font-title);
+}
+.rumor-guide ol { display: flex; align-items: center; list-style: none; margin: 0; padding: 0; gap: 24px; }
+.rumor-guide li { display: flex; align-items: center; gap: 6px; position: relative; padding: 2px 8px; color: var(--paper-deep); }
+.rumor-guide li + li::before { content: '›'; position: absolute; left: -15px; color: var(--gold); }
+.rumor-guide b { display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--gold); border-radius: 50%; font: 700 14px var(--font-body); }
+.rumor-guide [aria-current] { background: var(--paper-light); color: var(--ink-dark); border-radius: 3px; box-shadow: 0 0 10px #f5b94a66; }
+.rumor-guide [aria-current] b { color: var(--paper-light); background: var(--wax); border-color: var(--wax); }
+.rumor-guide strong { color: var(--gold-light); font-size: 19px; }
+.s03-cards fieldset[data-guide] {
+  outline: 2px solid var(--gold-light);
+  outline-offset: 4px;
+  border-radius: 10px;
+  box-shadow: 0 0 16px 4px #ffbf4280;
+}
+.s03-people[data-guide] h2 { color: var(--wax); }
+.s03-people[data-guide] h2::before { content: '◆ '; }
+.s03-people[data-guide] .rum-resident:enabled > svg,
+.s03-confirm[data-guide]:enabled {
+  filter: drop-shadow(0 0 5px var(--wax));
+}
+@keyframes first-rumor-glow {
+  50% { filter: drop-shadow(0 0 7px #ffbd38) brightness(1.13); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screen-select [data-guide]:is(fieldset, .s03-confirm),
+  .s03-people[data-guide] .rum-resident:enabled > svg {
+    animation: first-rumor-glow 1.5s ease-in-out infinite;
+  }
+}
+[data-reduced=true] .screen-select [data-guide],
+[data-reduced=true] .s03-people[data-guide] .rum-resident:enabled > svg { animation: none; }

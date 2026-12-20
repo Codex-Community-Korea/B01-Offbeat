@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { FirstRumorGuide, guideProgress, useFirstRumorGuide } from './FirstRumorGuide'
 import AssetImage from '../components/AssetImage'
 import Card from '../components/Card'
 import ResidentCard from '../components/ResidentCard'
@@ -103,6 +104,8 @@ export function SelectScreen({ dealKey, realizing=false, onRevealDone, day, gold
   const selected = cardCategories.flatMap(category => hand.filter(card => card.selected && card.category === category))
   const complete = selected.length === cardCategories.length
   const resident = residents.find(item => item.selected && !item.reason)
+  const guide = useFirstRumorGuide(day, realizing, busy) ? guideProgress(selected, !!resident) : null
+  const target = guide?.current[0]
   const entity = selected.find(card => card.category === 'entity')
   const effect = preview?.newRumorEffect
   const duration = effect?.duration === 'daily' ? '매일 지속' : effect?.duration === 'today' ? '오늘만' : '즉시 적용'
@@ -147,10 +150,11 @@ export function SelectScreen({ dealKey, realizing=false, onRevealDone, day, gold
         {realizing && <button className="s03-reveal-skip" type="button" onClick={onRevealDone}>소문 현실화 중 · 정산 보기</button>}
       </div>
       <section className="s03-hand" ref={handSection} aria-label="손패">
-        <p>손에 든 소문 · 유형마다 한 장 <span>{selected.length} / 3장 선택</span></p>
+        {guide ? <FirstRumorGuide {...guide}/> :
+          <p>손에 든 소문 · 유형마다 한 장 <span>{selected.length} / 3장 선택</span></p>}
         <div className="s03-cards" inert={busy}>
           {cardCategories.map(category => (
-            <fieldset key={category}>
+            <fieldset key={category} data-guide={target === category || undefined}>
               <legend>{categoryLabels[category]}</legend>
               {hand.filter(card => card.category === category).map(card => {
                 const face=<Card key={card.id} id={card.id}
@@ -206,7 +210,7 @@ export function SelectScreen({ dealKey, realizing=false, onRevealDone, day, gold
           </dl>
           {preview?.warnings.length ? <p className="s03-warning">{preview.warnings.join(' · ')}</p> : null}
         </section>
-        <section className="s03-people" aria-label="소문을 전할 주민">
+        <section className="s03-people" data-guide={target === 'resident' || undefined} aria-label="소문을 전할 주민">
           <h2>누구에게 속삭일까?</h2>
           <div className="s03-residents">
             {residents.map(({ id, selected, reason, effectText }) => (
@@ -220,7 +224,7 @@ export function SelectScreen({ dealKey, realizing=false, onRevealDone, day, gold
             ))}
           </div>
         </section>
-        <button className="s03-confirm"
+        <button data-guide={target === 'confirm' || undefined} className="s03-confirm"
           onPointerEnter={() => setAnticipating(true)} onPointerLeave={() => setAnticipating(false)}
           onFocus={() => setAnticipating(true)} onBlur={() => setAnticipating(false)} type="button" disabled={busy || !complete || !resident || !preview} onClick={() => busy ? undefined : warnings.length ? warningDialog.current?.showModal() : onConfirm()}>
           <Paper/><span aria-hidden="true">R</span>{realizing?"소문 현실화 중":"소문 퍼뜨리기"}
