@@ -47,7 +47,7 @@ it('붕괴일에는 발견과 계산 수익을 기록하고 잔액·먹이·증�
     riskDelta: 32, riskAfter: 100, growthEvents: [] });
   expect(last(next).incomeBreakdown.reduce((a, item) => a + item.amount, 0)).toBe(1408);
   expect(next.activeRumors.find(r => r.recipeId === 'gold_eater')).toMatchObject({ quantity: 1, fedStreak: 2 });
-  expect(next.discoveredRecipes).toContainEqual({ id: 'tree_of_time', description: '' });
+  expect(next.discoveredRecipes).toContainEqual({ id: 'tree_of_time', description: expect.any(String), pendingDescription: true });
   expect(next.history).toHaveLength(s.history.length + 1);
   expect(next.lastResidentId).toBe(last(next).residentId);
   for (const type of ['CONFIRM', 'OPEN_SHOP', 'GO_KEEP', 'PAY'] as const) {

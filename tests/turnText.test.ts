@@ -21,7 +21,9 @@ it('도착 순서와 phase에 관계없이 첫 발견과 각 활성 소문의 �
   const ended: GameState = { ...second, phase: 'ending', ending: 'success' };
   const snapshot = structuredClone(ended);
   const dayTwo = attachTurnText(ended, ended.runId, 2, later);
-  expect(dayTwo.discoveredRecipes[0].description).toBe('');
+  expect(dayTwo.discoveredRecipes[0]).toEqual({
+    id: 'golden_tree', description: special.golden_tree.eventDescription, pendingDescription: true,
+  });
   expect(dayTwo.activeRumors.map(r => r.description)).toEqual(['', '다른 열매']);
   const both = attachTurnText(dayTwo, ended.runId, 1, text);
   expect(both.discoveredRecipes).toEqual([{ id: 'golden_tree', description: '첫 열매' }]);
@@ -45,7 +47,7 @@ it('일회성 소문도 설명을 기록하며 재도전 후 기존 설명은 �
   expect(attachTurnText(repeated, next.runId, 1, later).discoveredRecipes).toEqual(saved.discoveredRecipes);
 });
 
-it('재도전 시 빈 설명은 첫 발견의 기본 문장으로 남고 이전 실행의 응답은 무시한다', () => {
+it('재도전 시 첫 발견의 기본 설명을 확정하고 이전 실행의 응답은 무시한다', () => {
   const reset = restart(first, 'new', 28);
   const current = confirmTurn({ ...reset, phase: 'select', residentId: 'merchant',
     selection: { place: 'well', entity: 'water', property: 'heal' } }, v13);

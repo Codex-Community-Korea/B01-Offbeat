@@ -56,3 +56,17 @@ it('저장소 접근이나 JSON 파싱에 실패해도 메모리의 발견 기�
   expect(notebook.load()).toEqual([entry])
   expect(createNotebookStorage(() => ({ getItem: () => '{', setItem: () => {} })).load()).toEqual([])
 })
+
+it('첫 발견의 저장된 기본 설명을 최초 응답으로 갱신하고 재발견의 설명은 무시한다', () => {
+  const data = new Map<string, string>()
+  const storage = { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => data.set(key, value) }
+  const notebook = createNotebookStorage(() => storage)
+  const fallback = { id: 'golden_tree' as const, description: special.golden_tree.eventDescription }
+  notebook.save([{ ...fallback, pendingDescription: true }])
+  expect(createNotebookStorage(() => storage).load()).toEqual([fallback])
+
+  const firstDescription = { ...fallback, description: '숲길에 금빛 열매가 떨어졌다.' }
+  notebook.save([firstDescription])
+  notebook.save([{ ...fallback, description: '다른 날의 설명' }])
+  expect(createNotebookStorage(() => storage).load()).toEqual([firstDescription])
+})

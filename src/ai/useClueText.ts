@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import type { Clue } from '../game'
+import { getClue, type Clue } from '../game'
 import { isCardId, type ClueTextRequest } from '../shared/ai'
 import type { GameState, TurnText } from '../shared/types'
 import { getClueFallback } from './fallback'
@@ -8,9 +8,10 @@ import { useAiText } from './useAiText'
 
 type ClueText = { clueText: string; source: TurnText['source'] | 'loading' }
 
-export function useClueText(state: GameState, clue: Clue | null): ClueText | null {
+export function useClueText(state: GameState, clue?: Clue | null): ClueText | null {
   const { runId, day, phase } = state
-  const { place, entity } = clue ?? {}
+  const candidate = phase === 'select' && clue === undefined ? getClue(state) : clue
+  const { place, entity } = candidate || {}
   const request = useMemo((): ClueTextRequest | null => {
     if (phase !== 'select' || !isCardId('place', place) || !isCardId('entity', entity)) return null
     return { runId, day, requestId: runId + '-d' + day + '-clue', place, entity }

@@ -20,7 +20,7 @@ export interface GameState {
   lastResidentId: ResidentId | null;   // 전날 확정한 주민 (사제 연속 선택 금지)
   ownedGoldenTongue: boolean;
   storedCard: CardId | null;   // 다음 날로 보관한 카드 1장
-  discoveredRecipes: { id: RecipeId; description: string }[];   // 소문 수첩 (LocalStorage, 실패 시 세션 메모리). description은 첫 발견한 날의 현실화 묘사(AI 도착 시 채움, 실패 시 폴백 문장). 재도전 후에도 유지, 한도 초과로 일반 처리된 소문은 기록 안 함
+  discoveredRecipes: { id: RecipeId; description: string; pendingDescription?: true }[];   // 소문 수첩 (LocalStorage, 실패 시 세션 메모리). description은 첫 발견한 날의 현실화 묘사(AI 도착 시 채움, 실패 시 폴백 문장). 재도전 후에도 유지, 한도 초과로 일반 처리된 소문은 기록 안 함
   echoPending: boolean;   // 다음 날 생산에 적용
   echoBought: number; // 이번 run의 메아리 구매 횟수 (RESTART 시 0, 게임당 최대 2회)
   bannedPlaceToday: CardId | null;   // cursed_market 다음 날 'market' 카드 제외 (GDD V1.2)

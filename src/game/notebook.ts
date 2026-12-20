@@ -1,4 +1,4 @@
-import { defaultConfig, specialRecipeIds, type BalanceConfig, type CardId, type GameState, type SpecialRecipeId } from '../shared'
+import { defaultConfig, specialRecipeIds, type BalanceConfig, type CardId, type GameState, type SpecialRecipeId, type TurnResult } from '../shared'
 import type { RumorCards } from '../shared/ai'
 import { getRumorPreview, special } from '../ai/fallback'
 import { countRumors } from './rumors'
@@ -33,6 +33,18 @@ export function getClue(
   return known
 }
 
+function describeRecipe(recipeId: SpecialRecipeId, risk?: number): string {
+  const [place, entity, property] = defaultConfig.recipes[recipeId].cards
+  return getRumorPreview({ recipeId, cards: { place, entity, property }, risk }).eventDescription
+}
+
+export function rememberDiscoveredRecipe(
+  entries: Entries, { recipeId, riskAfter }: Pick<TurnResult, 'recipeId' | 'riskAfter'>,
+): Entries {
+  if (recipeId === 'generic' || entries.some(entry => entry.id === recipeId)) return entries
+  return [...entries, { id: recipeId, description: describeRecipe(recipeId, riskAfter), pendingDescription: true }]
+}
+
 const storageKey = 'rumor:notebook:v1'
 
 function isSpecialId(id: unknown): id is SpecialRecipeId {
@@ -46,7 +58,12 @@ function mergeEntries(...sources: Iterable<unknown>[]): Entries {
       if (!value || typeof value !== 'object' || !('id' in value) || !('description' in value)) continue
       const { id, description } = value
       if (!isSpecialId(id) || typeof description !== 'string' || [...description].length > 60) continue
-      if (!entries.get(id)?.description) entries.set(id, { id, description: description.trim() })
+      const pending = 'pendingDescription' in value && value.pendingDescription === true
+      const existing = entries.get(id)
+      const text = description.trim()
+      if (!existing?.description || (existing.pendingDescription && !pending && text)) {
+        entries.set(id, pending ? { id, description: text, pendingDescription: true } : { id, description: text })
+      }
     }
   }
   return [...entries.values()]
@@ -85,14 +102,10 @@ export function createNotebookStorage(
 
 export function fillPendingDescriptions(entries: Entries, history: GameState['history'] = []): Entries {
   return entries.map(entry => {
-    if (entry.description || !isSpecialId(entry.id)) return entry
-    const recipeId = entry.id
-    const firstTurn = history.find(turn => turn.recipeId === recipeId)
-    const [place, entity, property] = defaultConfig.recipes[recipeId].cards
-    const { eventDescription } = getRumorPreview({
-      recipeId, cards: { place, entity, property }, risk: firstTurn?.riskAfter,
-    })
-    return { ...entry, description: eventDescription }
+    const { id, description, pendingDescription } = entry
+    if (!isSpecialId(id) || (description && !pendingDescription)) return entry
+    const firstTurn = history.find(turn => turn.recipeId === id)
+    return { id, description: description || describeRecipe(id, firstTurn?.riskAfter) }
   })
 }
 

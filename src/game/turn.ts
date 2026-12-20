@@ -6,6 +6,7 @@ import { startDay } from '../shared/fees';
 import { baseMultiplier, noIncome, noRiskChange } from '../shared/recipes';
 import { countRumors, feedMonsters, placeRumor } from './rumors';
 import { createRng } from './rng';
+import { rememberDiscoveredRecipe } from './notebook';
 
 type ChildOutcome = 'gold' | 'risk' | null;
 type TurnChanges = Pick<GameState, 'activeRumors' | 'gold' | 'risk' | 'discoveredRecipes'
@@ -127,9 +128,7 @@ export function computeTurn(
   const growth = collapsed
     ? { activeRumors, growthEvents: [] }
     : feedMonsters(activeRumors, counts.golden_tree >= counts.gold_eater, state.day, config);
-  const discoveredRecipes = recipeId !== 'generic' && !state.discoveredRecipes.some(r => r.id === recipeId)
-    ? [...state.discoveredRecipes, { id: recipeId, description: '' }]
-    : state.discoveredRecipes;
+  const discoveredRecipes = rememberDiscoveredRecipe(state.discoveredRecipes, { recipeId, riskAfter });
   return {
     result: {
       ...placement, ...sales, cards: selected, day: state.day, residentId, residentOutcome,
