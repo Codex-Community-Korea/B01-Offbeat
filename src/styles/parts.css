@@ -134,7 +134,28 @@
 .ru-speech q:after{content:'”'}
 .ru-speech q{font-size:16px}
 .ru-entry{padding-left:82px;width:204px}
-.ru-entry:before{content:'';position:absolute;top:19px;left:16px;width:48px;height:48px;border:4px double var(--ink);border-radius:50%;background:var(--gold)}
+/* 정산 장부의 소문 기록 원형 프레임 */
+.ru-entry-art {
+  position: absolute;
+  top: 19px;
+  left: 16px;
+  width: 56px;
+  height: 56px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 4px double var(--ink);
+  border-radius: 50%;
+  background: var(--paper-deep);
+}
+.ru-entry-art .asset-obj img {
+  box-sizing: border-box;
+  padding: 2px;
+  object-position: center;
+  object-fit: contain;
+}
+.ru-entry-art .asset-card img { object-fit: cover; object-position: center; }
+
+.ru-slip .ru-paper{filter:drop-shadow(0 2px 2px var(--sepia))}
 .ru-slip .ru-paper{filter:drop-shadow(0 2px 2px var(--sepia))}
 .rum-shop[data-state=insufficient] [data-art]{opacity:.55}
 .rum-shop[data-state=sold] [data-art]{opacity:.35}

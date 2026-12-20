@@ -119,3 +119,18 @@
 .screen-pause aside button{font-size:16px;padding:9px 22px}
 .screen-pause aside button:last-child{background:var(--wax);color:var(--paper-light)}
 .lv[data-reduced=true] *{transition:none;animation:none}
+
+/* 카드 보관 화면 안내 */
+.rum-keep-screen .keep-instructions {
+  margin: 14px 0 18px;
+  max-width: 680px;
+  color: var(--paper-light);
+  font: 15px/1.8 var(--font-body);
+  text-align: center;
+  word-break: keep-all;
+}
+
+.rum-keep-screen .table-action {
+  min-width: 360px;
+  white-space: nowrap;
+}

@@ -63,3 +63,11 @@
   position:absolute;right:-10px;top:0;padding:1px 5px;border-radius:10px;
   background:var(--ink-dark);color:var(--gold-light);font:16px var(--font-number);
 }
+
+.asset-rumor-note {
+  display: grid;
+  place-items: center;
+  width: 86%;
+  height: 86%;
+}
+.asset-rumor-note svg { width: 100%; height: 100%; }

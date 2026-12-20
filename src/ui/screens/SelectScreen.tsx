@@ -1,0 +1,137 @@
+import type { ReactNode } from 'react'
+import Card from '../components/Card'
+import ResidentCard from '../components/ResidentCard'
+import { Paper } from '../components/Ornament'
+import { recipes } from '../components/labels'
+import type { ResidentId, CardId, TurnPreview, TurnResult } from '../preview/types.tmp'
+
+type CardCategory = 'place' | 'entity' | 'property'
+type HandCard = { id: CardId; name: string; category: CardCategory; selected: boolean; kept: boolean }
+type Resident = { id: ResidentId; name: string; selected: boolean; reason?: string; effectText: string }
+import '../../styles/select-screen.css'
+
+const cardCategories = ['place', 'entity', 'property'] as const
+const categoryLabels: Record<CardCategory, string> = { place: '장소', entity: '대상', property: '속성' }
+const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII']
+type Outcome = Pick<TurnResult, 'totalIncome' | 'goldAfterIncome' | 'riskAfter'>
+
+type Props = {
+  day: number
+  gold: number
+  fee: number
+  risk: number
+  collapseRisk: number
+  clue: string
+  map: ReactNode
+  preview: TurnPreview | null
+  outcomes: Outcome[]
+  bannedPlace?: CardId | null
+  residents: Resident[]
+  onSelectResident: (id: ResidentId) => void
+  hand: HandCard[]
+  onSelectCard: (id: CardId) => void
+  onConfirm: () => void
+}
+
+const format = (value: number) => value.toLocaleString('ko-KR')
+const signed = (value: number) => (value > 0 ? '+' : value < 0 ? '−' : '') + format(Math.abs(value))
+const subjectParticle = (name?: string) => name && (name.charCodeAt(name.length - 1) - 44032) % 28 === 0 ? '가' : '이'
+const propertyEndings: Partial<Record<CardId, string>> = { greed: '을 부린다더라.', curse: '를 받는다더라.' }
+
+export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, preview, outcomes,
+  bannedPlace, hand, residents, onSelectCard, onSelectResident, onConfirm }: Props) {
+  const selected = cardCategories.flatMap(category => hand.filter(card => card.selected && card.category === category))
+  const complete = selected.length === cardCategories.length
+  const resident = residents.find(item => item.selected && !item.reason)
+  const entity = selected.find(card => card.category === 'entity')
+  const effect = preview?.newRumorEffect
+  const duration = effect?.duration === 'daily' ? '매일 지속' : effect?.duration === 'today' ? '오늘만' : '즉시 적용'
+  const effectText = effect?.incomeText.replace(/(\d+)G/g, (_, amount: string) => format(Number(amount)) + ' G')
+  const chance = preview && 'a' in preview.dayTotal ? preview.dayTotal.chance : null
+  const values = (render: (outcome: Outcome) => string) => outcomes.length ? outcomes.map(render).join(' / ') : '—'
+  const predictedRisk = values(outcome => outcome.riskAfter + '%')
+
+  return (
+    <main className="screen-select rum-select">
+      <header className="s03-header" aria-label="오늘의 정보">
+        <div className="s03-day"><span>{roman[day - 1]}</span><div>{day}일차
+          <div className="s03-days" aria-label={day + '일차 / 7일'}>{roman.map((mark, i) => <i key={mark} data-done={i < day}>◆</i>)}</div>
+        </div></div>
+        <div className="s03-gold"><small>금고</small><strong>{format(gold)} <em>G</em></strong></div>
+        <div className="s03-fee"><Paper/><small>오늘 바칠 몫</small><strong>{format(fee)} <em>G</em></strong></div>
+        <div className="s03-risk"><small>마을의 의심</small>
+          <div className="s03-risk-line"><strong>{risk}%</strong>{outcomes.length > 0 && <span> → {predictedRisk}</span>}</div>
+          <div className="s03-risk-meter" role="meter" aria-label="현재 위험도" aria-valuenow={risk} aria-valuemin={0} aria-valuemax={collapseRisk}>
+            <span style={{ width: 100 * risk / collapseRisk + '%' }}/>
+            {outcomes.map((outcome, i) => <i key={i} style={{ left: 100 * outcome.riskAfter / collapseRisk + '%' }} title={'예상 ' + outcome.riskAfter + '%'}/>)}
+          </div>
+        </div>
+      </header>
+      <div className="s03-map">{map}</div>
+      <section className="s03-hand" aria-label="손패">
+        <p>손에 든 소문 · 유형마다 한 장 <span>{selected.length} / 3장 선택</span></p>
+        <div className="s03-cards">
+          {cardCategories.map(category => (
+            <fieldset key={category}>
+              <legend>{categoryLabels[category]}</legend>
+              {hand.filter(card => card.category === category).map(card => (
+                <Card key={card.id} id={card.id}
+                  state={card.id === bannedPlace ? 'locked' : card.selected ? 'selected' : card.kept ? 'kept' : 'default'}
+                  onSelect={() => onSelectCard(card.id)}/>
+              ))}
+            </fieldset>
+          ))}
+        </div>
+      </section>
+
+      <article className="s03-ledger" aria-label="오늘의 소문 장부">
+        <Paper shape="page"/>
+        <header className="s03-ledger-heading"><h1>제 {roman[day - 1]} 일 · 오늘의 소문</h1></header>
+        <p className="s03-clue">{clue}</p>
+        <div className="s03-sentence" aria-label={complete ? selected.map(card => card.name).join(' + ') : "선택한 소문 문장"}>
+          {cardCategories.map((category, index) => {
+            const card = selected.find(item => item.category === category)
+            const ending = index === 0 ? '에서' : index === 1 ? subjectParticle(card?.name) : (card && propertyEndings[card.id]) || '된다더라.'
+            return <div key={category} className="s03-phrase">
+              <span data-category={category} data-empty={!card}><Paper/>{card?.name ?? categoryLabels[category]}</span>
+              <span>{ending}</span>
+            </div>
+          })}
+        </div>
+        <section className="s03-rumor">
+          <small>이번 소문</small>
+          {preview && effect ? <>
+            <div className="s03-rumor-title"><h2>{recipes[preview.recipeId]}</h2><span data-duration={effect.duration}>{duration}</span></div>
+            <p>{effectText} · 위험 {signed(effect.riskDelta)}%p</p>
+          </> : <p className="s03-placeholder">{complete ? '주민을 고르면 소문 효과가 나타납니다.' : '장소, 대상, 속성 카드를 골라 소문을 만드세요.'}</p>}
+        </section>
+        <section className="s03-preview" aria-label="예상 정산" aria-live="polite">
+          {chance !== null && <p className="s03-chance">아이 · 성공 {Math.round(chance * 100)}% / 실패 {Math.round((1 - chance) * 100)}%</p>}
+          <dl>
+            <div><dt>오늘 수익 (예상)</dt><dd>{values(o => signed(o.totalIncome) + ' G')}</dd></div>
+            <div><dt>정산 후 금고 (예상)</dt><dd>{values(o => format(o.goldAfterIncome) + ' G')}</dd></div>
+            <div><dt>위험도 (예상)</dt><dd>{outcomes.length ? risk + '% → ' + predictedRisk : '—'}</dd></div>
+          </dl>
+          {preview?.warnings.length ? <p className="s03-warning">{preview.warnings.join(' · ')}</p> : null}
+        </section>
+        <section className="s03-people" aria-label="소문을 전할 주민">
+          <h2>누구에게 속삭일까?</h2>
+          <div className="s03-residents">
+            {residents.map(({ id, selected, reason, effectText }) => (
+              <div className="s03-person" key={id} data-selected={selected && !reason}>
+                <ResidentCard id={id} state={reason ? 'disabled' : selected ? 'selected' : 'default'}
+                  effectText={effectText} reason={reason} onSelect={() => onSelectResident(id)}/>
+                <p>{effectText}</p>
+                {reason && <small>{reason}</small>}
+                {selected && !reason && <small className="s03-chosen">선택함</small>}
+              </div>
+            ))}
+          </div>
+        </section>
+        <button className="s03-confirm" type="button" disabled={!complete || !resident || !preview} onClick={onConfirm}>
+          <Paper/><span aria-hidden="true">R</span>소문 퍼뜨리기
+        </button>
+      </article>
+    </main>
+  )
+}
