@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { cardIds, type GameState, type PlaceId, type SlotId } from '../shared'
 import VillageMap, { type VillageObject } from '../ui/components/VillageMap'
 
@@ -31,25 +31,16 @@ export function mapView(state: GameState) {
   return { objects, chains }
 }
 
-export function MapPanel({ state, choose, autoOpen = false }: {
+export function MapPanel({ state, choose }: {
   state: GameState
   choose?: (id: PlaceId) => void
-  autoOpen?: boolean
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
   const selected = cardIds.place.find(id => id === state.selection.place)
   const availablePlaces = choose ? cardIds.place.filter(id => state.hand.includes(id) && id !== state.bannedPlaceToday) : []
 
-  useLayoutEffect(() => {
-    const panel = dialog.current
-    if (!autoOpen || !panel || panel.open) return
-    trigger.current?.focus({ preventScroll: true })
-    panel.showModal()
-  }, [autoOpen])
-
   return <>
-    <button ref={trigger} type="button" className="table-action map-open" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>마을 지도</button>
+    <button type="button" className="table-action map-open" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>마을 지도</button>
     <dialog ref={dialog} className="map-panel" aria-label="마을 지도" onClick={event => {
       if (event.target === event.currentTarget) event.currentTarget.close()
     }}>
@@ -63,8 +54,8 @@ export function MapPanel({ state, choose, autoOpen = false }: {
               dialog.current?.close()
             }} />
         </div>
-        <span className="map-parchment-roll map-parchment-roll-left" aria-hidden="true"/>
-        <span className="map-parchment-roll map-parchment-roll-right" aria-hidden="true"/>
+        <span className="parchment-roll map-parchment-roll parchment-roll-left" aria-hidden="true"/>
+        <span className="parchment-roll map-parchment-roll parchment-roll-right" aria-hidden="true"/>
       </div>
       <p>{choose ? '손패에 있는 장소 이름을 누르면 해당 카드가 선택됩니다.' : state.phase === 'shop' ? '현재 마을에 남아 있는 소문' : '오늘의 소문과 생산 연쇄'}</p>
       <form method="dialog"><button className="table-action">닫기</button></form>

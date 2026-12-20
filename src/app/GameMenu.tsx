@@ -17,12 +17,19 @@ type Props = {
 export function GameMenu({ children, phase, day, notebook, clue, onStart, onRestart }: Props) {
   const [panel, setPanel] = useState<'pause' | 'tutorial' | null>(null)
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [unfoldSelection, setUnfoldSelection] = useState(false)
   const [fullscreen, setFullscreen] = useState(() => typeof document !== 'undefined' && Boolean(document.fullscreenElement))
   const [fullscreenError, setFullscreenError] = useState(false)
   const book = useRef<HTMLDialogElement>(null)
   const pause = useRef<HTMLButtonElement>(null)
   const tutorial = useRef<HTMLDivElement>(null)
   const playing = phase !== 'title' && phase !== 'ending' && phase !== 'resolving'
+  const unfolding = unfoldSelection && phase === 'select' && day === 1
+
+  function startGame() {
+    setUnfoldSelection(!reduced && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    onStart()
+  }
 
   useEffect(() => {
     const sync = () => setFullscreen(Boolean(document.fullscreenElement))
@@ -62,9 +69,12 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
 
   return (
     <div className="game-stage" data-reduced={reduced}>
-      <div className="game-content" inert={panel !== null}>
+      <div className="game-content" inert={panel !== null} data-unfolding={unfolding}
+        onAnimationEnd={event => {
+          if (event.target === event.currentTarget && event.animationName === 'selection-unfold') setUnfoldSelection(false)
+        }}>
         {phase === 'title'
-          ? <TitleScreen onStart={onStart} onTutorial={() => setPanel('tutorial')} />
+          ? <TitleScreen onStart={startGame} onTutorial={() => setPanel('tutorial')} />
           : children}
         {playing && (
           <button ref={pause} className="table-action pause-open" type="button"
@@ -75,13 +85,17 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
             onClick={() => book.current?.showModal()}>소문 수첩</button>
         )}
       </div>
+      {unfolding && <div className="selection-unfold-rolls" aria-hidden="true">
+        <span className="parchment-roll parchment-roll-left"/>
+        <span className="parchment-roll parchment-roll-right"/>
+      </div>}
       {panel === 'tutorial' && (
         <div className="tutorial-layer" ref={tutorial}>
           <TutorialView fees={config.fees} maxStoredCards={config.maxStoredCards}
             collapseRisk={config.collapseRisk} label={playing ? '돌아가기' : '시작하기'}
             onDone={() => {
               setPanel(playing ? 'pause' : null)
-              if (!playing) onStart()
+              if (!playing) startGame()
             }} />
         </div>
       )}
@@ -89,7 +103,10 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
         <PauseView day={day} onResume={resume} onTutorial={() => setPanel('tutorial')}
           onNotebook={() => book.current?.showModal()}
           onRestart={() => { setPanel(null); onRestart() }}
-          reducedMotion={reduced} fullscreen={fullscreen} onMotion={setReduced}
+          reducedMotion={reduced} fullscreen={fullscreen} onMotion={enabled => {
+            setReduced(enabled)
+            if (enabled) setUnfoldSelection(false)
+          }}
           onFullscreen={toggleFullscreen} />
       )}
       {panel === 'pause' && fullscreenError && (
