@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { cardIds, type GameState, type PlaceId, type SlotId } from '../shared'
 import VillageMap, { type VillageObject } from '../ui/components/VillageMap'
 
@@ -31,12 +31,25 @@ export function mapView(state: GameState) {
   return { objects, chains }
 }
 
-export function MapPanel({ state, choose }: { state: GameState; choose?: (id: PlaceId) => void }) {
+export function MapPanel({ state, choose, autoOpen = false }: {
+  state: GameState
+  choose?: (id: PlaceId) => void
+  autoOpen?: boolean
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const selected = cardIds.place.find(id => id === state.selection.place)
   const availablePlaces = choose ? cardIds.place.filter(id => state.hand.includes(id) && id !== state.bannedPlaceToday) : []
+
+  useLayoutEffect(() => {
+    const panel = dialog.current
+    if (!autoOpen || !panel || panel.open) return
+    trigger.current?.focus({ preventScroll: true })
+    panel.showModal()
+  }, [autoOpen])
+
   return <>
-    <button type="button" className="table-action map-open" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>마을 지도</button>
+    <button ref={trigger} type="button" className="table-action map-open" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>마을 지도</button>
     <dialog ref={dialog} className="map-panel" aria-label="마을 지도" onClick={event => {
       if (event.target === event.currentTarget) event.currentTarget.close()
     }}>

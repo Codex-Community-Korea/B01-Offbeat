@@ -108,7 +108,7 @@ export function App() {
                 selectedPlace={cardIds.place.find(id => id === state.selection.place)}
                 availablePlaces={cardIds.place.filter(id => state.hand.includes(id) && id !== state.bannedPlaceToday)}
                 onSelectPlace={choosePlace}/>
-              <MapPanel state={state} choose={choosePlace}/>
+              <MapPanel state={state} choose={choosePlace} autoOpen={state.day === 1}/>
             </>}
             onConfirm={() => dispatch({ type: 'CONFIRM' })}
             onSelectResident={(id) => dispatch({ type: 'SELECT_RESIDENT', id })}
