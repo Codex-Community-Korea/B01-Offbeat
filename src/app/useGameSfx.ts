@@ -66,28 +66,71 @@ function initialVolume() {
   return 75
 }
 
+const sampleKeys = Object.keys(levels) as Sample[]
+const sampleUrl = (key: Sample) => import.meta.env.BASE_URL + 'sfx/' + key + '.mp3'
+const decoded = new Map<Sample, AudioBuffer>()
+const pending = new Set<Sample>()
+const fallback: Record<Sample, keyof typeof notes> = {
+  card_select: 'tick', card_combine: 'ready', rumor_create: 'chain',
+  gold_gain: 'buy', risk_up: 'warning', success: 'discovery', failure: 'collapse',
+}
+
+// Cache decoded clips across remounts. A late download must never replay a stale cue.
+function preload(decoder: BaseAudioContext) {
+  for (const key of sampleKeys) {
+    if (decoded.has(key) || pending.has(key)) continue
+    pending.add(key)
+    void fetch(sampleUrl(key))
+      .then(response => {
+        if (!response.ok) throw Error('Unavailable effect')
+        return response.arrayBuffer()
+      })
+      .then(bytes => decoder.decodeAudioData(bytes))
+      .then(buffer => decoded.set(key, buffer))
+      .catch(() => { /* Use the short synthesized cue until a retry succeeds. */ })
+      .finally(() => pending.delete(key))
+  }
+}
+
 function createPlayer(initial: number) {
   let volume = initial / 100
   let ctx: AudioContext | undefined
   const samples = new Map<Sample, HTMLAudioElement>()
+  const active = new Map<Sample, AudioBufferSourceNode>()
+  let output: GainNode | undefined
   const timers = new Set<number>()
   const voices = new Set<OscillatorNode>()
-  for (const key of Object.keys(levels) as Sample[]) {
-    const audio = new Audio(import.meta.env.BASE_URL + 'sfx/' + key + '.wav')
-    audio.volume = levels[key] * volume
-    samples.set(key, audio)
+  function useMediaElements() {
+    if (samples.size) return
+    for (const key of sampleKeys) {
+      const audio = new Audio(sampleUrl(key))
+      audio.volume = levels[key] * volume
+      samples.set(key, audio)
+    }
+  }
+  if (!window.AudioContext) useMediaElements()
+  else if (window.OfflineAudioContext) {
+    try { preload(new OfflineAudioContext(2, 1, 44100)) } catch { /* Retry at unlock. */ }
   }
   function unlock() {
-    if (!volume || !window.AudioContext) return
+    if (!volume || samples.size) return
     try {
-      ctx ??= new AudioContext()
+      if (!ctx) {
+        ctx = new AudioContext({ latencyHint: 'interactive' })
+        output = ctx.createGain()
+        output.gain.value = volume
+        output.connect(ctx.destination)
+        preload(ctx)
+      }
       if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
-    } catch { /* Recorded cues still work without Web Audio. */ }
+    } catch { useMediaElements() }
   }
   function stop() {
     timers.forEach(id => window.clearTimeout(id))
     timers.clear()
     samples.forEach(audio => audio.pause())
+    active.forEach(source => source.stop())
+    active.clear()
     voices.forEach(node => node.stop())
     voices.clear()
   }
@@ -98,14 +141,36 @@ function createPlayer(initial: number) {
       timers.add(id)
       return
     }
-    if (key in levels) {
-      const sound = samples.get(key as Sample)!
-      sound.currentTime = 0
-      void sound.play().catch(() => {})
-      return
-    }
     const context = ctx
-    if (!context || context.state !== 'running') return
+    if (key in levels) {
+      const sample = key as Sample
+      const sound = samples.get(sample)
+      if (sound) {
+        sound.currentTime = 0
+        void sound.play().catch(() => {})
+        return
+      }
+      const buffer = decoded.get(sample)
+      if (context && output && buffer) {
+        active.get(sample)?.stop()
+        const source = context.createBufferSource()
+        const gain = context.createGain()
+        source.buffer = buffer
+        gain.gain.value = levels[sample]
+        source.connect(gain).connect(output)
+        source.onended = () => {
+          if (active.get(sample) === source) active.delete(sample)
+          source.disconnect()
+          gain.disconnect()
+        }
+        active.set(sample, source)
+        source.start()
+        return
+      }
+      key = fallback[sample]
+    }
+    const destination = output
+    if (!context || !destination) return
     const tick = key === 'tick'
     notes[key as keyof typeof notes].forEach((hz, i) => {
       const osc = context.createOscillator()
@@ -115,9 +180,9 @@ function createPlayer(initial: number) {
       osc.type = key === 'stamp' || key === 'warning' ? 'triangle' : 'sine'
       osc.frequency.value = hz
       gain.gain.setValueAtTime(0, start)
-      gain.gain.linearRampToValueAtTime(volume * (tick ? .035 : .12), start + .006)
+      gain.gain.linearRampToValueAtTime(tick ? .035 : .12, start + .006)
       gain.gain.exponentialRampToValueAtTime(.0001, end)
-      osc.connect(gain).connect(context.destination)
+      osc.connect(gain).connect(destination)
       voices.add(osc)
       osc.onended = () => { voices.delete(osc); gain.disconnect(); osc.disconnect() }
       osc.start(start)
@@ -126,6 +191,7 @@ function createPlayer(initial: number) {
   }
   function setVolume(value: number) {
     volume = value / 100
+    if (output) output.gain.value = volume
     samples.forEach((audio, key) => { audio.volume = levels[key] * volume })
     if (!volume) stop()
     else unlock()

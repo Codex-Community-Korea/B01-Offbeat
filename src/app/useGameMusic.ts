@@ -93,9 +93,9 @@ function createMusic() {
 
   function visibility() {
     if (document.hidden) void context.suspend().catch(() => {})
-    else void context.resume().catch(() => {})
+    else if (context.state !== 'running') void context.resume().catch(() => {})
   }
-  return { sync, visibility, playing: () => current?.track, dispose() { revision++; void context.close() } }
+  return { sync, visibility, dispose() { revision++; void context.close() } }
 }
 
 export function useGameMusic(phase: GameState['phase'], risk: number) {
@@ -106,7 +106,9 @@ export function useGameMusic(phase: GameState['phase'], risk: number) {
   useEffect(() => { if (enabled) preloadMusic() }, [enabled])
   useEffect(() => {
     function start() {
-      if (!window.AudioContext || !musicVolume || !track || player.current?.playing() === track) return
+      if (!window.AudioContext) return
+      if (player.current) return player.current.visibility()
+      if (!musicVolume || !track) return
       try {
         player.current ??= createMusic()
         player.current.visibility()
@@ -116,11 +118,14 @@ export function useGameMusic(phase: GameState['phase'], risk: number) {
     const visibility = () => player.current?.visibility()
     document.addEventListener('pointerdown', start, true)
     document.addEventListener('keydown', start, true)
+    document.addEventListener('click', start, true)
     document.addEventListener('visibilitychange', visibility)
-    void player.current?.sync(track, musicVolume)
+    if (player.current) void player.current.sync(track, musicVolume)
+    else start()
     return () => {
       document.removeEventListener('pointerdown', start, true)
       document.removeEventListener('keydown', start, true)
+      document.removeEventListener('click', start, true)
       document.removeEventListener('visibilitychange', visibility)
     }
   }, [track, musicVolume])
