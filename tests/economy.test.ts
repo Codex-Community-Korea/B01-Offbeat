@@ -2,8 +2,8 @@ import { expect, it } from 'vitest';
 import {
   buy, canBuy, getKeepView, getShopView, confirmTurn, createGame, dealHand, goKeep, goPay, keepCard, openShop,
   pay, reduce, resolveDone, restart, skipShop,
-} from '../src/game';
-import { v12, v13, type GameState } from '../src/shared';
+} from './helpers/runWithInvariants';
+import { v12, v13, type GameEvent, type GameState } from '../src/shared';
 import { sampleState } from './fixtures/sampleState';
 
 const selected: GameState = {
@@ -30,12 +30,17 @@ it('상점 진입과 구매는 납부액을 남기고 중복 구매를 막는다
 });
 
 it('메아리는 두 프리셋 모두 하루 한 번이며 v12에서만 게임당 세 번째 구매가 가능하다', () => {
-  const rich = { ...shop, gold: 5000, echoBought: 1 };
+  const first = buy({ ...shop, gold: 5200 }, 'echo', v13);
+  expect(first.echoBought).toBe(1);
+  const rich = { ...first, day: 2, shopPurchases: [], echoPending: false };
   const second = reduce(rich, { type: 'BUY', id: 'echo' }, v13).state;
   expect(second).toMatchObject({ echoBought: 2, echoPending: true, gold: 4800, shopPurchases: ['echo'] });
   expect(buy(second, 'echo', v12)).toBe(second);
-  const next = { ...second, day: 2, shopPurchases: [], echoPending: false };
+  const next = { ...second, day: 3, shopPurchases: [], echoPending: false };
   expect(buy(next, 'echo', v13)).toBe(next);
+  const reset = restart(next, 'fresh', 11);
+  expect(reset.echoBought).toBe(0);
+  expect(reset.echoPending).toBe(false);
   expect(buy(next, 'echo', v12).echoBought).toBe(3);
 });
 
@@ -209,4 +214,74 @@ it('망각 후 다시 생성한 무리는 이전 fedStreak를 이어받지 않�
   expect(pack).toMatchObject({ quantity: 1, fedStreak: 1, createdDay: 2 });
   expect(pack?.id).not.toBe(previous.id);
   expect(recreated.history.at(-1)?.growthEvents).toEqual([]);
+});
+
+it('납부액이 부족해도 위험 100이면 정산을 표시한 뒤 파산보다 붕괴가 우선한다', () => {
+  const input = { ...selected, gold: 0, risk: 90 };
+  const hit = reduce(input, { type: 'CONFIRM' }, v13).state;
+  expect(hit).toMatchObject({ phase: 'resolving', gold: 0, risk: 100, ending: null });
+  expect(hit.gold).toBeLessThan(hit.history.at(-1)!.fee);
+  const settled = reduce(hit, { type: 'RESOLVE_DONE' }, v13).state;
+  expect(settled).toMatchObject({ phase: 'settlement', ending: null, gold: 0 });
+  expect(pay(settled, v13)).toBe(settled);
+  expect(openShop(settled, v13)).toEqual({ ...settled, phase: 'ending', ending: 'collapse' });
+});
+
+it('확정·구매·납부를 연타해도 한 번만 반영하고 메아리는 다음 날 한 턴만 적용한다', () => {
+  function twice(state: GameState, event: GameEvent) {
+    const first = reduce(state, event, v13).state;
+    expect(reduce(first, event, v13).state).toBe(first);
+    return first;
+  }
+  const hit = twice(selected, { type: 'CONFIRM' });
+  expect(hit.gold).toBe(300);
+  expect(hit.history).toHaveLength(1);
+  const entered = openShop(resolveDone(hit), v13);
+  const purchased = twice(entered, { type: 'BUY', id: 'echo' });
+  expect(purchased.gold).toBe(100);
+  const dayTwo = twice(goPay(goKeep(purchased, v13), v13), { type: 'PAY' });
+  expect(dayTwo).toMatchObject({ day: 2, gold: 50, echoPending: true });
+  const generic = { place: 'mine', entity: 'water', property: 'heal' } as const;
+  const boosted = confirmTurn({ ...dayTwo, selection: generic, residentId: 'merchant' }, v13);
+  expect(boosted.history.at(-1)).toMatchObject({ productionMultiplier: 2, productionIncome: 300 });
+  expect(boosted.echoPending).toBe(false);
+  const dayThree = pay(goPay(skipShop(resolveDone(boosted), v13), v13), v13);
+  const ordinary = confirmTurn({ ...dayThree, selection: generic, residentId: 'merchant' }, v13);
+  expect(ordinary.history.at(-1)).toMatchObject({ day: 3, productionMultiplier: 1, productionIncome: 150 });
+});
+
+it('황금 혀 구매 후에도 상인 보너스 최솟값은 50G이다', () => {
+  const upgraded = buy(shop, 'golden_tongue', v13);
+  const next = pay(goPay(goKeep(upgraded, v13), v13), v13);
+  const settled = confirmTurn({ ...next, residentId: 'merchant',
+    selection: { place: 'mine', entity: 'water', property: 'heal' } }, v13);
+  expect(settled.history.at(-1)).toMatchObject({ productionIncome: 150, instantIncome: 40, residentBonus: 50 });
+});
+
+it('망각은 기존 발견 기록을 유지하고 위험을 정확히 10만큼 낮춘다', () => {
+  const state = { ...shop, risk: 31 };
+  const next = buy(state, 'oblivion', v13, state.activeRumors[0].id);
+  expect(next.risk).toBe(21);
+  expect(next.discoveredRecipes).toEqual(state.discoveredRecipes);
+  expect(next.activeRumors).toEqual([]);
+});
+
+it('상품 상태와 사유, 대상이 지정된 canBuy와 실제 구매 결과가 일치한다', () => {
+  for (const state of [shop, settlement, { ...shop, gold: 50 }, { ...shop, activeRumors: [] },
+    { ...shop, ownedGoldenTongue: true, echoBought: 2 }]) {
+    for (const item of getShopView(state, v13)) {
+      const target = item.id === 'oblivion' ? state.activeRumors.at(0)?.id : undefined;
+      const available = item.state === 'available';
+      expect(Boolean(item.reason)).toBe(!available);
+      expect(canBuy(state, item.id, v13, target)).toBe(available);
+      expect(buy(state, item.id, v13, target) !== state).toBe(available);
+    }
+  }
+  expect(getShopView({ ...shop, activeRumors: [] }, v13)).toContainEqual({
+    id: 'oblivion', state: 'sold', reason: '제거할 활성 소문이 없습니다',
+  });
+  for (const target of [undefined, 'missing']) {
+    expect(canBuy(shop, 'oblivion', v13, target)).toBe(false);
+    expect(buy(shop, 'oblivion', v13, target)).toBe(shop);
+  }
 });

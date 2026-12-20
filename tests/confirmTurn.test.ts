@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { computeTurn, confirmTurn, createGame, reduce, selectCard } from '../src/game';
+import { computeTurn, confirmTurn, createGame, reduce, selectCard } from './helpers/runWithInvariants';
 import { v13, type GameState, type ResidentId, type SpecialRecipeId } from '../src/shared';
 import { makeSelectState, settleAndAdvance } from './helpers/baselineRunner';
 
@@ -92,6 +92,7 @@ it('시간의 나무와 메아리가 겹쳐도 연쇄 종류별 한 번만 기�
   const fed = advance('infinite_crystal', advance('gold_eater', advance('golden_tree')));
   const next = confirmTurn(select('tree_of_time', { ...fed, echoPending: true }), v13);
   expect(next.echoPending).toBe(false);
+  expect(next.activeRumors.map(r => r.id)).toEqual(fed.activeRumors.map(r => r.id));
   expect(last(next)).toMatchObject({ productionIncome: 1280, residentBonus: 128,
     productionMultiplier: 2, totalIncome: 1408, effectSlotId: 'tower_1',
     comboEvents: [
@@ -133,6 +134,8 @@ it('아이 결과는 결정적이고 실패 위험을 항목으로 남긴다', (
     const next = confirmTurn(s, v13);
     const result = last(next);
     expect(confirmTurn(s, v13)).toEqual(next);
+    expect(confirmTurn(next, v13)).toBe(next);
+    expect(settleAndAdvance(next).history.at(-1)).toEqual(result);
     outcomes.add(result.residentOutcome);
     if (result.residentOutcome === 'child_gold') {
       expect(result).toMatchObject({ residentBonus: 45, riskDelta: 5 });

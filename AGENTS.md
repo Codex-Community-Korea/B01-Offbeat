@@ -322,5 +322,6 @@ POST /api/rumor-text
 - 붕괴일에도 CONFIRM → resolving → RESOLVE_DONE → settlement를 거친다. 마지막 TurnResult.riskAfter가 설정 상한이면 OPEN_SHOP, SKIP_SHOP, GO_KEEP, GO_PAY 중 첫 이벤트로 즉시 붕괴 엔딩에 진입한다. 구매·보관·납부는 차단한다.
 - 전날 보관 카드는 상점까지 유지하고 GO_KEEP 또는 SKIP_SHOP으로 보관 단계에 들어갈 때 초기화한다. 재보관과 미보관이 가능하다. 마지막 확정 소문이 cursed_market이면 market은 보관할 수 없다. PAY는 다음 날 추첨 직후 장소 금지를 해제한다.
 - 마지막 날 기본 설정에서는 SKIP_SHOP으로 payment로 이동한다. 생략 플래그가 꺼져 있어도 구매와 보관은 금지한다. 망각을 허용하는 실험 근거가 없다.
-- canBuy는 boolean을 유지한다. getShopView에서 메아리 게임당 한도 도달을 sold와 사유로 표시한다.
+- S6·S9 공개 계약에서 canBuy는 boolean을 유지한다. getShopView는 공통 상품 판정으로 상태와 구매 불가 사유를 제공한다. 메아리 게임당 한도 도달과 망각 대상 부재는 sold로 표시한다. 망각은 대상 선택 전에도 상품을 표시할 수 있다. canBuy는 지정한 활성 소문 ID까지 확인하고 buy는 실행 시 같은 판정으로 대상을 최종 검증한다.
+- getKeepView(state)는 기본 설정을 사용한다. 실험용 config를 전달하는 호출도 유지한다. getClue(state)와 기존 getClue(hand, discovered)는 이예주 구현 연결 전까지 null을 반환한다.
 - 재도전은 발견 기록만 이월한다. attachTurnText는 runId를 검사하고 최초 발견일의 빈 설명만 채운다. 단서 구현과 notebook.ts, endingSummary.ts는 이예주와 협의 전까지 변경하지 않는다.

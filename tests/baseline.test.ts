@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { cards } from '../src/shared';
-import { confirmTurn, createGame, previewTurn, reduce } from '../src/game';
+import { confirmTurn, createGame, previewTurn, reduce } from './helpers/runWithInvariants';
 import { v12 } from '../src/shared/presets/v12';
 import { v13 } from '../src/shared/presets/v13';
 import { makeSelectState } from './helpers/baselineRunner';
@@ -58,6 +58,7 @@ test.each([
     expect(settled).toMatchObject({ phase: 'resolving', ending: null, gold: before[i], risk: riskAfter,
       lastResidentId: residentId, hand: selected.hand, selection: selected.selection });
     const pack = settled.activeRumors.find(r => r.recipeId === 'gold_eater');
+    if (result.day === 2 || result.day === 3) expect(pack?.fedStreak).toBe(result.day - 1);
     if (result.day === 4) {
       expect(pack).toMatchObject({ quantity: 2, fedStreak: 0 });
       expect(result.growthEvents).toEqual([{ rumorId: pack?.id, kind: 'breed', effectiveDay: 5 }]);
@@ -66,6 +67,14 @@ test.each([
       expect(result.growthEvents).toEqual([]);
     }
     expect(settled.activeRumors.filter(r => r.recipeId === 'infinite_crystal')).toHaveLength(crystals);
+    const sales = result.incomeBreakdown.filter(item => item.source.endsWith('판매'));
+    if (result.day === 4) {
+      expect(sales).toEqual([{ source: '황금 판매', amount: 150 }, { source: '보석 판매', amount: 640 }]);
+    }
+    if (result.day === 7) {
+      expect(result.gemMultiplier).toBe(4);
+      expect(sales).toEqual([{ source: '보석 판매', amount: 2560 }]);
+    }
     const settlement = reduce(settled, { type: 'RESOLVE_DONE' }, config).state;
     expect(settlement.phase).toBe('settlement');
     const skipped = reduce(settlement, { type: 'SKIP_SHOP' }, config).state;

@@ -1,5 +1,5 @@
 import { expect, expectTypeOf, it } from 'vitest';
-import * as game from '../src/game';
+import * as game from './helpers/runWithInvariants';
 import { cardIds, cards, v13 } from '../src/shared';
 import type { GameEvent, GameState, TurnPreview } from '../src/shared';
 import { sampleState } from './fixtures/sampleState';
@@ -62,7 +62,37 @@ it('공개 API를 앱에서 사용하는 인자와 반환 타입으로 호출할
   expectTypeOf(game.getShopView(s, v13)).toEqualTypeOf<game.ShopItemView[]>();
   expectTypeOf(game.getKeepView(s, v13)).toEqualTypeOf<game.KeepView>();
   expectTypeOf(game.getClue(hand, discoveredRecipes)).toEqualTypeOf<game.Clue | null>();
+  expect(game.getKeepView(s)).toEqual(game.getKeepView(s, v13));
+  expect(game.getClue(s)).toBeNull();
   expect(game.getClue(hand, discoveredRecipes)).toBeNull();
   expectTypeOf(game.canBuy(s, 'echo', v13)).toEqualTypeOf<boolean>();
   expectTypeOf(game.getFee(s, v13)).toEqualTypeOf<number>();
+});
+
+it('손패 순서를 유지하고 잠금, 선택, 보관 순으로 표시한다', () => {
+  const kept: GameState = { ...sampleState, storedCard: 'gold' };
+  const views = game.getHandView(kept);
+  expect(views.map(v => v.id)).toEqual(kept.hand);
+  expect(views).toContainEqual({ id: 'gold', state: 'kept' });
+  expect(views).toContainEqual({ id: 'forest', state: 'default' });
+  const chosen = game.selectCard(kept, 'gold').state;
+  expect(game.getHandView(chosen)).toContainEqual({ id: 'gold', state: 'selected' });
+  expect(game.getHandView({ ...chosen, phase: 'resolving' })).toEqual(
+    chosen.hand.map(id => ({ id, state: 'locked' })));
+});
+
+it('주민 선택 표시와 사제 거부 사유는 선택 API를 따른다', () => {
+  const selected = game.selectResident(sampleState, 'merchant').state;
+  for (const state of [game.selectCard(selected, 'gold').state, { ...selected, lastResidentId: 'priest' as const }]) {
+    const views = game.getResidentViews(state, v13);
+    expect(views.find(v => v.id === 'merchant')?.state).toBe('selected');
+    expect(views.find(v => v.id === 'child')?.state).toBe('default');
+    expect(views.find(v => v.id === 'priest')).toMatchObject({
+      state: 'disabled', reason: game.selectResident(state, 'priest').reason,
+    });
+  }
+  const config = { ...v13, residents: { ...v13.residents, priest: { risk: -9 } } };
+  const locked = game.getResidentViews({ ...selected, phase: 'resolving' }, config);
+  expect(locked.map(v => v.state)).toEqual(['disabled', 'disabled', 'disabled']);
+  expect(locked.find(v => v.id === 'priest')?.effectText).toContain('-9');
 });

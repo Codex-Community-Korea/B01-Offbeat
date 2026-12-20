@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { confirmTurn, createGame, previewTurn } from '../src/game';
+import { confirmTurn, createGame, previewTurn } from './helpers/runWithInvariants';
 import { v13, type GameState, type ResidentId, type SpecialRecipeId } from '../src/shared';
 import { makeSelectState, settleAndAdvance } from './helpers/baselineRunner';
 

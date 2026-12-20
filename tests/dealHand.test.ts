@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest';
-import { createGame, createRng, dealHand, startGame } from '../src/game';
-import { enumerateHands, filterHands } from '../src/game/dealHand';
+import { createGame, createRng, dealHand, startGame, enumerateHands, filterHands } from './helpers/runWithInvariants';
 import {
   cardIds, cards, slotsByPlace, specialRecipeIds, v13,
   type ActiveRumor, type CardId, type GameState, type PersistentRecipeId,

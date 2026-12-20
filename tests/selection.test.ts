@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createGame, reduce, selectCard, selectResident, startGame } from '../src/game';
+import { createGame, reduce, selectCard, selectResident, startGame } from './helpers/runWithInvariants';
 import { v13, type CardId, type GameState, type Phase } from '../src/shared';
 import { sampleState as sample } from './fixtures/sampleState';
 

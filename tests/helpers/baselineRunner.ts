@@ -1,4 +1,4 @@
-import { goPay, pay, resolveDone, skipShop } from '../../src/game';
+import { goPay, pay, resolveDone, skipShop } from './runWithInvariants';
 import { v13 } from '../../src/shared/presets/v13';
 import { cardIds, type GameState, type ResidentId, type TurnResult } from '../../src/shared';
 

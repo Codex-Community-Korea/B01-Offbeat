@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { attachTurnText, confirmTurn, restart } from '../src/game';
+import { expect, it, vi } from 'vitest';
+import { attachTurnText, confirmTurn, restart } from './helpers/runWithInvariants';
 import { v13, type GameState, type TurnText } from '../src/shared';
 import { sampleState } from './fixtures/sampleState';
 
@@ -54,4 +54,21 @@ it('재도전 후 이전 실행의 늦은 응답과 이번 실행의 다른 조�
     { id: 'golden_tree', description: '' },
     { id: 'sacred_well', description: later.eventDescription },
   ]);
+});
+
+it('특수 소문 여섯 종의 첫 발견 설명은 폴백과 재도전 이후에도 유지된다', ({ onTestFinished }) => {
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  const ids = ['golden_tree', 'gold_eater', 'infinite_crystal', 'sacred_well', 'cursed_market', 'tree_of_time'] as const;
+  const fetchRequest = vi.fn(() => { throw new Error('수첩에서 별도 AI 요청 발생'); });
+  vi.stubGlobal('fetch', fetchRequest);
+  let state = sampleState;
+  for (const id of ids) {
+    const [place, entity, property] = v13.recipes[id].cards;
+    const settled = confirmTurn({ ...state, residentId: 'merchant', selection: { place, entity, property } }, v13);
+    const saved = attachTurnText(settled, settled.runId, settled.day, { ...later, eventDescription: id });
+    const reset = restart(saved, 'retry-' + id, state.seed);
+    state = { ...sampleState, runId: reset.runId, discoveredRecipes: reset.discoveredRecipes };
+  }
+  expect(state.discoveredRecipes).toEqual(ids.map(id => ({ id, description: id })));
+  expect(fetchRequest).not.toHaveBeenCalled();
 });
