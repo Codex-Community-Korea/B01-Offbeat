@@ -14,3 +14,18 @@ it.each([
   expect(html.includes('class="shop-lock"')).toBe(locked)
   expect(html.includes('구매 완료')).toBe(boughtToday)
 })
+
+it.each([
+  ['echo', 'sold', true, false, '오늘 구매 종료'],
+  ['oblivion', 'sold', true, false, '오늘 구매 종료'],
+  ['echo', 'sold', true, true, '구매 한도 도달'],
+  ['echo', 'sold', false, true, '구매 한도 도달'],
+  ['golden_tongue', 'owned', true, false, '구매 한도 도달'],
+] as const)('%s limit label %s today=%s run=%s', (id, state, boughtToday, runLimitReached, label) => {
+  const html = renderToStaticMarkup(
+    <ShopItem id={id} state={state} boughtToday={boughtToday} runLimitReached={runLimitReached}/>
+  )
+  expect(html).toContain(label)
+  expect(html.includes('구매 완료')).toBe(boughtToday)
+  expect(html).not.toContain('class="shop-lock"')
+})

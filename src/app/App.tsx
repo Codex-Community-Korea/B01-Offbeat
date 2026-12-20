@@ -115,6 +115,8 @@ export function App() {
             fee={result.fee}
             items={getShopView(state, config).map(item => ({
               ...item,
+              runLimitReached: item.id === 'echo' && config.upgrades.echo.maxPerRun !== undefined
+                && state.echoBought >= config.upgrades.echo.maxPerRun,
               price: config.upgrades[item.id].price,
               goldAfterPurchase: getGoldAfterPurchase(state, item.id, config),
             }))}

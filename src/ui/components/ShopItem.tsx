@@ -8,6 +8,7 @@ export type ShopItemProps = {
   id: UpgradeId
   state: 'available' | 'owned' | 'sold' | 'insufficient'
   boughtToday?: boolean
+  runLimitReached?: boolean
   price?: number
   reason?: string
   selected?: boolean
@@ -31,13 +32,14 @@ const itemLabels = {
   },
 }
 
-export function ShopItem({ id, state, price = rules[id].price, reason, onSelect, selected, boughtToday }: ShopItemProps) {
+export function ShopItem({ id, state, price = rules[id].price, reason, onSelect, selected, boughtToday, runLimitReached }: ShopItemProps) {
   const [denial,setDenial]=useState(0)
   const lastClick=useRef(0)
   const item = itemLabels[id]
-  const purchased = state === 'owned' || (state === 'sold' && boughtToday)
+  const exhausted = state === 'owned' || (state === 'sold' && runLimitReached)
+  const purchased = exhausted || (state === 'sold' && boughtToday)
   const available = state === 'available'
-  const status = available ? (selected ? '선택됨' : '선택') : state === 'owned' ? '보유 중' : purchased ? '오늘 구매함' : '구매 불가'
+  const status = available ? (selected ? '선택됨' : '선택') : exhausted ? '구매 한도 도달' : purchased ? '오늘 구매 종료' : '구매 불가'
   const message = reason || (state === 'insufficient' ? '구매하면 오늘 납부액이 부족합니다' : '')
   function attempt(){
     if(state!=='available')setDenial(n=>n+1)
