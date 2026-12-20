@@ -1,4 +1,3 @@
-import { fillPendingDescriptions } from '../game/notebook'
 import { useCallback, useEffect, useMemo, useReducer } from 'react'
 import { attachTurnText, createGame, reduce } from '../game'
 import { loadDiscovered, saveDiscovered } from '../game/persistence'
@@ -26,12 +25,11 @@ export function gameReducer(state: GameState, event: Action) {
 }
 
 export function notebookEntries(state: GameState) {
-  return fillPendingDescriptions(state.discoveredRecipes, state.history)
+  // 화면과 v2 저장소에는 현재 실행의 응답 대기 표시를 전달하지 않는다.
+  return state.discoveredRecipes.map(({ id, description }) => ({ id, description }))
 }
 
 function begin(state: GameState) {
-  const discoveredRecipes = notebookEntries(state)
-  state = { ...state, discoveredRecipes }
   return { state, startDiscovered: state.discoveredRecipes.map(entry => entry.id) }
 }
 
@@ -50,7 +48,7 @@ export function useGameStore() {
     dispatch({ type: 'TEXT', runId, day, text })
   }, [])
   const text = useRumorText(state, accept)
-  const notebook = useMemo(() => notebookEntries(state), [state.discoveredRecipes, state.history])
+  const notebook = useMemo(() => notebookEntries(state), [state.discoveredRecipes])
   useEffect(() => {
     saveDiscovered(notebook)
   }, [notebook])

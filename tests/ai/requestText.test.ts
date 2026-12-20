@@ -121,6 +121,19 @@ test.each([
   })
 })
 
+test.each([
+  ['우물에서 물이 솟는대.', 'fallback'],
+  ['우물에서 치 유가 시작된대.', 'fallback'],
+  ['광산에서 맑은 것이 솟는대.', 'fallback'],
+  ['우물에서 맑은 것이 솟는대.', 'ai'],
+])('단서 공개 범위 %s', async (clueText, source) => {
+  const input = { ...request, requestId: request.requestId + '-clue', place: 'well', entity: 'water' } as const
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ requestId: input.requestId, source: 'ai', clueText })))
+  expect(await requestClueText(input)).toMatchObject({
+    source, clueText: source === 'ai' ? clueText : getClueFallback('well'),
+  })
+})
+
 test('중단을 무시한 단서 응답도 제한 시간이 지나면 버린다', async () => {
   vi.useFakeTimers()
   const input = { ...request, requestId: request.requestId + '-clue', place: 'forest', entity: 'gold' } as const
