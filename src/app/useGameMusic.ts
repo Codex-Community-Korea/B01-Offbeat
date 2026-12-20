@@ -3,13 +3,14 @@ import { riskDisplay } from '../shared/riskDisplay'
 import type { GameState } from '../shared'
 
 const storageKey = 'rumor.music.volume'
-const files = { main: 'main.mp3', danger: 'danger.mp3', prologue: 'prologue.mp3' }
+const files = { title: 'midnight-bells.mp3', main: 'main.mp3', danger: 'danger.mp3', prologue: 'prologue.mp3' }
 type Track = keyof typeof files
 
 export function musicFor(phase: GameState['phase'], risk: number, intro = false): Track | null {
   if (phase === 'ending') return null
   if (intro) return 'prologue'
-  return phase !== 'title' && risk >= riskDisplay.danger ? 'danger' : 'main'
+  if (phase === 'title') return 'title'
+  return risk >= riskDisplay.danger ? 'danger' : 'main'
 }
 
 function initialVolume() {
@@ -46,7 +47,7 @@ function preloadMusic() {
   if (!window.OfflineAudioContext || buffers.size === Object.keys(files).length) return
   try {
     const decoder = new OfflineAudioContext(2, 1, 32000)
-    void Promise.allSettled([load('main', decoder), load('prologue', decoder), load('danger', decoder)])
+    void Promise.allSettled([load('title', decoder), load('prologue', decoder), load('main', decoder), load('danger', decoder)])
   } catch { /* Use the live context on browsers without offline decoding. */ }
 }
 
@@ -63,8 +64,11 @@ function fade(param: AudioParam, now: number, duration: number, incoming: boolea
   }
 }
 
-function createMusic() {
+function createMusic(setBlocked: (blocked: boolean) => void) {
   const context = new AudioContext()
+  const update = () => setBlocked(context.state !== 'running')
+  context.onstatechange = update
+  update()
   const master = context.createGain()
   master.connect(context.destination)
   let current: { track: Track; source: AudioBufferSourceNode; gain: GainNode } | undefined
@@ -105,11 +109,12 @@ function createMusic() {
     if (document.hidden) void context.suspend().catch(() => {})
     else if (context.state !== 'running') void context.resume().catch(() => {})
   }
-  return { sync, visibility, dispose() { revision++; void context.close() } }
+  return { sync, visibility, dispose() { context.onstatechange = null; revision++; void context.close() } }
 }
 
 export function useGameMusic(phase: GameState['phase'], risk: number, intro = false) {
   const [musicVolume, onMusicVolume] = useState(initialVolume)
+  const [blocked, setBlocked] = useState(false)
   const track = musicFor(phase, risk, intro)
   const player = useRef<ReturnType<typeof createMusic> | null>(null)
   const enabled = musicVolume > 0
@@ -120,7 +125,7 @@ export function useGameMusic(phase: GameState['phase'], risk: number, intro = fa
       if (player.current) return player.current.visibility()
       if (!musicVolume || !track) return
       try {
-        player.current ??= createMusic()
+        player.current = createMusic(setBlocked)
         player.current.visibility()
         void player.current.sync(track, musicVolume)
       } catch { /* Keep gameplay available without audio. */ }
@@ -140,9 +145,9 @@ export function useGameMusic(phase: GameState['phase'], risk: number, intro = fa
     }
   }, [track, musicVolume])
   useEffect(() => () => { player.current?.dispose(); player.current = null }, [])
-  return { musicVolume, onMusicVolume(value: number) {
+  return { blocked, resumeMusic: () => player.current?.visibility(), musicVolume, onMusicVolume(value: number) {
     if (!player.current && value && window.AudioContext) {
-      try { player.current = createMusic(); player.current.visibility() } catch { /* Audio unavailable. */ }
+      try { player.current = createMusic(setBlocked); player.current.visibility() } catch { /* Audio unavailable. */ }
     }
     onMusicVolume(value)
     try { localStorage.setItem(storageKey, String(value)) } catch { /* Session only. */ }
