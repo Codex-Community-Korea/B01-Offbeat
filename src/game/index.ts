@@ -27,7 +27,7 @@ export type KeepView = { cards: CardId[]; keptId: CardId | null };
 export { previewTurn } from './previewTurn';
 
 export { resolveDone, openShop, skipShop, goKeep, goPay, restart } from './flow';
-export { buy, canBuy, getShopView, type ShopItemView } from './shop';
+export { buy, canBuy, getGoldAfterPurchase, getShopView, type ShopItemView } from './shop';
 export { keepCard, pay } from './payment';
 export { attachTurnText } from './turnText';
 

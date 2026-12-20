@@ -29,7 +29,7 @@ function Row({name,children,report}:{name:string;children:ReactNode;report?:(val
   const [sample,setSample]=useState(n===7?2:n===6||n===5?1:0)
   if(focus && focus!==n)return null
   const list=Array.isArray(children)?children:[children]
-  return <section data-row={n}><div className="row-label">{focus===4&&<button onClick={()=>setSale(!sale)}>{sale?'상태별 보기':'상품 3종'}</button>}{focus>0&&n>=5&&list.map((_,i)=><button key={i} onClick={()=>setSample(i)} aria-pressed={sample===i}>{[['문장 없음','AI 예시','최대 길이'],['미보관','고목 보관'],['미발견','정산 전','정산 후','최대 길이']][n-5][i]}</button>)}</div><h2>{name}</h2><div className="samples">{focus===4&&sale?<><ShopItem id="golden_tongue" state="available" onBuy={()=>report?.('황금 혀 구매 요청')}/>{list[0]}<ShopItem id="oblivion" state="available" onBuy={()=>report?.('망각 구매 요청')}/></>:focus&&n>=5?list[sample]:n===5?list.slice(0,2):n===7?list.slice(0,3):children}</div></section>
+  return <section data-row={n}><div className="row-label">{focus===4&&<button onClick={()=>setSale(!sale)}>{sale?'상태별 보기':'상품 3종'}</button>}{focus>0&&n>=5&&list.map((_,i)=><button key={i} onClick={()=>setSample(i)} aria-pressed={sample===i}>{[['문장 없음','AI 예시','최대 길이'],['미보관','고목 보관'],['미발견','정산 전','정산 후','최대 길이']][n-5][i]}</button>)}</div><h2>{name}</h2><div className="samples">{focus===4&&sale?<><ShopItem id="golden_tongue" state="available" onSelect={()=>report?.('황금 혀 선택')}/>{list[0]}<ShopItem id="oblivion" state="available" onSelect={()=>report?.('망각 선택')}/></>:focus&&n>=5?list[sample]:n===5?list.slice(0,2):n===7?list.slice(0,3):children}</div></section>
 }
 export function Parts() {
   const [message,report] = useState('부품을 누르거나 지도 소문에 마우스를 올려 보세요.')
@@ -62,7 +62,7 @@ export function Parts() {
           <MapObject key={state} state={state} recipeId={(['infinite_crystal','golden_tree','gold_eater','golden_tree','generic'] as const)[i]} quantity={1} x={77+i*154} y={60} onHover={()=>report('지도 상태 · '+state)}/>)}</div>
       </Row>
       <Row report={report} name="04  상점 · ShopItem">
-        <ShopItem id="echo" state="available" onBuy={()=>report('메아리 구매 요청')}/>
+        <ShopItem id="echo" state="available" onSelect={()=>report('메아리 선택')}/>
         <ShopItem id="golden_tongue" state="owned"/>
         <ShopItem id="echo" state="sold" reason="메아리는 게임당 2회"/>
         <ShopItem id="oblivion" state="insufficient"/>
