@@ -39,6 +39,12 @@ export function goPay(state: GameState, config: BalanceConfig): GameState {
   return { ...state, phase: 'payment' };
 }
 
+export function backToShop(state: GameState, config: BalanceConfig): GameState {
+  if (state.phase !== 'payment') return wrongPhase(state, 'BACK_TO_SHOP');
+  if (isCollapsed(state, config) || (state.day === config.totalDays && config.skipDay7Shop)) return state;
+  return { ...state, phase: 'shop' };
+}
+
 export function restart(
   state: GameState, runId: string, seed: number, config: BalanceConfig = defaultConfig,
 ): GameState {

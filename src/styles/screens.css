@@ -9,6 +9,30 @@
 .lv :is(h1,h2,p,ol,dl,dd){margin:0}
 .lv button{font:700 22px var(--font-title);cursor:pointer;border:0;background:none;color:inherit}
 .lv button:focus-visible{outline:3px solid var(--gold-light);outline-offset:5px}
+.lv .screen-secondary, .rum-market .screen-secondary {
+  position: absolute;
+  bottom: 44px;
+  left: 54px;
+  z-index: 1;
+  padding: 9px 16px;
+  border: 1px solid var(--sepia);
+  background: var(--ink-dark);
+  color: var(--gold-light);
+  font: 700 16px var(--font-title);
+  cursor: pointer;
+}
+.lv .screen-secondary:hover:enabled, .rum-market .screen-secondary:hover { border-color: var(--gold-light); }
+.lv .screen-secondary:disabled { opacity: .55; cursor: default; }
+.settlement-review { width: min(420px, 75vw); color: var(--ink-dark); }
+.settlement-review dl { margin: 16px 0; }
+.settlement-review dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-top: 1px solid var(--sepia);
+}
+.settlement-review dd { margin: 0; white-space: nowrap; font-weight: 700; }
 .lv-back{position:absolute;inset:0;z-index:-2;pointer-events:none;background:var(--desk)}
 .lv-back .asset-map{width:1944px;height:879px;position:absolute;left:-260px;top:-120px}
 .lv-back:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse,var(--desk) 0%,transparent 100%);opacity:.25}

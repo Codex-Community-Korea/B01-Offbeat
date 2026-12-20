@@ -28,9 +28,9 @@ const roman=['I','II','III','IV','V','VI','VII']
 const number=(value:number)=>value.toLocaleString('ko-KR')
 type PaymentProps={
   day:number; fees:readonly number[]; gold:number; fee:number; remaining?:number
-  shortage?:number; onPay:()=>void
+  shortage?:number; onPay:()=>void; backLabel?:string; onBack?:()=>void
 }
-export function PaymentView({day,fees,gold,fee,remaining,shortage,onPay}:PaymentProps){
+export function PaymentView({day,fees,gold,fee,remaining,shortage,onPay,backLabel,onBack}:PaymentProps){
   const last=day===fees.length
   const insufficient=gold<fee
   const amount=insufficient?shortage:remaining
@@ -67,6 +67,7 @@ export function PaymentView({day,fees,gold,fee,remaining,shortage,onPay}:Payment
         <p>내일 납부액 {number(fees[day])} G</p>
       </>}
     </section>
+    {onBack&&<button className="screen-secondary" type="button" disabled={paying} onClick={onBack}>{backLabel}</button>}
     <button className="lv-seal" type="button" disabled={paying} onClick={pay}><SealLabel label={insufficient?'결과 보기':last?'납부하고 탈출하기':'납부하기'}/></button>
   </main>
 }
@@ -74,7 +75,7 @@ export function PaymentView({day,fees,gold,fee,remaining,shortage,onPay}:Payment
 type EndingProps={
   ending:'success'|'bankruptcy'|'collapse'
   headline?:string; daysPlayed:number; finalGold:number; risk?:number; fees:readonly number[]
-  records?:ReactNode; letter:ReactNode; onRestart:()=>void
+  records?:ReactNode; letter:ReactNode; onRestart:()=>void; onReview?:()=>void
 }
 const verdict={
   success:['완납','저주를 갚고 마을을 떠났다'],
@@ -120,7 +121,7 @@ function TornLedger({headline,daysPlayed,finalGold,risk,fees,records}:Pick<Endin
   </section>
 }
 
-export function EndingView({ending,headline,daysPlayed,finalGold,risk,fees,records,letter,onRestart}:EndingProps){
+export function EndingView({ending,headline,daysPlayed,finalGold,risk,fees,records,letter,onRestart,onReview}:EndingProps){
   const [stamp,title]=verdict[ending]
   const {running,skip}=usePresentation(2400)
   const paid=ending==='success'?daysPlayed:daysPlayed-1
@@ -140,15 +141,16 @@ export function EndingView({ending,headline,daysPlayed,finalGold,risk,fees,recor
     </section>}
     <strong className="lv-stamp">{stamp}</strong>
     <aside className="lv-letter"><Paper shape="page"/><small id="village-letter-title">마을에서 온 편지</small><div role="region" aria-labelledby="village-letter-title" tabIndex={0}>{letter}</div></aside>
+    {onReview&&<button className="screen-secondary" type="button" onClick={onReview}>마지막 정산 보기</button>}
     <button type="button" className="lv-seal" onClick={onRestart}><SealLabel label="처음으로"/></button>
   </main>
 }
 
 type TutorialProps={
   fees:readonly number[]; collapseRisk:number
-  onDone:()=>void; label?:string
+  onDone:()=>void; label?:string; onBack?:()=>void
 }
-export function TutorialView({fees,collapseRisk,onDone,label='시작하기'}:TutorialProps){
+export function TutorialView({fees,collapseRisk,onDone,label='시작하기',onBack}:TutorialProps){
   const steps=[
     ['조합','장소 · 대상 · 속성 카드를 한 장씩 골라 소문을 만듭니다.'],
     ['주민','누구에게 퍼뜨릴지 고릅니다. 주민마다 효과가 다릅니다.'],
@@ -172,6 +174,7 @@ export function TutorialView({fees,collapseRisk,onDone,label='시작하기'}:Tut
         <span className="lv-wax">{i+1}</span><div><h2>{name}</h2>{text}</div>
       </li>)}</ol>
     </article>
+    {onBack&&<button className="screen-secondary" type="button" onClick={onBack}>← 타이틀로</button>}
     <button type="button" className="lv-seal" onClick={onDone}><SealLabel label={label}/></button>
   </main>
 }

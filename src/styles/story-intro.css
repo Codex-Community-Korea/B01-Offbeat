@@ -37,6 +37,7 @@
 .story-chapter h1 { margin: 8px 0 0; font:800 48px/1.25 var(--font-title); color:var(--paper-light); text-shadow:0 4px 10px var(--desk); }
 .story-skip { border:1px solid var(--sepia); padding:10px 17px; color:var(--paper-light); background:color-mix(in srgb,var(--desk) 80%,transparent); font:700 16px var(--font-title); cursor:pointer; }
 .story-skip span { color:var(--gold-light); margin-left: 8px; }
+.story-heading-actions { display: flex; gap: 12px; }
 .story-portrait {
   position:absolute;
   z-index:2;

@@ -47,7 +47,7 @@ function TypedDialogue({ text, reducedMotion, finished, onFinished, onAdvance }:
   </button>
 }
 
-export function StoryIntro({ onComplete, reducedMotion = false }: { onComplete: () => void; reducedMotion?: boolean }) {
+export function StoryIntro({ onComplete, onBack, reducedMotion = false }: { onComplete: () => void; onBack: () => void; reducedMotion?: boolean }) {
   const [index, setIndex] = useState(0)
   const [finished,setFinished]=useState(false)
   const systemReduced=useReducedMotion()
@@ -80,7 +80,10 @@ export function StoryIntro({ onComplete, reducedMotion = false }: { onComplete: 
           <span>{roman[index]} / IV</span>
           <h1>{scene.title}</h1>
         </div>
-        <button type="button" className="story-skip" onClick={onComplete}>건너뛰기 <span aria-hidden="true">→</span></button>
+        <div className="story-heading-actions">
+          <button type="button" className="story-skip" onClick={onBack}>← 타이틀로</button>
+          <button type="button" className="story-skip" onClick={onComplete}>건너뛰기 <span aria-hidden="true">→</span></button>
+        </div>
       </header>
       <div className="story-portrait">
         <AssetImage asset="resident-priest"/>

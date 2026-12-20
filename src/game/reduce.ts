@@ -1,4 +1,4 @@
-import { resolveDone, openShop, skipShop, goPay, restart } from './flow';
+import { resolveDone, openShop, skipShop, goPay, backToShop, restart } from './flow';
 import { buy } from './shop';
 import { pay } from './payment';
 import { confirmTurn } from './turn';
@@ -28,6 +28,8 @@ export function reduce(state: GameState, event: GameEvent, config: BalanceConfig
       return { state: buy(state, event.id, config, event.targetRumorId) };
     case 'GO_PAY':
       return { state: goPay(state, config) };
+    case 'BACK_TO_SHOP':
+      return { state: backToShop(state, config) };
     case 'PAY':
       return { state: pay(state, config) };
     case 'RESTART':
