@@ -262,3 +262,14 @@ button.rum-shop:focus-visible { outline: 3px solid var(--gold-light); outline-of
   0%, 10%, 100% { stroke-dashoffset: 0; opacity: 1; }
   56%, 68% { stroke-dashoffset: -1; opacity: 0; }
 }
+
+button.rum-shop > svg.shop-lock[aria-hidden] {
+  position: absolute;
+  top: 94px;
+  right: 46px;
+  width: 56px;
+  height: 66px;
+  transform: rotate(9deg);
+  filter: drop-shadow(1px 3px 3px var(--desk));
+  pointer-events: none;
+}
