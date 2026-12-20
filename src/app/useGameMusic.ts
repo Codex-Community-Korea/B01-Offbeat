@@ -3,7 +3,7 @@ import { riskDisplay } from '../shared/riskDisplay'
 import type { GameState } from '../shared'
 
 const storageKey = 'rumor.music.volume'
-const files = { main: 'main.wav', danger: 'danger.wav' }
+const files = { main: 'main.mp3', danger: 'danger.mp3' }
 type Track = keyof typeof files
 
 export function musicFor(phase: GameState['phase'], risk: number): Track | null {
@@ -21,26 +21,40 @@ function initialVolume() {
   return 35
 }
 
+// Decode before the first gesture without opening a live audio output.
+// Share in-flight work across StrictMode mounts and subsequent track changes.
+const buffers = new Map<Track, Promise<AudioBuffer>>()
+function load(track: Track, decoder: BaseAudioContext) {
+  const cached = buffers.get(track)
+  if (cached) return cached
+  const promise = fetch(import.meta.env.BASE_URL + 'music/' + files[track])
+    .then(response => {
+      if (!response.ok) throw Error('Unavailable music')
+      return response.arrayBuffer()
+    })
+    .then(data => decoder.decodeAudioData(data))
+    .catch(error => {
+      buffers.delete(track)
+      throw error
+    })
+  buffers.set(track, promise)
+  return promise
+}
+
+function preloadMusic() {
+  if (!window.OfflineAudioContext || buffers.size === 2) return
+  try {
+    const decoder = new OfflineAudioContext(2, 1, 32000)
+    void Promise.allSettled([load('main', decoder), load('danger', decoder)])
+  } catch { /* Use the live context on browsers without offline decoding. */ }
+}
+
 function createMusic() {
   const context = new AudioContext()
   const master = context.createGain()
   master.connect(context.destination)
-  const buffers = new Map<Track, Promise<AudioBuffer>>()
   let current: { track: Track; source: AudioBufferSourceNode; gain: GainNode } | undefined
   let revision = 0
-
-  function load(track: Track) {
-    const cached = buffers.get(track)
-    if (cached) return cached
-    const promise = fetch(import.meta.env.BASE_URL + 'music/' + files[track])
-      .then(response => {
-        if (!response.ok) throw Error('Unavailable music')
-        return response.arrayBuffer()
-      })
-      .then(data => context.decodeAudioData(data))
-    buffers.set(track, promise)
-    return promise
-  }
 
   function fadeOut(duration: number) {
     if (!current) return
@@ -60,7 +74,7 @@ function createMusic() {
     if (!track) return fadeOut(.35)
     if (!volume || current?.track === track) return
     try {
-      const buffer = await load(track)
+      const buffer = await load(track, context)
       if (revision !== id) return
       const source = context.createBufferSource()
       const gain = context.createGain()
@@ -68,43 +82,45 @@ function createMusic() {
       source.loop = true
       source.connect(gain).connect(master)
       source.onended = () => { source.disconnect(); gain.disconnect() }
-      const duration = current ? 1.25 : .45
+      const duration = current ? .85 : .08
       fadeOut(duration)
       gain.gain.setValueAtTime(0, context.currentTime)
       gain.gain.linearRampToValueAtTime(1, context.currentTime + duration)
       source.start()
       current = { track, source, gain }
-    } catch { buffers.delete(track) }
+    } catch { /* A failed preload is evicted so a later gesture can retry. */ }
   }
 
   function visibility() {
     if (document.hidden) void context.suspend().catch(() => {})
     else void context.resume().catch(() => {})
   }
-  return { sync, visibility, dispose() { revision++; void context.close() } }
+  return { sync, visibility, playing: () => current?.track, dispose() { revision++; void context.close() } }
 }
 
 export function useGameMusic(phase: GameState['phase'], risk: number) {
   const [musicVolume, onMusicVolume] = useState(initialVolume)
   const track = musicFor(phase, risk)
   const player = useRef<ReturnType<typeof createMusic> | null>(null)
+  const enabled = musicVolume > 0
+  useEffect(() => { if (enabled) preloadMusic() }, [enabled])
   useEffect(() => {
     function start() {
-      if (!window.AudioContext || player.current || !musicVolume) return
+      if (!window.AudioContext || !musicVolume || !track || player.current?.playing() === track) return
       try {
-        player.current = createMusic()
+        player.current ??= createMusic()
         player.current.visibility()
         void player.current.sync(track, musicVolume)
       } catch { /* Keep gameplay available without audio. */ }
     }
     const visibility = () => player.current?.visibility()
-    document.addEventListener('pointerdown', start)
-    document.addEventListener('keydown', start)
+    document.addEventListener('pointerdown', start, true)
+    document.addEventListener('keydown', start, true)
     document.addEventListener('visibilitychange', visibility)
     void player.current?.sync(track, musicVolume)
     return () => {
-      document.removeEventListener('pointerdown', start)
-      document.removeEventListener('keydown', start)
+      document.removeEventListener('pointerdown', start, true)
+      document.removeEventListener('keydown', start, true)
       document.removeEventListener('visibilitychange', visibility)
     }
   }, [track, musicVolume])
