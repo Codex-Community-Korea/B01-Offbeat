@@ -22,9 +22,8 @@ button.rum-shop .shop-emblem {
 }
 .shop-emblem svg { width: 100%; height: 100%; display: block; }
 button.rum-shop strong { font: 900 27px/1.4 var(--font-title); color: var(--paper-light); }
-.shop-effect { min-height: 25px; font-weight: 600; color: var(--paper-light); }
+.shop-effect { min-height: 45px; max-width: 252px; display: grid; align-content: center; font-weight: 600; color: var(--paper-light); word-break: keep-all; }
 button.rum-shop small { font-size: 14px; line-height: 1.4; margin: 3px 0 0; }
-button.rum-shop .shop-period { color: var(--paper-light); }
 button.rum-shop .shop-limit { color: var(--gold-light); }
 button.rum-shop .ru-price { width: 124px; margin: 9px 0 6px; font-size: 30px; line-height: 52px; flex: none; }
 .shop-purchase {

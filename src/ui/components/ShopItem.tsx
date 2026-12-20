@@ -18,18 +18,15 @@ const { upgrades: rules, residents: { merchant }, echoMultiplier, oblivionRisk }
 const percent = (value: number) => value.toLocaleString('ko-KR', { style: 'percent' })
 const itemLabels = {
   golden_tongue: {
-    effect: `상인 보너스 ${percent(merchant.bonusRate)} → ${percent(merchant.upgradedRate)}`,
-    period: '이번 게임 내내',
+    effect: `이후 상인을 선택할 때마다 보너스 ${percent(merchant.bonusRate)} → ${percent(merchant.upgradedRate)}`,
     limit: `게임당 ${rules.golden_tongue.maxPerRun}회`,
   },
   echo: {
-    effect: `지속 생산 수익 ×${echoMultiplier}`,
-    period: '다음 날',
+    effect: `다음 날 지속 생산 수익 ${echoMultiplier}배`,
     limit: `하루 ${rules.echo.maxPerDay}회 · 게임당 ${rules.echo.maxPerRun}회`,
   },
   oblivion: {
-    effect: `지속 소문 하나 제거 · 위험 ${oblivionRisk}%p`,
-    period: '즉시 적용',
+    effect: `구매 즉시 선택한 지속 소문 제거 및 위험도 감소 (${oblivionRisk}%p)`,
     limit: `하루 ${rules.oblivion.maxPerDay}회`,
   },
 }
@@ -55,7 +52,6 @@ export function ShopItem({ id, state, price = rules[id].price, reason, onSelect,
       <span className="shop-emblem" data-art={'shop-' + id}><Emblem id={id}/></span>
       <strong>{upgrades[id].name}</strong>
       <span className="shop-effect">{item.effect}</span>
-      <small className="shop-period">{item.period}</small>
       <small className="shop-limit">{item.limit}</small>
       <span className="ru-price"><Paper shape="tag"/>{price.toLocaleString('ko-KR')} <em>G</em></span>
       <span className="shop-purchase">{status}</span>
