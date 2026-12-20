@@ -58,6 +58,13 @@
 .screen-title .lv-flourish{position:absolute;top:395px;left:540px}
 .screen-title p{position:absolute;top:424px;width:100%;font:30px var(--font-rumor);letter-spacing:1px}
 .screen-title .lv-seal{top:540px}
+:is(.screen-title,.screen-payment) .lv-seal{
+  --seal-size:80px;
+  --label-gap:48px;
+  left:50%;translate:-50% 0;margin-left:calc(var(--seal-size) / -2);
+  width:max-content;padding-inline:calc(var(--seal-size) + var(--label-gap)) var(--label-gap);
+}
+:is(.screen-title,.screen-payment) .lv-seal .ru-paper{width:calc(100% - var(--seal-size) / 2)}
 .screen-title .lv-link{position:absolute;top:645px;left:675px;width:90px;padding:0 0 5px;color:var(--gold-light);font-size:18px;border-bottom:1px solid}
 .screen-title .lv-back .asset-map{height:930px}
 .lv-day{position:absolute;top:18px;left:32px;color:var(--gold-light)}

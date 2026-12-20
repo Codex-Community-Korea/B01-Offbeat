@@ -131,7 +131,8 @@
 /* 정산 장부의 소문 기록 원형 프레임 */
 .ru-entry-art {
   position: absolute;
-  top: 19px;
+  top: 50%;
+  translate: 0 -50%;
   left: 16px;
   width: 56px;
   height: 56px;
