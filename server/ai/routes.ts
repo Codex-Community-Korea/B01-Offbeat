@@ -1,12 +1,15 @@
 import { cards as cardCatalog } from '../../src/shared/cards.ts'
+import { buildChronicleEvents, chronicleTitles } from '../../src/shared/chronicleEvents.ts'
+import { chronicleLimits, chronicleMaxBytes, chronicleTimeoutMs, isChronicleRequest, renderChroniclePlan } from '../../src/shared/chronicle.ts'
 import { rumorRequestMaxBytes as MAX_BODY_BYTES, rumorTextLimits as rumorLimits, validateRequestId, validateRumorTextRequest, type RumorTextRequest } from '../../src/shared/ai.ts'
 import { entities, getClueFallback, getRumorFallback, places, special } from '../../src/ai/fallback.ts'
 import { isValidAiText, validateClueText } from '../../src/ai/textValidation.ts'
 import { generateText, type TextFailure } from './openai.ts'
 import { reserveAiCall } from './rateLimit.ts'
-import { cluePrompt, rumorPrompt } from './prompts.ts'
+import { chroniclePrompt, cluePrompt, rumorPrompt } from './prompts.ts'
 
-type Route = 'rumor-text' | 'clue-text'
+type TurnRoute = 'rumor-text' | 'clue-text'
+export type AiRoute = TurnRoute | 'chronicle-text'
 type Input = Parameters<typeof getRumorFallback>[0]
 type RumorText = Omit<ReturnType<typeof getRumorFallback>, 'source'>
 
@@ -18,7 +21,7 @@ function hasKey<T extends object>(value: unknown, options: T): value is Extract<
   return typeof value === 'string' && Object.hasOwn(options, value)
 }
 
-function isRequestId(data: Record<string, unknown>, route: Route): data is Record<string, unknown> & {
+function isRequestId(data: Record<string, unknown>, route: TurnRoute): data is Record<string, unknown> & {
   requestId: string
   day: number
 } {
@@ -58,12 +61,12 @@ function rateLimitResponse(): Response | null {
   return retryAfter === null ? null : json({ error: 'rate_limited' }, 429, { 'Retry-After': String(retryAfter) })
 }
 
-function reportFallback(route: Route, requestId: string, failure: TextFailure) {
+function reportFallback(route: AiRoute, requestId: string, failure: TextFailure) {
   const status = failure.reason === 'upstream_http' ? failure.status : undefined
   console.warn('AI text fallback', { route, requestId, reason: failure.reason, ...(status === undefined ? {} : { status }) })
 }
 
-async function readJson(request: Request): Promise<unknown> {
+async function readJson(request: Request, maxBytes: number): Promise<unknown> {
   const reader = request.body?.getReader()
   if (!reader) throw new SyntaxError('Empty request body')
 
@@ -75,7 +78,7 @@ async function readJson(request: Request): Promise<unknown> {
       const { value, done } = await reader.read()
       if (done) break
       bytes += value.byteLength
-      if (bytes > MAX_BODY_BYTES) throw new RangeError('Request too large')
+      if (bytes > maxBytes) throw new RangeError('Request too large')
       text += decoder.decode(value, { stream: true })
     }
     return JSON.parse(text + decoder.decode())
@@ -146,19 +149,69 @@ async function generateClue(data: Record<string, unknown> & { requestId: string 
   return json({ requestId, clueText: getClueFallback(place), source: 'fallback' })
 }
 
-export async function handleAiRequest(request: Request, route: Route, apiKey?: string): Promise<Response> {
+async function generateChronicle(data: unknown, apiKey?: string) {
+  if (!isChronicleRequest(data)) return json({ error: 'invalid_chronicle_request' }, 400)
+
+  const started = performance.now()
+  const { runId, requestId, facts } = data
+  const fallback = { runId, requestId, source: 'fallback' }
+  const record = (source: 'ai' | 'fallback', reason: string, attempted: boolean) => {
+    console.info('AI chronicle outcome', {
+      source, reason, attempted, durationMs: Math.round(performance.now() - started),
+    })
+  }
+
+  if (!apiKey) {
+    record('fallback', 'no_key', false)
+    return json(fallback)
+  }
+  const limited = rateLimitResponse()
+  if (limited) {
+    record('fallback', 'rate_limited', false)
+    return limited
+  }
+
+  const result = await generateText(apiKey, {
+    name: 'chronicle_text',
+    instructions: chroniclePrompt,
+    fields: ['title', 'paragraphs'],
+    properties: {
+      title: { type: 'string', enum: chronicleTitles(facts.ending) },
+      paragraphs: {
+        type: 'array', minItems: chronicleLimits.minParagraphs, maxItems: chronicleLimits.maxParagraphs,
+        items: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string' } },
+      },
+    },
+    maxOutputTokens: 600,
+    timeoutMs: chronicleTimeoutMs,
+    data: { facts, events: buildChronicleEvents(facts), titles: chronicleTitles(facts.ending) },
+  })
+  const rendered = result.ok ? renderChroniclePlan(result.output, facts) : null
+  if (rendered) {
+    record('ai', 'success', true)
+    return json({ runId, requestId, source: 'ai', plan: rendered.plan, ...rendered.text })
+  }
+  const failure = result.ok ? { reason: 'invalid_response' } as const : result
+  record('fallback', failure.reason, true)
+  reportFallback('chronicle-text', requestId, failure)
+  return json(fallback)
+}
+
+export async function handleAiRequest(request: Request, route: AiRoute, apiKey?: string): Promise<Response> {
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, { Allow: 'POST' })
-  if (Number(request.headers.get('content-length')) > MAX_BODY_BYTES) return json({ error: 'request_too_large' }, 413)
+  const maxBytes = route === 'chronicle-text' ? chronicleMaxBytes : MAX_BODY_BYTES
+  if (Number(request.headers.get('content-length')) > maxBytes) return json({ error: 'request_too_large' }, 413)
   if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
     return json({ error: 'unsupported_content_type' }, 415)
   }
 
   let data: unknown
   try {
-    data = await readJson(request)
+    data = await readJson(request, maxBytes)
   } catch (error) {
     return error instanceof RangeError ? json({ error: 'request_too_large' }, 413) : json({ error: 'invalid_json' }, 400)
   }
+  if (route === 'chronicle-text') return generateChronicle(data, apiKey)
   if (!isObject(data) || !isRequestId(data, route)) return json({ error: 'invalid_request_id' }, 400)
   return route === 'rumor-text' ? generateRumor(data, apiKey) : generateClue(data, apiKey)
 }

@@ -1,12 +1,18 @@
 const ENDPOINT = 'https://api.openai.com/v1/responses'
 const TIMEOUT_MS = 3000
 
+type SchemaField =
+  | { type: 'string'; enum?: readonly string[] }
+  | { type: 'array'; minItems: number; maxItems: number; items: SchemaField }
+
 type TextRequest = {
   name: string
   instructions: string
   data: object
   fields: readonly string[]
   maxOutputTokens: number
+  properties?: Record<string, SchemaField>
+  timeoutMs?: number
 }
 
 export type TextFailure =
@@ -16,7 +22,7 @@ export type TextFailure =
 type TextResult = { ok: true; output: unknown } | ({ ok: false } & TextFailure)
 
 export async function generateText(apiKey: string, input: TextRequest): Promise<TextResult> {
-  const signal = AbortSignal.timeout(TIMEOUT_MS)
+  const signal = AbortSignal.timeout(input.timeoutMs ?? TIMEOUT_MS)
   let response: Response
   try {
     response = await fetch(ENDPOINT, {
@@ -40,7 +46,7 @@ export async function generateText(apiKey: string, input: TextRequest): Promise<
             strict: true,
             schema: {
               type: 'object',
-              properties: Object.fromEntries(input.fields.map(field => [field, { type: 'string' }])),
+              properties: input.properties ?? Object.fromEntries(input.fields.map(field => [field, { type: 'string' }])),
               required: input.fields,
               additionalProperties: false,
             },

@@ -1,11 +1,12 @@
 import { rumorTextLimits } from '../shared/ai'
+import { chronicleTimeoutMs, renderChroniclePlan, type ChronicleRequest, type ChronicleResponse } from '../shared/chronicle'
 import type { ClueTextRequest, ClueTextResponse, RumorTextRequest, RumorTextResponse } from '../shared/ai'
 import { getClueFallback, getRumorFallback } from './fallback'
 import { isValidAiText, validateClueText } from './textValidation'
 
 const CLIENT_TIMEOUT_MS = 4000
 
-type Request = ClueTextRequest | RumorTextRequest
+type Request = ClueTextRequest | RumorTextRequest | ChronicleRequest
 type TextResponse = Record<string, unknown> & Pick<RumorTextResponse, 'requestId' | 'source'>
 
 function isTextResponse(response: unknown, requestId: string): response is TextResponse {
@@ -14,9 +15,9 @@ function isTextResponse(response: unknown, requestId: string): response is TextR
   return body.requestId === requestId && (body.source === 'ai' || body.source === 'fallback')
 }
 
-async function postText(url: string, request: Request): Promise<TextResponse | null> {
+async function postText(url: string, request: Request, timeoutMs = CLIENT_TIMEOUT_MS): Promise<TextResponse | null> {
   const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS)
+  const timeout = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
     const response = await fetch(url, {
@@ -56,4 +57,12 @@ export async function requestClueText(request: ClueTextRequest): Promise<ClueTex
   if (clueText) return { requestId: request.requestId, clueText, source: 'ai' }
 
   return { requestId: request.requestId, clueText: getClueFallback(request.place), source: 'fallback' }
+}
+
+export async function requestChronicleText(request: ChronicleRequest): Promise<ChronicleResponse> {
+  const { runId, requestId, facts } = request
+  const response = await postText('/api/chronicle-text', request, chronicleTimeoutMs + 1000)
+  const text = response?.source === 'ai' && response.runId === runId
+    ? renderChroniclePlan(response.plan, facts)?.text : null
+  return text ? { runId, requestId, source: 'ai', ...text } : { runId, requestId, source: 'fallback' }
 }

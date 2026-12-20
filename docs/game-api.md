@@ -282,3 +282,11 @@ D17은 나무 수 T ≥ 괴물 수 M일 때만 무리 전체의 공급을 인정
 - OpenAI 호출이 실패하거나 출력 검증에 실패하면 서버 로그에서 `AI text fallback`을 검색한다. 경로, 요청 ID, 원인 분류와 해당하는 HTTP 상태를 확인할 수 있다.
 - 한 서버 실행 인스턴스에서 두 경로를 합쳐 최근 1분간 최대 60회의 OpenAI 호출을 시작한다. 초과 요청에는 `429`와 `Retry-After`를 반환하며 브라우저는 로컬 문장을 사용한다.
 - 공개 배포에서는 Vercel Firewall의 경로별 요청 제한도 적용한다. 적용 경로는 `/api/rumor-text`와 `/api/clue-text`다. 두 경로에 같은 규칙을 적용할 수 있다. [Vercel WAF 요청 제한](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)
+
+### 엔딩 연대기
+
+`POST /api/chronicle-text`는 `{runId, requestId, facts}`를 받는다. 요청 ID는 `{runId}-chronicle`이며 UTF-8 본문은 최대 16KiB다. 엔딩 화면에는 기존 편지를 바로 표시한다. 마지막 턴 대사가 아직 저장되지 않았다면 최대 1.5초 기다리고, 이후에는 해당 턴의 기본 대사로 스냅샷을 고정한다. 이후 도착한 대사는 기존 소문 저장 경로로 저장되며 이미 보낸 연대기 요청은 바꾸지 않는다.
+
+서버가 날짜별 확정 기록에서 `D3-E02` 형식의 사건 ID와 승인된 문장을 만든다. 모델은 제공된 제목과 시간순 사건 ID 그룹을 선택한다. 서버와 브라우저는 존재·순서·중복 여부와 필수 사건 포함 여부를 검증한 뒤 승인된 문장으로 본문을 조립한다. 생성 성공 시 `{runId, requestId, source: 'ai', plan, title, paragraphs}`를 반환하고, 검증 실패나 키 미설정 시 `{runId, requestId, source: 'fallback'}`을 반환한다. 내용이 부족한 짧은 판에서는 확인된 문장만으로 본문을 구성한다.
+
+OpenAI 호출 제한은 8초, 브라우저 요청 제한은 9초다. 배포 후 `AI chronicle outcome` 서버 로그의 `attempted: true`인 항목에서 `durationMs` 평균·P50·P90과 `reason: timeout` 비율을 집계한다. 전체 유효 요청의 폴백 비율은 `source: fallback` 비중이며, 키 미설정과 요청 제한은 `reason`으로 구분한다. 플랫폼에서 종료된 요청과 브라우저의 네트워크 오류는 서버 집계에 잡히지 않을 수 있으므로 Vercel의 요청 로그와 브라우저 결과도 확인한다. 공개 배포 요청 제한 대상에 `/api/chronicle-text`를 포함한다.

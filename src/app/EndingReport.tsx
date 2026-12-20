@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+import { useChronicleText } from '../ai/useChronicleText'
 import { buildEndingSummary } from '../game'
 import { cards, defaultConfig, residents, type GameState, type RecipeId } from '../shared'
 import { EndingView } from '../ui/components/LedgerViews'
@@ -6,7 +8,8 @@ import { recipes } from '../ui/components/labels'
 type Props = { state: GameState; initial: RecipeId[]; onRestart: () => void }
 
 export function EndingReport({ state, initial, onRestart }: Props) {
-  const summary = buildEndingSummary(state, initial)
+  const summary = useMemo(() => buildEndingSummary(state, initial), [state, initial])
+  const { loading, chronicle } = useChronicleText(state, summary)
   if (!summary) return null
   const { ending, headline, daysPlayed, finalGold, totalIncome, bestChain, villageChanges, newlyDiscovered, rumors } = summary
   const records = <>
@@ -20,7 +23,12 @@ export function EndingReport({ state, initial, onRestart }: Props) {
   return (
     <EndingView ending={ending} headline={headline} daysPlayed={daysPlayed}
       finalGold={finalGold} risk={state.risk} fees={defaultConfig.fees}
-      records={records} letter={villageChanges.map(line => <p key={line}>{line}</p>)}
+      records={records} letter={<>
+        {loading && <p role="status">마을의 연대기를 쓰고 있습니다…</p>}
+        {chronicle
+          ? <><h2>{chronicle.title}</h2>{chronicle.paragraphs.map((line, index) => <p key={index}>{line}</p>)}</>
+          : villageChanges.map(line => <p key={line}>{line}</p>)}
+      </>}
       onRestart={onRestart} />
   )
 }
