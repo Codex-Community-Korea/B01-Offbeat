@@ -1,7 +1,8 @@
 import Card from '../components/Card'
 import ResidentCard from '../components/ResidentCard'
-import type { ResidentId, getResidentViews } from '../../app/mockGame'
-import { cardCategories, type CardCategory, type CardId, type getHandView } from '../../app/mockGame'
+import type { ResidentId, CardCategory, CardId } from '../../shared'
+import type { selectProps } from '../../app/gameViews'
+const cardCategories = ['place', 'entity', 'property'] as const
 
 const categoryLabels: Record<CardCategory, string> = {
   place: '장소',
@@ -11,15 +12,16 @@ const categoryLabels: Record<CardCategory, string> = {
 
 type Props = {
   day: number
-  residents: ReturnType<typeof getResidentViews>
+  info?: React.ReactNode
+  residents: ReturnType<typeof selectProps>['residents']
   onSelectResident: (id: ResidentId) => void
-  hand: ReturnType<typeof getHandView>
+  hand: ReturnType<typeof selectProps>['hand']
   onSelectCard: (id: CardId) => void
   onRestart: () => void
   onConfirm: () => void
 }
 
-export function SelectScreen({ day, hand, residents, onSelectCard, onSelectResident, onRestart, onConfirm }: Props) {
+export function SelectScreen({ info, day, hand, residents, onSelectCard, onSelectResident, onRestart, onConfirm }: Props) {
   const selected = hand.filter((card) => card.selected)
   const resident = residents.find((item) => item.selected)
   const complete = selected.length === cardCategories.length
@@ -27,7 +29,7 @@ export function SelectScreen({ day, hand, residents, onSelectCard, onSelectResid
   return (
     <main className="rum-table rum-select">
       <h1>{day}일차 · 소문 만들기</h1>
-      <p>장소, 대상, 속성을 하나씩 고르세요. 선택한 카드를 다시 누르면 해제됩니다.</p>
+      {info}
       <div className="hand-row">
         {cardCategories.map((category) => (
           <fieldset key={category}>

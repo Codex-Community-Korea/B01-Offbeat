@@ -121,3 +121,9 @@
 .rum-market [role="status"] {
   min-height: 1.5em;
 }
+
+.rum-select .notebook-open { position:absolute; top:48px; left:54px; padding:10px 20px; font-size:16px }
+.rum-select dialog { background:var(--desk); color:var(--paper-light); text-align:center; max-height:85vh }
+.rum-select dialog::backdrop { background:rgba(0,0,0,.65) }
+.day-info { color:var(--paper-light); font-size:18px; line-height:1.4 }
+.rum-select [role="status"] { margin:12px 0 }

@@ -1,3 +1,7 @@
+import { gameReducer } from '../src/app/gameStore'
+import { selectProps } from '../src/app/gameViews'
+import { createGame as initialGame } from '../src/game'
+import { defaultConfig, type CardId as EngineCard } from '../src/shared'
 import SettlementSheet from '../src/ui/components/SettlementSheet'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
@@ -6,12 +10,13 @@ import { SelectScreen } from '../src/ui/screens/SelectScreen'
 import { ShopScreen } from '../src/ui/screens/ShopScreen'
 
 it('renders six V6 cards and reflects swaps and deselection', () => {
-  let state = reduce(createGame(), { type: 'START' }).state
-  const select = (id: CardId) => {
-    state = reduce(state, { type: 'SELECT_CARD', id }).state
+  let state = gameReducer(initialGame(1, defaultConfig, 'test'), { type: 'START' })
+  state.hand = ['forest', 'mine', 'gold', 'gem', 'multiply', 'duplicate']
+  const select = (id: EngineCard) => {
+    state = gameReducer(state, { type: 'SELECT_CARD', id })
   }
   const screen = () => renderToStaticMarkup(
-    <SelectScreen day={1} hand={getHandView(state)} residents={getResidentViews(state)}
+    <SelectScreen day={1} {...selectProps(state)}
       onSelectCard={select} onSelectResident={() => {}} onConfirm={() => {}} onRestart={() => {}} />,
   )
   expect(screen().match(/class="rum-card"/g)).toHaveLength(6)
@@ -22,9 +27,9 @@ it('renders six V6 cards and reflects swaps and deselection', () => {
   select('multiply')
   expect(screen()).toContain('숲 + 황금 + 증식')
   expect(screen().match(/disabled=""/g)).toHaveLength(2)
-  state = reduce(state, { type: 'SELECT_RESIDENT', id: 'merchant' }).state
+  state = gameReducer(state, { type: 'SELECT_RESIDENT', id: 'merchant' })
   expect(screen()).toMatch(/class="table-action confirm"[^>]*?type="button">소문 확정/)
-  state = reduce(state, { type: 'SELECT_RESIDENT', id: 'merchant' }).state
+  state = gameReducer(state, { type: 'SELECT_RESIDENT', id: 'merchant' })
   select('mine')
   expect(screen()).toContain('광산 + 황금 + 증식')
   expect(screen().match(/aria-pressed="true"/g)).toHaveLength(3)

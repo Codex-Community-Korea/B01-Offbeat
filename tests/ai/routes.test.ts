@@ -1,0 +1,132 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { handleAiRequest } from '../../server/ai/routes.ts'
+import { getClueFallback, getRumorFallback } from '../../src/ai/fallback.ts'
+
+const rumor = {
+  runId: 'r_test',
+  day: 3,
+  requestId: 'r_test-d3',
+  cards: { place: 'mine', entity: 'gem', property: 'duplicate' },
+  recipeId: 'infinite_crystal',
+  residentId: 'priest',
+  risk: 70,
+  todayResult: { income: 'high', riskChange: 'up' },
+  activeRecipeIds: ['golden_tree', 'gold_eater'],
+  effectSummary: '보석의 값이 크게 뛰고 마을이 불안해한다',
+} as const
+
+const clue = { runId: 'r_test', day: 3, requestId: 'r_test-d3-clue', place: 'well', entity: 'water' }
+const modelRumor = {
+  rumorTitle: '푸른 돌의 메아리',
+  rumorText: '푸른 수정에 보석을 비추면 상인들이 값을 더 부른대.',
+  residentDialogue: '풍요 속에서도 이웃의 수군거림을 살피시오.',
+  eventDescription: '광산 입구에서 주민들이 서로 눈치를 살폈다.',
+}
+
+function request(body: unknown, route = 'rumor-text') {
+  return new Request(`http://localhost/api/${route}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
+function modelResponse(output: object) {
+  return Response.json({
+    status: 'completed',
+    output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(output) }] }],
+  })
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+test('Responses API에 스키마를 보내고 특수 소문 제목은 게임 이름으로 유지한다', async () => {
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(modelResponse(modelRumor))
+  vi.stubGlobal('fetch', fetchMock)
+  const response = await handleAiRequest(request(rumor), 'rumor-text', 'mock-key')
+
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({
+    ...modelRumor, rumorTitle: '무한 수정', requestId: rumor.requestId, source: 'ai',
+  })
+  const [url, options] = fetchMock.mock.calls[0]
+  expect(url).toBe('https://api.openai.com/v1/responses')
+  const payload = JSON.parse(String(options?.body))
+  expect(payload).toMatchObject({
+    model: 'gpt-5.4-mini',
+    reasoning: { effort: 'none' },
+    store: false,
+    text: { format: { type: 'json_schema', strict: true, schema: { required: Object.keys(modelRumor) } } },
+  })
+  expect(JSON.parse(payload.input).mood).toContain('불안')
+})
+
+test.each([
+  { residentDialogue: '골드 12개를 받았소.' },
+  { rumorText: '가'.repeat(71) },
+  { eventDescription: '' },
+])('소문 필드 하나가 규격에 어긋나면 전부 폴백으로 바꾼다', async invalid => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(modelResponse({ ...modelRumor, ...invalid })))
+  const response = await handleAiRequest(request(rumor), 'rumor-text', 'mock-key')
+  expect(await response.json()).toEqual({ requestId: rumor.requestId, ...getRumorFallback(rumor) })
+})
+
+test('키가 없으면 API 호출 없이 폴백을 반환하고, 시간이 지나면 대기 중인 호출을 중단한다', async () => {
+  const fetchMock = vi.fn<typeof fetch>().mockImplementation((_url, options) => new Promise((_resolve, reject) => {
+    const signal = options?.signal
+    signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+  }))
+  vi.stubGlobal('fetch', fetchMock)
+  const noKey = await handleAiRequest(request(rumor), 'rumor-text')
+  expect(await noKey.json()).toMatchObject({ source: 'fallback' })
+  expect(fetchMock).not.toHaveBeenCalled()
+
+  const abort = new AbortController()
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(abort.signal)
+  const pending = handleAiRequest(request(rumor), 'rumor-text', 'mock-key')
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce())
+  abort.abort()
+  expect(timeout).toHaveBeenCalledWith(3000)
+  expect(await (await pending).json()).toMatchObject({ source: 'fallback' })
+})
+
+test.each([
+  [429, { error: { code: 'rate_limit_exceeded' } }],
+  [200, { status: 'completed', output: [{ type: 'message', content: [{ type: 'refusal' }] }] }],
+])('요청 제한이나 모델 거절 시 재시도 없이 폴백을 반환한다', async (status, body) => {
+  const fetchMock = vi.fn().mockResolvedValue(Response.json(body, { status }))
+  vi.stubGlobal('fetch', fetchMock)
+  const response = await handleAiRequest(request(rumor), 'rumor-text', 'mock-key')
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({ source: 'fallback' })
+  expect(fetchMock).toHaveBeenCalledOnce()
+})
+
+test.each([
+  ['우물 깊은 곳에서 맑은 것이 찰랑인대.', 'ai'],
+  ['우물에서 맑은 물이 찰랑인대.', 'fallback'],
+  ['바닥에서 투명한 것이 찰랑인대.', 'fallback'],
+])('단서는 장소를 공개하고 대상 카드명은 숨긴다', async (clueText, source) => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(modelResponse({ clueText })))
+  const response = await handleAiRequest(request(clue, 'clue-text'), 'clue-text', 'mock-key')
+  expect(await response.json()).toEqual({
+    requestId: clue.requestId, clueText: source === 'ai' ? clueText : getClueFallback('well'), source,
+  })
+})
+
+test('잘못된 ID와 UTF-8 기준 2KB 초과 요청은 유료 호출 전에 거절한다', async () => {
+  const fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  const invalid = await handleAiRequest(
+    request({ ...rumor, cards: { ...rumor.cards, place: 'constructor' } }), 'rumor-text', 'mock-key',
+  )
+  const tooBig = await handleAiRequest(
+    request({ ...rumor, effectSummary: '가'.repeat(700) }), 'rumor-text', 'mock-key',
+  )
+  expect(invalid.status).toBe(400)
+  expect(tooBig.status).toBe(413)
+  expect(fetchMock).not.toHaveBeenCalled()
+})

@@ -1,0 +1,225 @@
+# RUMOR 게임 공개 API
+
+앱은 [src/game](../src/game/index.ts)에서 함수와 화면 조회 타입을, [src/shared](../src/shared/index.ts)에서 GameState, GameEvent, BalanceConfig와 defaultConfig(v13)를 가져온다. 한 실행에서는 같은 설정을 사용한다.
+
+## 조여언 전달 목록 · S9a 대비
+
+- **호출 수정 필요** — `attachTurnText(state, day, text)`에 요청 당시의 runId를 추가해 `attachTurnText(state, runId, day, text)`로 호출한다. 응답이 도착한 시점의 새 실행 ID를 넣으면 이전 응답을 걸러낼 수 없다.
+- **기존 호출 호환** — `resolveDone(state, config?)`는 config 생략 가능. `restart(state, runId, seed, config = defaultConfig)`는 실험용 설정을 네 번째 인자로 받는다. RESTART 이벤트에는 runId와 seed만 보낸다.
+- **호출 방식 추가** — `getKeepView(state)`는 기본 설정을 사용한다. 기존 `getKeepView(state, config)`도 유지한다. `getClue(state)`와 기존 `getClue(hand, discovered)`를 모두 지원한다. 단서 구현은 이예주 연동 대기 중이다.
+- **계약 유지** — `canBuy`는 boolean이다. 사유는 `getShopView`에서 읽는다. `getHandView`와 `getResidentViews`는 같은 타입으로 실제 화면 데이터를 반환한다. reduce와 GameEvent는 변경이 없다.
+
+## 조여언용 화면 연결
+
+`src/app` 기준 예시다. [reduce](../src/game/reduce.ts)의 반환값 전체를 React 상태로 두고 매 이벤트마다 최신 reason을 함께 교체한다.
+
+```ts
+import { useReducer } from 'react';
+import { createGame, reduce, type ReduceResult } from '../game';
+import { defaultConfig, type GameEvent } from '../shared';
+
+export function useGame(runId: string, seed: number) {
+  const [current, dispatch] = useReducer(
+    (prev: ReduceResult, event: GameEvent) =>
+      reduce(prev.state, event, defaultConfig),
+    { runId, seed },
+    init => ({ state: createGame(init.seed, defaultConfig, init.runId) }),
+  );
+  return { ...current, dispatch };
+}
+```
+
+호출 예시는 `dispatch({ type: 'SELECT_CARD', id: 'forest' })`다. 앱에서 [makeRunId(): string](../src/game/runId.ts)과 새 seed를 준비한다. 재도전 버튼은 `dispatch({ type: 'RESTART', runId, seed })`를 보낸다.
+
+| §5 이벤트와 추가 필드 | 시작 phase | 처리 결과 |
+| --- | --- | --- |
+| START | title | select로 이동하고 첫 손패 지급. tutorial은 UI 오버레이로 표시 |
+| SELECT_CARD { id: CardId } | select | 유형별 교체, 재클릭 해제 |
+| SELECT_RESIDENT { id: ResidentId } | select | 주민 선택 또는 해제 |
+| CONFIRM | select | 유효한 세 장과 주민이 있으면 history에 기록하고 resolving |
+| RESOLVE_DONE | resolving | AI 응답과 무관하게 settlement |
+| OPEN_SHOP | settlement | shop. 기본 마지막 날은 상태 유지 |
+| SKIP_SHOP | settlement | keep. 마지막 날은 payment |
+| BUY { id: UpgradeId, targetRumorId?: string } | shop | 구매 후 shop 유지. 망각은 활성 소문 ID 필수 |
+| GO_KEEP | shop | keep. 마지막 날은 payment |
+| KEEP_CARD { id: CardId 또는 null } | keep | 보관 카드 지정 또는 해제 |
+| GO_PAY | keep | payment |
+| PAY | payment | 다음 날 select 또는 ending. 잔액 부족 시 bankruptcy, 마지막 납부 성공 시 success |
+| RESTART { runId: string, seed: number } | 전체 | 발견 목록과 설명만 유지하고 title |
+
+**붕괴일**에도 CONFIRM → resolving → RESOLVE_DONE → settlement 순으로 정산 화면을 보여 준다. 계산 수익은 기록하고 잔액은 그대로 둔다. 정산의 ‘다음’ 버튼이 OPEN_SHOP 또는 SKIP_SHOP을 보내면 즉시 ending으로 이동하고 ending 값은 collapse다. 이때 GO_KEEP와 GO_PAY도 동일하게 종료한다. 마지막 날 생략 규칙보다 붕괴가 우선이다.
+
+**거부 처리**는 유효하지 않은 phase에서 기존 state 참조를 유지하며 reason을 생략한다. 선택 함수와 reduce는 손패 밖 카드, 금지 장소, 사제 제한에 reason을 반환한다. 사제를 고른 뒤 황금을 선택하면 카드 선택은 반영하고 사제를 해제하며 사유도 반환한다. 따라서 reason이 있어도 반환된 state를 사용한다. BUY 등 나머지 이벤트는 사유를 반환하지 않는다.
+
+## 인자와 반환값
+
+- `state: GameState`, `config: BalanceConfig`, `seed: number`, `runId: string`, `day: number`, `discovered: GameState['discoveredRecipes']`.
+- `ReduceResult = { state: GameState; reason?: string }`. 선택 거부나 자동 해제 사유를 표시할 때 사용한다.
+- `createGame`은 지정된 인자 순서를 유지한다. 다른 함수에서 config는 필수 인자의 마지막이다. 재시작할 때 호출자가 새 runId와 seed를 넘긴다.
+- 화면 조회 결과는 [기술 명세서](기술_개발_명세서_수정본.Rmd) §0-3의 props에서 콜백을 뺀 형태다. 상세 타입은 [공개 API](../src/game/index.ts)에 있다.
+
+| 호출 | 반환 | 유효 phase / 조건 |
+| --- | --- | --- |
+| `createGame(seed, config, runId, discovered = [])` | GameState | 생성 전 |
+| `startGame(state, config)` | GameState | title |
+| `dealHand(state, config)` | CardId[] | 첫날 시작 및 다음 날 지급 |
+| `selectCard(state, id: CardId)` | ReduceResult | select |
+| `selectResident(state, id: ResidentId)` | ReduceResult | select |
+| `getHandView(state)` | HandCardView[] | 전체 |
+| `getResidentViews(state, config)` | ResidentView[] | 전체 |
+| `restart(state, runId, seed, config = defaultConfig)` | GameState | 전체 |
+| `getClue(state)` 또는 `getClue(hand: CardId[], discovered)` | Clue 또는 null | 손패 지급 직후 |
+| `previewTurn(state, config)` | TurnPreview 또는 null | select, 카드 세 장과 주민 선택 후 |
+| `confirmTurn(state, config)` | GameState | select, 카드와 주민 선택 후 |
+| `resolveDone(state, config?)` | GameState | resolving |
+| `attachTurnText(state, runId, day, text: TurnText)` | GameState | 모든 phase, 현재 실행의 응답만 |
+| `openShop(state, config)` | GameState | settlement |
+| `skipShop(state, config)` | GameState | settlement |
+| `getShopView(state, config)` | ShopItemView[] | shop |
+| `canBuy(state, id: UpgradeId, config, targetRumorId?: string)` | boolean | shop |
+| `buy(state, id: UpgradeId, config, targetRumorId?: string)` | GameState | shop, 망각은 대상 필수 |
+| `goKeep(state, config)` | GameState | shop |
+| `getKeepView(state, config = defaultConfig)` | KeepView | keep |
+| `keepCard(state, id: CardId 또는 null, config)` | GameState | keep |
+| `goPay(state, config)` | GameState | keep |
+| `pay(state, config)` | GameState | payment |
+| `getFee(state, config)` | number | 현재 일자 HUD·정산·상점·납부 |
+| `reduce(state, event: GameEvent, config)` | ReduceResult | §5 이벤트별 phase |
+| `createRng(seed, day, purpose: RngPurpose)` | (index?: number) => number | phase 무관 |
+| `computeTurn(state, config, childOutcome)` | ComputedTurn 또는 null | select, 유효한 선택 |
+
+## 화면 조회 결과
+
+| 타입 | 필드 | 화면에 적용하는 방법 |
+| --- | --- | --- |
+| HandCardView | id: CardId, state | 손패 순서 유지. select 밖은 locked, 선택한 카드는 selected, 보관 카드는 kept, 나머지는 default. 앞 조건부터 적용한다. |
+| ResidentView | id: ResidentId, state, effectText: string, reason?: string | select 밖은 disabled. select 안에서는 selectResident의 거부 사유가 있으면 disabled와 같은 reason을 표시하고 나머지는 selected 또는 default다. 효과 문구는 전달한 config를 사용한다. |
+| ShopItemView | id: UpgradeId, state, reason?: string | available은 구매 가능, owned는 이미 보유, sold는 한도·대상 부재·구매 불가 시점, insufficient는 구매 후 납부액 부족이다. shop 밖에서는 sold다. |
+| KeepView | cards: CardId[], keptId: CardId 또는 null | cards는 오늘 쓰지 않은 보관 가능 카드다. keep 밖이나 마지막 날은 빈 배열이다. keptId는 현재 storedCard다. |
+
+상점의 세 함수는 같은 상품 판정을 사용한다. 망각은 활성 소문이 없으면 sold다. available이면 대상 선택 창을 열 수 있다. `canBuy(state, 'oblivion', config, targetRumorId)`는 대상이 없거나 이미 사라졌으면 false다. `buy`는 실행 시 canBuy로 최종 검증하고 실패하면 원래 상태를 반환한다. HUD 납부액은 모든 phase에서 `getFee(state, config)`로 읽는다.
+
+## 손패 지급
+
+`RngPurpose`는 `'hand' | 'child'`다. 같은 날짜와 용도에서 같은 인덱스는 같은 값을 반환한다. 인덱스를 생략하면 첫 값이다.
+
+명세서 §6-1의 `dealHand(state, rng)` 대신 `dealHand(state, config)`를 사용한다. 지급할 날짜의 상태를 전달하면 내부에서 `createRng(state.seed, state.day, 'hand')`를 생성한다. 반환 순서는 장소·대상·속성이다. 보관 카드와 금지 장소를 반영한 뒤 2일차부터 유용한 특수 조합이 있는 손패, 가능한 특수 조합이 있는 손패, 전체 손패 순으로 첫 비어 있지 않은 집합에서 균등 추첨한다. 보관 카드와 금지 장소가 같아 손패가 존재하지 않는 등 조건이 모순되면 RangeError가 발생한다.
+
+## 정산 계산
+
+`ComputedTurn`의 result는 TurnResult이고 changes는 GameState의 activeRumors, gold, risk, discoveredRecipes, echoPending, bannedPlaceToday, lastResidentId, phase, ending 필드다.
+
+`computeTurn(state, config, childOutcome)`은 난수 추첨과 상태 변경 없이 `{ result, changes }`를 반환한다. 아이는 `'gold'`와 `'risk'`를 각각 전달하고 다른 주민은 `null`을 전달한다. 선택이 유효하지 않거나 아이 결과가 없으면 null이다. `confirmTurn`은 아이를 선택한 경우에만 한 번 추첨하고 결과를 history에 추가한다.
+
+## 미리보기
+
+`previewTurn(state, config)`은 유효한 선택이 아니면 null을 반환한다. `newRumorEffect`는 새 소문 한 건의 위험 변화와 지속 기간을 나타낸다. `incomeText`는 UI 전용이며 AI 요청에 전달하지 않는다. `dayTotal`은 정산 총수익과 최종 위험도다. 아이는 추첨 없이 성공(a)과 실패(b)를 모두 반환한다.
+
+수량 한도 초과, 생산 없는 시간의 나무, 황금 없는 포식자, 보석 없는 수정을 경고한다. 기존 지속 소문도 포함한다. 같은 결과에서는 붕괴가 납부보다 앞선다. 아이의 서로 다른 결과에서 파산과 붕괴가 예상되면 경고를 둘 다 표시한다.
+
+## 연결 시 주의 사항
+
+- [reduce](../src/game/reduce.ts)는 GameEvent 13종만 받는다. 조회 함수는 직접 호출한다. `attachTurnText`는 앱의 별도 액션에서 호출해 반환 상태를 저장한다. turnTexts[day]에 응답을 저장하고 그날 생성한 활성 소문과 해당 실행에서 처음 등장한 발견 항목의 빈 설명을 eventDescription으로 채운다. 호출 측에서 응답의 runId와 requestId를 검증한다.
+- `Clue`는 `{ recipeId: SpecialRecipeId, place: CardId, entity: CardId, property: CardId }`이다. 이예주의 notebook.ts가 준비되면 null 스텁을 교체한다.
+- `canBuy`는 boolean을 반환한다. 망각은 유효한 대상 ID를 넘겨야 한다. 상점 표시와 한도 사유는 `getShopView`에서 읽는다.
+- 전날 보관 카드는 상점까지 유지한다. SKIP_SHOP 또는 GO_KEEP로 keep에 들어갈 때 비운다. 보관 여부를 정한 뒤 GO_PAY → PAY로 납부한다. 저주받은 시장 확정일에는 market을 보관할 수 없으며 다음 날 손패 지급 직후 금지를 해제한다.
+- 마지막 날은 SKIP_SHOP으로 바로 payment에 진입한다. skipDay7Shop이 false이면 상점에 들어갈 수 있지만 모든 구매가 차단된다. GO_KEEP 역시 payment로 이동한다.
+- 응답이 도착하면 요청 당시의 runId를 `attachTurnText`에 전달한다. 이전 실행의 응답은 무시한다. 설명이 비어 있는 재도전 이월 항목의 한계는 [확인 목록](ISSUES.md)을 참조한다.
+
+## v13 샘플 JSON
+
+[첫날 고정 손패](../tests/fixtures/sampleState.ts)에서 숲·황금·증식과 상인을 선택한 GameState다.
+
+```json
+{
+  "runId": "sample-day-one",
+  "seed": 1,
+  "phase": "select",
+  "day": 1,
+  "gold": 100,
+  "risk": 0,
+  "hand": [
+    "forest",
+    "mine",
+    "gold",
+    "gem",
+    "multiply",
+    "duplicate"
+  ],
+  "selection": {
+    "place": "forest",
+    "entity": "gold",
+    "property": "multiply"
+  },
+  "residentId": "merchant",
+  "lastResidentId": null,
+  "activeRumors": [],
+  "ownedGoldenTongue": false,
+  "storedCard": null,
+  "bannedPlaceToday": null,
+  "echoPending": false,
+  "echoBought": 0,
+  "shopPurchases": [],
+  "discoveredRecipes": [],
+  "clueStatus": "loading",
+  "history": [],
+  "turnTexts": {},
+  "ending": null
+}
+```
+
+위 상태에 CONFIRM을 보낸 직후의 history 마지막 항목(TurnResult)이다. 납부 전 잔액은 300G다.
+
+```json
+{
+  "recipeId": "golden_tree",
+  "genericReason": null,
+  "effectSlotId": null,
+  "newRumorId": "sample-day-one:1:golden_tree",
+  "producedGoldResource": 1,
+  "consumedGoldResource": 0,
+  "producedGems": 0,
+  "gemMultiplier": 1,
+  "productionMultiplier": 1,
+  "productionIncome": 150,
+  "incomeBreakdown": [
+    {
+      "source": "황금 판매",
+      "amount": 150
+    },
+    {
+      "source": "상인 보너스",
+      "amount": 50
+    }
+  ],
+  "comboEvents": [],
+  "cards": {
+    "place": "forest",
+    "entity": "gold",
+    "property": "multiply"
+  },
+  "day": 1,
+  "residentId": "merchant",
+  "residentOutcome": "merchant",
+  "instantIncome": 0,
+  "residentBonus": 50,
+  "totalIncome": 200,
+  "riskBefore": 0,
+  "riskDelta": 10,
+  "riskAfter": 10,
+  "riskBreakdown": [
+    {
+      "source": "황금 나무 ×1",
+      "delta": 5
+    },
+    {
+      "source": "상인",
+      "delta": 5
+    }
+  ],
+  "goldBefore": 100,
+  "goldAfterIncome": 300,
+  "fee": 50,
+  "growthEvents": []
+}
+```
