@@ -115,7 +115,7 @@ export function App() {
   }
 
   return (
-    <GameMenu sound={sound} phase={state.phase} day={state.day} notebook={notebook} clue={clue}
+    <GameMenu risk={state.risk} sound={sound} phase={state.phase} day={state.day} notebook={notebook} clue={clue}
       onStart={() => dispatch({ type: 'START' })} onRestart={restart}>
       {renderPhase()}
     </GameMenu>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useGameMusic } from './useGameMusic'
 import { defaultConfig as config, type GameState } from '../shared'
 import { PauseView, TutorialView } from '../ui/components/LedgerViews'
 import RumorNotebook from '../ui/components/RumorNotebook'
@@ -8,6 +9,7 @@ type Props = {
   sound: { volume: number; onVolume: (value: number) => void }
   children: ReactNode
   phase: GameState['phase']
+  risk: number
   day: number
   notebook: GameState['discoveredRecipes']
   clue: string
@@ -15,7 +17,8 @@ type Props = {
   onRestart: () => void
 }
 
-export function GameMenu({ sound, children, phase, day, notebook, clue, onStart, onRestart }: Props) {
+export function GameMenu({ risk, sound, children, phase, day, notebook, clue, onStart, onRestart }: Props) {
+  const music = useGameMusic(phase, risk)
   const [panel, setPanel] = useState<'pause' | 'tutorial' | null>(null)
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [fullscreen, setFullscreen] = useState(() => typeof document !== 'undefined' && Boolean(document.fullscreenElement))
@@ -87,7 +90,7 @@ export function GameMenu({ sound, children, phase, day, notebook, clue, onStart,
         </div>
       )}
       {panel === 'pause' && (
-        <PauseView {...sound} day={day} onResume={resume} onTutorial={() => setPanel('tutorial')}
+        <PauseView {...sound} {...music} day={day} onResume={resume} onTutorial={() => setPanel('tutorial')}
           onNotebook={() => book.current?.showModal()}
           onRestart={() => { setPanel(null); onRestart() }}
           reducedMotion={reduced} fullscreen={fullscreen} onMotion={setReduced}
