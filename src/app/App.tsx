@@ -142,7 +142,7 @@ export function App() {
   }
 
   return (
-    <GameMenu risk={state.risk} sound={sound} phase={realizing ? 'select' : state.phase} day={state.day} dayKey={dayKey} notebook={notebook} clue={clue}
+    <GameMenu risk={state.risk} sound={sound} phase={realizing ? 'select' : state.phase} day={state.day} notebook={notebook} clue={clue}
       onStart={() => dispatch({ type: 'START' })} onRestart={restart}>
       {renderPhase()}
       <Modal open={reviewOpen && !!result} onClose={() => setReviewOpen(false)} label="정산 내역">

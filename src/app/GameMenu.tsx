@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useGameMusic } from './useGameMusic'
 import { defaultConfig as config, type GameState } from '../shared'
 import { PauseView, TutorialView } from '../ui/components/LedgerViews'
@@ -13,16 +13,13 @@ type Props = {
   phase: GameState['phase']
   risk: number
   day: number
-  dayKey: string
   notebook: GameState['discoveredRecipes']
   clue: string
   onStart: () => void
   onRestart: () => void
 }
 
-export function GameMenu({ risk, sound, children, phase, day, dayKey, notebook, clue, onStart, onRestart }: Props) {
-  const [unfoldSelection,setUnfoldSelection]=useState(false)
-  const openedDay = useRef<string>(undefined)
+export function GameMenu({ risk, sound, children, phase, day, notebook, clue, onStart, onRestart }: Props) {
   const [panel, setPanel] = useState<'pause' | 'tutorial' | 'intro' | null>(null)
   const music = useGameMusic(phase, risk, panel === 'intro')
   const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -47,14 +44,6 @@ export function GameMenu({ risk, sound, children, phase, day, dayKey, notebook, 
   const pause = useRef<HTMLButtonElement>(null)
   const tutorial = useRef<HTMLDivElement>(null)
   const playing = phase !== 'title' && phase !== 'ending' && phase !== 'resolving'
-  const unfolding = !effectiveReduced && unfoldSelection && phase === 'select'
-
-  useLayoutEffect(() => {
-    if (effectiveReduced || phase !== 'select') setUnfoldSelection(false)
-    if (phase !== 'select' || openedDay.current === dayKey) return
-    openedDay.current = dayKey
-    setUnfoldSelection(!effectiveReduced)
-  }, [dayKey, effectiveReduced, phase])
 
   useEffect(() => {
     const sync = () => setFullscreen(Boolean(document.fullscreenElement))
@@ -120,10 +109,7 @@ export function GameMenu({ risk, sound, children, phase, day, dayKey, notebook, 
 
   return (
     <MotionPreference.Provider value={effectiveReduced}><div className="game-stage" data-reduced={effectiveReduced} data-menu-closing={closing}>
-      <div className="game-content" inert={panel !== null} data-unfolding={unfolding}
-        onAnimationEnd={event => {
-          if (event.target === event.currentTarget && event.animationName === 'selection-unfold') setUnfoldSelection(false)
-        }}>
+      <div className="game-content" inert={panel !== null}>
         {phase === 'title'
           ? <TitleScreen onStart={()=>setPanel("intro")} onTutorial={() => setPanel('tutorial')} />
           : children}
@@ -136,10 +122,6 @@ export function GameMenu({ risk, sound, children, phase, day, dayKey, notebook, 
             onClick={openNotebook}>소문 수첩</button>
         )}
       </div>
-      {unfolding && <div className="selection-unfold-rolls" aria-hidden="true">
-        <span className="parchment-roll parchment-roll-left"/>
-        <span className="parchment-roll parchment-roll-right"/>
-      </div>}
       {panel === 'intro' && (
         <StoryIntro onSpeech={sound.onSpeech} reducedMotion={effectiveReduced} onBack={() => setPanel(null)} onComplete={() => {
           setPanel(null)
@@ -160,10 +142,7 @@ export function GameMenu({ risk, sound, children, phase, day, dayKey, notebook, 
         <PauseView {...sound} {...music} day={day} onResume={resume} onTutorial={() => setPanel('tutorial')}
           onNotebook={openNotebook}
           onRestart={() => { setPanel(null); onRestart() }}
-          reducedMotion={effectiveReduced} fullscreen={fullscreen} onMotion={enabled => {
-            setReduced(enabled)
-            if (enabled) setUnfoldSelection(false)
-          }}
+          reducedMotion={effectiveReduced} fullscreen={fullscreen} onMotion={setReduced}
           onFullscreen={toggleFullscreen} />
       )}
       {panel === 'pause' && fullscreenError && (
