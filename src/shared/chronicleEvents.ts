@@ -58,3 +58,17 @@ export function buildChronicleEvents(facts: ChronicleFacts): ChronicleEvent[] {
   }
   return events
 }
+
+// Valid starting layout for the model, especially when there are only one or two recorded turns.
+export function exampleChroniclePlan(facts: ChronicleFacts, events: ChronicleEvent[]) {
+  const chosen = new Set(events.filter(event => event.required).map(event => event.id))
+  for (const event of events) {
+    const length = events.filter(item => chosen.has(item.id)).map(item => item.sentence).join(' ').length
+    if (length >= 300 && chosen.size >= 3) break
+    chosen.add(event.id)
+  }
+  const ids = events.filter(event => chosen.has(event.id)).map(event => event.id)
+  const paragraphs = Array.from({length:3}, (_, index) =>
+    ids.slice(Math.floor(index * ids.length / 3), Math.floor((index + 1) * ids.length / 3)))
+  return { title: chronicleTitles(facts.ending)[0], paragraphs }
+}

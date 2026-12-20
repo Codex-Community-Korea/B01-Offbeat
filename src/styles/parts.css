@@ -75,10 +75,10 @@
 .rum-sheet h2{font:900 34px var(--font-title);margin:2px 0 12px}
 .rum-sheet h3{font:800 16px var(--font-title);color:var(--sage);margin:0}
 .rum-sheet small,.rum-book>div:first-of-type{color:var(--sepia)}
-.ru-speech{display:flex;height:144px;gap:28px}
+.ru-speech{--portrait-width:135px;--portrait-height:153px;display:flex;height:193px;gap:16px}
 .ru-speech [data-art]{text-align:center;font:800 15px var(--font-title)}
-.ru-speech [data-art]:before{content:'';width:90px;height:102px;border:3px solid var(--gold);margin-bottom:5px;background:var(--paper-deep)}
-.ru-speech q{margin-top:10px;padding:14px;width:330px;height:60px;font:18px/1.32 var(--font-rumor);--sheet:var(--paper)}
+.ru-speech [data-art]:before{content:'';box-sizing:content-box;width:var(--portrait-width);height:var(--portrait-height);border:3px solid var(--gold);margin-bottom:5px;background:var(--paper-deep)}
+.ru-speech q{margin-top:36px;padding:14px;flex:1;min-width:0;height:60px;font:18px/1.32 var(--font-rumor);--sheet:var(--paper)}
 .ru-speech svg,.ru-entry svg{filter:none}
 .ru-lines{height:120px;overflow:auto}
 .ru-lines div,.ru-income footer,.ru-total{display:flex;align-items:center;justify-content:space-between}

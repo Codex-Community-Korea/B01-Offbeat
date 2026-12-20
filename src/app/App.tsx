@@ -1,4 +1,5 @@
 import { useGameSfx } from './useGameSfx'
+import { ResidentPortrait } from '../ui/components/ResidentPortrait'
 import { EndingReport } from './EndingReport'
 import { MapPanel, mapView } from './MapPanel'
 import { KeepScreen } from '../ui/screens/KeepScreen'
@@ -17,7 +18,7 @@ import { PaymentView } from '../ui/components/LedgerViews'
 
 export function App() {
   const { state, dispatch, text, startDiscovered, notebook } = useGameStore()
-  useGameSfx(state)
+  const { playCombination, ...sound } = useGameSfx(state)
 
   const clue = useClueText(state)?.clueText ?? ''
   const result = state.history.at(-1)!
@@ -38,7 +39,10 @@ export function App() {
   function renderPhase() {
     switch (state.phase) {
       case 'resolving':
-        return <main className="rum-table"><h1 role="status">마을에 소문이 퍼지고 있습니다…</h1></main>
+        return <main className="rum-table"><h1 role="status">
+          <span style={{display:'inline-block', width:88, height:102, verticalAlign:'middle'}}>
+            <ResidentPortrait id={result.residentId} risk={result.riskBefore} anticipating/>
+          </span> 마을에 소문이 퍼지고 있습니다…</h1></main>
       case 'title':
         return null
       case 'settlement':
@@ -114,7 +118,7 @@ export function App() {
                 onSelectPlace={choosePlace}/>
               <MapPanel state={state} choose={choosePlace}/>
             </>}
-            onConfirm={() => dispatch({ type: 'CONFIRM' })}
+            onConfirm={() => { playCombination(); dispatch({ type: 'CONFIRM' }) }}
             onSelectResident={(id) => dispatch({ type: 'SELECT_RESIDENT', id })}
             onSelectCard={(id) => dispatch({ type: 'SELECT_CARD', id })}
           />
@@ -124,7 +128,7 @@ export function App() {
   }
 
   return (
-    <GameMenu phase={state.phase} day={state.day} notebook={notebook} clue={clue}
+    <GameMenu risk={state.risk} sound={sound} phase={state.phase} day={state.day} notebook={notebook} clue={clue}
       onStart={() => dispatch({ type: 'START' })} onRestart={restart}>
       {renderPhase()}
     </GameMenu>

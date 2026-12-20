@@ -13,7 +13,7 @@ export const places = cardNames('place')
 export const entities = cardNames('entity')
 export const properties = {
   multiply: '눈 깜짝할 새 불어난다더라.',
-  greed: '주변의 귀한 것들을 모조리 끌어당긴대.',
+  greed: '귀한 것만 보면 욕심을 낸대.',
   duplicate: '거울에 비친 것처럼 똑같은 모습으로 또 나타난대.',
   heal: '지친 사람들의 기운을 북돋운다더라.',
   curse: '밤마다 불길한 그림자를 드리운대.',
@@ -38,16 +38,16 @@ export const special = {
   sacred_well: {
     rumorTitle: recipes.sacred_well.name,
     rumorText: '우물가에서 맑은 물소리를 들으면 서로를 의심하던 마음이 누그러진대.',
-    eventDescription: '우물가에 둘러앉은 이들의 표정이 한결 부드러워졌다.',
+    eventDescription: '우물 가장자리에 맑은 물결이 일었다.',
   },
   cursed_market: {
     rumorTitle: recipes.cursed_market.name,
-    rumorText: '시장에 검은 금화가 쏟아진대. 내일은 장사꾼들이 문을 걸어 잠근다더라.',
+    rumorText: '시장에 검은 금화가 돌아다닌대. 장사꾼들이 문을 걸어 잠글 만큼 불길하다더라.',
     eventDescription: '좌판마다 낯선 금화가 쌓이자 상인들이 눈치를 살폈다.',
   },
   tree_of_time: {
     rumorTitle: recipes.tree_of_time.name,
-    rumorText: '탑 위 고목의 그림자가 거꾸로 돌면 오늘의 수확이 되풀이된대.',
+    rumorText: '탑 위 고목의 그림자가 되감기면 그날 거둔 몫이 다시 찾아온대.',
     eventDescription: '해가 지기 전 탑의 그림자가 아침으로 되돌아갔다.',
   },
 } as const satisfies Record<SpecialRecipeId, { rumorTitle: string; rumorText: string; eventDescription: string }>
@@ -71,37 +71,38 @@ export function getRumorPreview({ recipeId, cards, risk }: Rumor) {
     ? {
         rumorTitle: `${place}의 ${entity}`,
         rumorText: `${place}에서 ${subject(entity)} ${properties[cards.property]}`,
-        eventDescription: `${place}에 퍼진 소문은 해 질 무렵 자취를 감췄다.`,
+        eventDescription: `${place}에서 ${entity} 이야기가 사람들의 입에 올랐다.`,
       }
     : special[recipeId]
-  const unease = risk !== undefined && risk >= 70 ? ' 광장에 불안한 눈빛들이 모였다.' : ''
+  const unease = risk === 100 ? ' 마을의 의심은 끝내 한계에 닿았다.'
+    : risk !== undefined && risk >= 70 ? ' 광장에 불안한 눈빛들이 모였다.' : ''
   return { ...text, eventDescription: text.eventDescription + unease }
 }
 
 export const reactions = {
   merchant: {
-    high: '장사가 제법 잘됐는데',
-    normal: '오늘 흥정은 무난했는데',
-    low: '손에 남는 게 적어 아쉬운데',
-    up: '손님들이 수군대는구려',
-    same: '내일도 거래하겠소',
-    down: '손님들도 안심한 모양이오',
+    high: '허허, 오늘은 몫이 넉넉하나',
+    normal: '흥정은 평소만 했으나',
+    low: '남는 몫이 박하니',
+    up: '수군대는 손님이 더 늘었구려',
+    same: '손님들 눈치는 여전하오',
+    down: '손님들 눈치가 좀 누그러졌소',
   },
   priest: {
-    high: '풍요 속에 욕심이 자랄까 염려되니',
-    normal: '오늘의 몫을 거두었으니',
-    low: '얻은 것이 적어 아쉽더라도',
-    up: '수군대는 이들의 마음을 헤아리시오',
-    same: '신께 기도를 올리시오',
-    down: '마을에 깃든 평안에 감사하시오',
+    high: '거둔 몫이 넉넉하니',
+    normal: '오늘의 몫은 여느 날 같으니',
+    low: '거둔 몫이 적더라도',
+    up: '짙어진 의심 속에서도 이웃을 헤아리시오',
+    same: '마음이 전과 같으니 이웃을 살피시오',
+    down: '덜어진 의심에 감사하시오',
   },
   child: {
-    high: '우와, 이렇게 많이 모았는데',
-    normal: '오늘도 꽤 모았는데',
-    low: '에이, 조금밖에 못 모았는데',
-    up: '다들 왜 저렇게 수군거리지',
-    same: '내일은 내가 먼저 해 볼래',
-    down: '다들 이제 마음이 놓이나 봐',
+    high: '와, 오늘은 많이 모았는데',
+    normal: '오늘은 평소만큼 벌었는데',
+    low: '에이, 오늘은 조금밖에 못 벌었는데',
+    up: '왜 다들 더 수군거리는 거야',
+    same: '사람들 표정은 그대로네',
+    down: '사람들 얼굴은 좀 풀렸네',
   },
 } as const satisfies Record<ResidentId, Record<TodayResult['income'] | TodayResult['riskChange'], string>>
 

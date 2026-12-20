@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import AssetImage from '../components/AssetImage'
 import Card from '../components/Card'
 import ResidentCard from '../components/ResidentCard'
@@ -103,6 +103,7 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
   const values = (render: (outcome: Outcome) => string) => outcomes.length ? outcomes.map(render).join(' / ') : '—'
   const handSection = useRef<HTMLElement>(null)
   const sentence = useRef<HTMLDivElement>(null)
+  const [anticipating, setAnticipating] = useState(false)
   const warningDialog = useRef<HTMLDialogElement>(null)
   const warnings = preview?.warnings ?? []
   const short = outcomes.some(o => o.riskAfter < collapseRisk && o.goldAfterIncome < fee)
@@ -199,7 +200,7 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
           <div className="s03-residents">
             {residents.map(({ id, selected, reason, effectText }) => (
               <div className="s03-person" key={id} data-selected={selected && !reason}>
-                <ResidentCard id={id} state={reason ? 'disabled' : selected ? 'selected' : 'default'}
+                <ResidentCard id={id} risk={risk} anticipating={selected && !!preview && anticipating} state={reason ? 'disabled' : selected ? 'selected' : 'default'}
                   effectText={effectText} reason={reason} onSelect={() => onSelectResident(id)}/>
                 <p>{effectText}</p>
                 {reason && <small>{reason}</small>}
@@ -208,7 +209,9 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
             ))}
           </div>
         </section>
-        <button className="s03-confirm" type="button" disabled={!complete || !resident || !preview} onClick={() => warnings.length ? warningDialog.current?.showModal() : onConfirm()}>
+        <button className="s03-confirm"
+          onPointerEnter={() => setAnticipating(true)} onPointerLeave={() => setAnticipating(false)}
+          onFocus={() => setAnticipating(true)} onBlur={() => setAnticipating(false)} type="button" disabled={!complete || !resident || !preview} onClick={() => warnings.length ? warningDialog.current?.showModal() : onConfirm()}>
           <Paper/><span aria-hidden="true">R</span>소문 퍼뜨리기
         </button>
       </article>

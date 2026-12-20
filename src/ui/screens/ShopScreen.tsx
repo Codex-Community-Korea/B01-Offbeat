@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { defaultConfig, upgrades, type PersistentRecipeId, type UpgradeId } from '../../shared'
-import AssetImage from '../components/AssetImage'
+import { ResidentPortrait } from '../components/ResidentPortrait'
 import { Paper } from '../components/Ornament'
 import ShopItem, { type ShopItemProps } from '../components/ShopItem'
 
@@ -67,7 +67,7 @@ export function ShopScreen({ map, targets = [], purchases = [], gold, risk, fee,
         </dl>
       </header>
       <aside className="shop-merchant">
-        <div className="shop-portrait"><AssetImage asset="resident-merchant"/></div>
+        <div className="shop-portrait"><ResidentPortrait id="merchant" risk={risk}/></div>
         <strong>상인</strong>
       </aside>
       <section className="shop-stall" aria-label="상품">

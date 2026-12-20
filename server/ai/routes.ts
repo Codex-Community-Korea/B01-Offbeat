@@ -1,9 +1,10 @@
 import { cards as cardCatalog } from '../../src/shared/cards.ts'
-import { buildChronicleEvents, chronicleTitles } from '../../src/shared/chronicleEvents.ts'
-import { chronicleLimits, chronicleMaxBytes, chronicleTimeoutMs, isChronicleRequest, renderChroniclePlan } from '../../src/shared/chronicle.ts'
+import { residents } from '../../src/shared/residents.ts'
+import { buildChronicleEvents, chronicleTitles, exampleChroniclePlan } from '../../src/shared/chronicleEvents.ts'
+import { type ChronicleFacts, chronicleLimits, chronicleMaxBytes, chronicleTimeoutMs, isChronicleRequest, renderChroniclePlan } from '../../src/shared/chronicle.ts'
 import { rumorRequestMaxBytes as MAX_BODY_BYTES, rumorTextLimits as rumorLimits, validateRequestId, validateRumorTextRequest, type RumorTextRequest } from '../../src/shared/ai.ts'
 import { entities, getClueFallback, getRumorFallback, places, special } from '../../src/ai/fallback.ts'
-import { isValidAiText, validateClueText } from '../../src/ai/textValidation.ts'
+import { isValidAiText, validateClueText, validateRumorEvent } from '../../src/ai/textValidation.ts'
 import { generateText, type TextFailure } from './openai.ts'
 import { reserveAiCall } from './rateLimit.ts'
 import { chroniclePrompt, cluePrompt, rumorPrompt } from './prompts.ts'
@@ -38,18 +39,27 @@ function parseRumor(data: unknown) {
   return { fallbackInput, activeRecipeIds, effectSummary, risk }
 }
 
-function parseRumorText(output: unknown): RumorText | null {
+function parseRumorText(output: unknown, riskChange: RumorTextRequest['todayResult']['riskChange']): RumorText | null {
   if (!isObject(output)) return null
   const { rumorTitle, rumorText, residentDialogue, eventDescription } = output
   if (!isValidAiText(rumorTitle, rumorLimits.rumorTitle) || !isValidAiText(rumorText, rumorLimits.rumorText) ||
       !isValidAiText(residentDialogue, rumorLimits.residentDialogue) ||
-      !isValidAiText(eventDescription, rumorLimits.eventDescription)) return null
+      !validateRumorEvent(eventDescription, rumorLimits.eventDescription, riskChange)) return null
   return {
     rumorTitle: rumorTitle.trim(),
     rumorText: rumorText.trim(),
     residentDialogue: residentDialogue.trim(),
     eventDescription: eventDescription.trim(),
   }
+}
+
+function finishEventDescription(scene: string, risk: number, fallback: string): string {
+  if (risk < 70 || (risk < 100 && /불안|의심|수군|눈치/.test(scene)) || (risk === 100 && /한계|붕괴/.test(scene))) {
+    return scene
+  }
+  const mood = risk === 100 ? '마을의 의심은 한계에 닿았다.' : '마을에는 불안한 눈빛이 감돌았다.'
+  const combined = scene.replace(/[.!?。！？]$/u, '') + ', ' + mood
+  return isValidAiText(combined, rumorLimits.eventDescription) ? combined : fallback
 }
 
 function json(body: object, status = 200, headers?: Record<string, string>) {
@@ -112,17 +122,19 @@ async function generateRumor(data: Record<string, unknown> & { requestId: string
         entity: entities[cards.entity],
         property: cardCatalog[cards.property].name,
         title: recipeId === 'generic' ? null : fallback.rumorTitle,
-        resident: { merchant: '상인', priest: '사제', child: '아이' }[residentId],
+        resident: residents[residentId].name,
         todayResult,
-        mood: risk >= 70 ? '주민들이 서로 의심하고 불안해한다' : '마을은 잔잔하다',
+        mood: risk === 100 ? '의심이 한계에 닿아 불안이 가장 깊다'
+          : risk >= 70 ? '정산 뒤에도 마을의 불안이 크다' : '정산 뒤 마을의 불안이 경계 아래다',
         existing: activeRecipeIds.map(id => special[id].rumorTitle),
         effectSummary,
       },
     })
-    const text = result.ok ? parseRumorText(result.output) : null
+    const text = result.ok ? parseRumorText(result.output, todayResult.riskChange) : null
     if (text) {
       const rumorTitle = recipeId === 'generic' ? text.rumorTitle : fallback.rumorTitle
-      return json({ requestId, ...text, rumorTitle, source: 'ai' })
+      const eventDescription = finishEventDescription(text.eventDescription, risk, fallback.eventDescription)
+      return json({ requestId, ...text, rumorTitle, eventDescription, source: 'ai' })
     }
     reportFallback('rumor-text', requestId, result.ok ? { reason: 'invalid_response' } : result)
   }
@@ -149,6 +161,60 @@ async function generateClue(data: Record<string, unknown> & { requestId: string 
   return json({ requestId, clueText: getClueFallback(place), source: 'fallback' })
 }
 
+// Only repair omissions and length errors. Never accept invented or reordered events.
+function fitChronicle(value: unknown, facts: ChronicleFacts) {
+  const valid = renderChroniclePlan(value, facts)
+  if (valid) return valid
+  if (!value || typeof value !== 'object' || Object.keys(value).length !== 2
+    || !('title' in value) || !('paragraphs' in value)) return null
+  const { title, paragraphs } = value
+  const limits = chronicleLimits
+  if (!Array.isArray(paragraphs) || paragraphs.length < limits.minParagraphs
+    || paragraphs.length > limits.maxParagraphs) return null
+  const events = buildChronicleEvents(facts)
+  const selected = new Set<string>()
+  let previous = -1
+  for (const group of paragraphs) {
+    if (!Array.isArray(group) || !group.length || group.length > 12) return null
+    for (const id of group) {
+      const index = events.findIndex(event => event.id === id)
+      if (index <= previous) return null
+      selected.add(id)
+      previous = index
+    }
+  }
+
+  const kept = new Set(events.filter(e => e.required).map(e => e.id))
+  const length = () => [...events.filter(e => kept.has(e.id)).map(e => e.sentence).join(' ')].length
+  // Prefer AI-selected highlights over repeated daily settlement summaries.
+  for (const event of [...events].sort((a, b) => Number(a.type === 'settlement') - Number(b.type === 'settlement'))) {
+    if (kept.has(event.id) || !selected.has(event.id)) continue
+    if (length() + 1 + [...event.sentence].length <= limits.maxBody) kept.add(event.id)
+  }
+  for (const event of events) {
+    if (length() >= limits.minBody && kept.size >= limits.minParagraphs) break
+    kept.add(event.id)
+  }
+
+  const groups: string[][] = [[]]
+  let size = 0
+  for (const event of events.filter(e => kept.has(e.id))) {
+    const width = [...event.sentence].length
+    if (size + width > limits.paragraph || groups.at(-1)!.length === 12) {
+      groups.push([])
+      size = 0
+    }
+    groups.at(-1)!.push(event.id)
+    size += width + 1
+  }
+  while (groups.length < paragraphs.length) {
+    const largest = groups.reduce((a, b) => a.length >= b.length ? a : b)
+    if (largest.length < 2) break
+    groups.splice(groups.indexOf(largest) + 1, 0, largest.splice(Math.ceil(largest.length / 2)))
+  }
+  return renderChroniclePlan({ title, paragraphs: groups }, facts)
+}
+
 async function generateChronicle(data: unknown, apiKey?: string) {
   if (!isChronicleRequest(data)) return json({ error: 'invalid_chronicle_request' }, 400)
 
@@ -171,6 +237,8 @@ async function generateChronicle(data: unknown, apiKey?: string) {
     return limited
   }
 
+  const events = buildChronicleEvents(facts)
+  const example = renderChroniclePlan(exampleChroniclePlan(facts, events), facts)?.plan
   const result = await generateText(apiKey, {
     name: 'chronicle_text',
     instructions: chroniclePrompt,
@@ -179,14 +247,14 @@ async function generateChronicle(data: unknown, apiKey?: string) {
       title: { type: 'string', enum: chronicleTitles(facts.ending) },
       paragraphs: {
         type: 'array', minItems: chronicleLimits.minParagraphs, maxItems: chronicleLimits.maxParagraphs,
-        items: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string' } },
+        items: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string', enum: events.map(event => event.id) } },
       },
     },
     maxOutputTokens: 600,
     timeoutMs: chronicleTimeoutMs,
-    data: { facts, events: buildChronicleEvents(facts), titles: chronicleTitles(facts.ending) },
+    data: { facts, events, titles: chronicleTitles(facts.ending), examplePlan: example },
   })
-  const rendered = result.ok ? renderChroniclePlan(result.output, facts) : null
+  const rendered = result.ok ? fitChronicle(result.output, facts) : null
   if (rendered) {
     record('ai', 'success', true)
     return json({ runId, requestId, source: 'ai', plan: rendered.plan, ...rendered.text })
