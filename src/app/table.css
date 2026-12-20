@@ -119,25 +119,36 @@
 .rum-select [role="status"] { margin:12px 0 }
 
 .rum-table .map-open { position:absolute; top:48px; left:54px; padding:10px 20px; font-size:16px }
-.rum-select .map-open { left:194px }
+.s03-map > .map-open { position:absolute; top:16px; right:16px; z-index:4; padding:8px 12px; font-size:14px; }
 .map-panel {
+  --map-unfold-duration:460ms;
+  --map-unfold-easing:cubic-bezier(.35,.02,.18,1);
   background:transparent; color:var(--paper-light); text-align:center;
   padding:24px 36px; border:0; max-height:none; max-width:none;
   zoom:min(1, calc(100vw / 1100px), calc(100vh / 720px));
+  transition:display var(--map-unfold-duration) allow-discrete, overlay var(--map-unfold-duration) allow-discrete;
 }
-.map-panel::backdrop { background:radial-gradient(ellipse at center, rgb(46 34 25 / .84), rgb(16 10 7 / .94)); }
+.map-panel::backdrop {
+  background:radial-gradient(ellipse at center, rgb(46 34 25 / .84), rgb(16 10 7 / .94));
+  opacity:0;
+  transition:opacity var(--map-unfold-duration) ease;
+}
+.map-panel[open]::backdrop { opacity:1; }
 .map-panel h2 { margin:0 0 24px; color:var(--gold-light); font:800 28px var(--font-title); }
 .map-panel p { margin:20px 0 12px; }
 .map-parchment {
-  --map-unfold-duration:460ms;
-  --map-unfold-easing:cubic-bezier(.35,.02,.18,1);
   position:relative;
   isolation:isolate;
   width:max-content;
   margin-inline:auto;
 }
-.map-parchment-sheet { background:var(--paper); box-shadow:var(--shadow-raised); }
-.map-panel[open] .map-parchment-sheet { animation:map-unfold var(--map-unfold-duration) var(--map-unfold-easing); }
+.map-parchment-sheet {
+  background:var(--paper);
+  box-shadow:var(--shadow-raised);
+  clip-path:inset(0 48%);
+  transition:clip-path var(--map-unfold-duration) var(--map-unfold-easing);
+}
+.map-panel[open] .map-parchment-sheet { clip-path:inset(0); }
 .map-parchment-roll {
   position:absolute;
   inset-block:-7px;
@@ -149,10 +160,12 @@
   background:linear-gradient(90deg, var(--ink), var(--sepia) 13%, var(--paper) 42%, var(--paper-light) 53%, var(--sepia) 85%, var(--ink));
   box-shadow:var(--shadow-raised);
   pointer-events:none;
+  left:var(--map-roll-start);
+  transition:left var(--map-unfold-duration) var(--map-unfold-easing);
 }
-.map-parchment-roll-left { left:0; --map-roll-start:48%; }
-.map-parchment-roll-right { left:100%; --map-roll-start:52%; }
-.map-panel[open] .map-parchment-roll { animation:map-roll-open var(--map-unfold-duration) var(--map-unfold-easing); }
+.map-parchment-roll-left { --map-roll-start:48%; --map-roll-end:0%; }
+.map-parchment-roll-right { --map-roll-start:52%; --map-roll-end:100%; }
+.map-panel[open] .map-parchment-roll { left:var(--map-roll-end); }
 .map-panel .village-name {
   background:var(--paper-light);
   border:1px solid var(--sepia);
@@ -160,14 +173,19 @@
   box-shadow:var(--shadow-paper);
   font-size:16px;
   white-space:nowrap;
+  opacity:0;
+  transition:opacity 150ms ease-out;
 }
 .map-panel .village-name:disabled { cursor:default; outline:none; filter:none; color:var(--ink-dark); }
-.map-panel[open] .village-name { animation:map-label-appear 150ms ease-out 320ms both; }
-@keyframes map-unfold { from { clip-path:inset(0 48%); } to { clip-path:inset(0); } }
-@keyframes map-roll-open { from { left:var(--map-roll-start); } }
-@keyframes map-label-appear { from { opacity:0; } to { opacity:1; } }
+.map-panel[open] .village-name { opacity:1; transition-delay:320ms; }
+@starting-style {
+  .map-panel[open]::backdrop, .map-panel[open] .village-name { opacity:0; }
+  .map-panel[open] .map-parchment-sheet { clip-path:inset(0 48%); }
+  .map-panel[open] .map-parchment-roll { left:var(--map-roll-start); }
+}
+.game-stage[data-reduced=true] .map-panel::backdrop { transition:none; }
 @media (prefers-reduced-motion: reduce) {
-  .map-panel[open] :is(.map-parchment-sheet,.map-parchment-roll,.village-name) { animation:none; }
+  .map-panel, .map-panel::backdrop, .map-panel :is(.map-parchment-sheet,.map-parchment-roll,.village-name) { transition:none; }
 }
 
 .village-objects .rum-object:is(:hover,:focus) { z-index:3 }

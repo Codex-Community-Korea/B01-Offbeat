@@ -8,7 +8,7 @@ import { ShopScreen } from '../ui/screens/ShopScreen'
 import { GameMenu } from './GameMenu'
 import { newRun, useGameStore } from './gameStore'
 import { computeTurn, getFee, getKeepView, getShopView, previewTurn } from '../game'
-import { defaultConfig as config, cards, upgrades, cardIds } from '../shared'
+import { defaultConfig as config, cards, upgrades, cardIds, type PlaceId } from '../shared'
 import { useClueText } from '../ai/useClueText'
 import { selectProps } from './gameViews'
 import Card from '../ui/components/Card'
@@ -87,7 +87,10 @@ export function App() {
         )
       case 'ending':
         return <EndingReport state={state} initial={startDiscovered} onRestart={restart} />
-      case 'select':
+      case 'select': {
+        const choosePlace = (id: PlaceId) => {
+          if (state.selection.place !== id) dispatch({ type: 'SELECT_CARD', id })
+        }
         return (
           <SelectScreen
             day={state.day}
@@ -100,17 +103,19 @@ export function App() {
             preview={preview}
             outcomes={outcomes}
             bannedPlace={state.bannedPlaceToday}
-            map={<VillageMap {...mapView(state)}
-              selectedPlace={cardIds.place.find(id => id === state.selection.place)}
-              availablePlaces={cardIds.place.filter(id => state.hand.includes(id) && id !== state.bannedPlaceToday)}
-              onSelectPlace={id => {
-                if (state.selection.place !== id) dispatch({ type: 'SELECT_CARD', id })
-              }}/> }
+            map={<>
+              <VillageMap {...mapView(state)}
+                selectedPlace={cardIds.place.find(id => id === state.selection.place)}
+                availablePlaces={cardIds.place.filter(id => state.hand.includes(id) && id !== state.bannedPlaceToday)}
+                onSelectPlace={choosePlace}/>
+              <MapPanel state={state} choose={choosePlace}/>
+            </>}
             onConfirm={() => dispatch({ type: 'CONFIRM' })}
             onSelectResident={(id) => dispatch({ type: 'SELECT_RESIDENT', id })}
             onSelectCard={(id) => dispatch({ type: 'SELECT_CARD', id })}
           />
         )
+      }
     }
   }
 

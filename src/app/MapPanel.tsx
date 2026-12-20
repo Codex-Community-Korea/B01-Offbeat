@@ -34,16 +34,19 @@ export function mapView(state: GameState) {
 export function MapPanel({ state, choose }: { state: GameState; choose?: (id: PlaceId) => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const selected = cardIds.place.find(id => id === state.selection.place)
+  const availablePlaces = choose ? cardIds.place.filter(id => state.hand.includes(id) && id !== state.bannedPlaceToday) : []
   return <>
-    <button type="button" className="table-action map-open" onClick={() => dialog.current?.showModal()}>마을 지도</button>
-    <dialog ref={dialog} className="map-panel" aria-label="마을 지도">
+    <button type="button" className="table-action map-open" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}>마을 지도</button>
+    <dialog ref={dialog} className="map-panel" aria-label="마을 지도" onClick={event => {
+      if (event.target === event.currentTarget) event.currentTarget.close()
+    }}>
       <h2>{state.day}일차 · 마을 지도</h2>
       <div className="map-parchment">
         <div className="map-parchment-sheet">
           <VillageMap {...mapView(state)} selectedPlace={selected}
-            availablePlaces={choose ? cardIds.place.filter(id => state.hand.includes(id)) : []}
+            availablePlaces={availablePlaces}
             onSelectPlace={id => {
-              if (choose && state.hand.includes(id) && selected !== id) choose(id)
+              if (availablePlaces.includes(id) && selected !== id) choose?.(id)
               dialog.current?.close()
             }} />
         </div>
