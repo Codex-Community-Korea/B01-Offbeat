@@ -138,3 +138,21 @@ it('v2 빈 설명은 복원 후 같은 조합을 확정해도 새 발견이나 �
   saveDiscovered(updated.discoveredRecipes, store);
   expect(loadDiscovered(store)).toStrictEqual(prior);
 });
+
+it('restores legacy notebook discoveries and prefers completed v2 descriptions', () => {
+  const data = new Map([
+    ['rumor.discovered.v2', JSON.stringify([{ id: 'golden_tree', description: '새 기록' }])],
+    ['rumor:notebook:v1', JSON.stringify([
+      { id: 'golden_tree', description: '이전 설명' },
+      { id: 'gold_eater', description: '발자국', pendingDescription: true },
+    ])],
+  ]);
+  const storage = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  };
+  expect(loadDiscovered(storage)).toEqual([
+    { id: 'golden_tree', description: '새 기록' },
+    { id: 'gold_eater', description: '발자국' },
+  ]);
+});

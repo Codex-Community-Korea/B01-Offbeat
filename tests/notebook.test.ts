@@ -70,3 +70,17 @@ it('첫 발견의 저장된 기본 설명을 최초 응답으로 갱신하고 �
   notebook.save([{ ...fallback, description: '다른 날의 설명' }])
   expect(createNotebookStorage(() => storage).load()).toEqual([firstDescription])
 })
+
+it('keeps first descriptions across both notebook keys and a broken v1 record', () => {
+  const data = new Map([
+    ['rumor:notebook:v1', '{'],
+    ['rumor.discovered.v2', JSON.stringify([{ id: 'golden_tree', description: '첫 열매' }])],
+  ])
+  const storage = { getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value) }
+  const book = createNotebookStorage(() => storage)
+  expect(book.load()[0].description).toBe('첫 열매')
+  book.save([{ id: 'golden_tree', description: '다른 열매' }, { id: 'gold_eater', description: '발자국' }])
+  expect(createNotebookStorage(() => storage).load().map(entry => entry.description))
+    .toEqual(['첫 열매', '발자국'])
+})

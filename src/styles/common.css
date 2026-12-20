@@ -1,0 +1,66 @@
+@import './tokens.css';
+
+.rum-gallery {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: var(--grain), radial-gradient(ellipse at top, var(--ink), var(--desk));
+  background-blend-mode: soft-light;
+  color: var(--paper);
+  padding: 6vh max(4vw, (100vw - 960px) / 2);
+  font: var(--font-size-body)/1.6 var(--font-body);
+}
+.rum-gallery > small { letter-spacing: .2em; color: var(--gold-light); }
+.rum-gallery h1 { font: 800 2.5rem var(--font-title); margin: var(--space-sm) 0 var(--space-xl); }
+.rum-samples, .rum-actions, .rum-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-lg);
+}
+.rum-samples { margin-top: var(--space-lg); align-items: stretch; }
+.rum-samples > * { flex: 1 1 320px; }
+.rum-panel, .rum-modal {
+  background: linear-gradient(120deg, var(--paper-light), var(--paper));
+  color: var(--ink-dark);
+  padding: var(--space-xl);
+  border: 1px solid var(--sepia);
+  outline: 1px solid var(--sepia);
+  outline-offset: -6px;
+  box-shadow: var(--shadow-raised);
+  font-family: var(--font-body);
+}
+.rum-panel[data-tone=dark] { background: var(--ink-dark); color: var(--paper-light); }
+.rum-panel > h2, .rum-modal h2 {
+  font: 800 1.25rem var(--font-title);
+  border-bottom: 1px solid var(--sepia);
+  padding-bottom: var(--space-md);
+  margin: 0 0 var(--space-lg);
+}
+.rum-modal::backdrop { background: color-mix(in srgb, var(--desk) 76%, transparent); }
+.rum-control { display: inline-grid; gap: var(--space-xs); }
+.rum-control button {
+  cursor: pointer;
+  border: 1px solid var(--ink);
+  padding: var(--space-md) var(--space-lg);
+  font: 700 1rem var(--font-title);
+  color: var(--ink-dark);
+  background: var(--paper-light);
+  box-shadow: var(--shadow-paper);
+}
+.rum-control button[data-variant=primary] { background: var(--wax); color: var(--paper-light); }
+.rum-control button[data-variant=ghost] { background: transparent; border-color: transparent; color: inherit; box-shadow: none; }
+.rum-control button:disabled { opacity: .65; cursor: default; box-shadow: none; }
+.rum-control button:enabled:hover { text-decoration: underline; }
+.rum-control button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.rum-hud { align-items: center; gap: var(--space-xl); }
+.rum-hud strong { color: var(--gold-light); font: 800 1.3rem var(--font-title); }
+.rum-risk { flex: 1 1 240px; font-size: var(--font-size-secondary); }
+.rum-risk + .rum-risk { margin-top: var(--space-lg); }
+.rum-risk > div:first-child { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.rum-risk span { margin-left: auto; }
+.rum-track { position: relative; margin-top: var(--space-sm); height: 9px; background: var(--paper-deep); outline: 1px solid var(--sepia); }
+.rum-track div { height: 100%; background: var(--sage); }
+.rum-risk[data-level=위험] .rum-track div { background: var(--terracotta); }
+.rum-risk:is([data-level="붕괴 직전"], [data-level=붕괴]) .rum-track div { background: var(--wax); }
+.rum-track i { position: absolute; top: -3px; bottom: -3px; border-left: 3px solid var(--ink-dark); outline: 1px solid var(--paper-light); }

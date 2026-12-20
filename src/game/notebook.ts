@@ -75,13 +75,18 @@ export function createNotebookStorage(
 ) {
   let memory: Entries = []
 
-  function read() {
+  function readKey(key: string) {
     try {
-      const saved: unknown = JSON.parse(getStorage()?.getItem(storageKey) ?? 'null')
-      return mergeEntries(Array.isArray(saved) ? saved : [], memory)
+      const saved: unknown = JSON.parse(getStorage()?.getItem(key) ?? 'null')
+      return Array.isArray(saved) ? saved : []
     } catch {
-      return mergeEntries(memory)
+      return []
     }
+  }
+
+  // feat/app과 feat/game의 확정 기록도 읽되 대기 중인 설명은 v1에서만 관리한다.
+  function read() {
+    return mergeEntries(readKey(storageKey), memory, readKey('rumor.discovered.v2'))
   }
 
   return {
