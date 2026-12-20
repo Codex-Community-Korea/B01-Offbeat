@@ -1,3 +1,5 @@
+import { getRumorFallback } from '../ai/fallback'
+import { buildRumorTextRequest } from './rumorTextContext'
 import { isCardId } from '../shared/ai'
 import { chronicleRequestId, isChronicleRequest, chronicleMaxBytes, type ChronicleRequest } from '../shared/chronicle'
 import type { EndingSummary, GameState } from '../shared/types'
@@ -10,7 +12,11 @@ export function buildChronicleRequest(state: GameState, summary: EndingSummary):
   for (const turn of [...state.history].sort((left, right) => left.day - right.day)) {
     const { place, entity, property } = turn.cards
     if (!isCardId('place', place) || !isCardId('entity', entity) || !isCardId('property', property)) return null
-    const text = state.turnTexts[turn.day]
+    let text = state.turnTexts[turn.day]
+    if (turn.day === summary.daysPlayed && !text?.residentDialogue.trim()) {
+      const input = buildRumorTextRequest(state.runId, turn, state.activeRumors)
+      if (input) text = getRumorFallback(input)
+    }
     days.push({
       day: turn.day, recipeId: turn.recipeId, residentId: turn.residentId, residentOutcome: turn.residentOutcome,
       cards: { place, entity, property }, text: text ? {

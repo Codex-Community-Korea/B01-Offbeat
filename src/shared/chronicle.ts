@@ -1,5 +1,6 @@
+import { buildChronicleEvents, chronicleTitles } from './chronicleEvents.ts'
 import { isCardId, rumorTextLimits, type RumorCards } from './ai.ts'
-import { specialRecipeIds, type EndingId, type RecipeId, type ResidentId } from './ids.ts'
+import { specialRecipeIds, type EndingId, type RecipeId } from './ids.ts'
 import { recipes } from './recipes.ts'
 import { residents } from './residents.ts'
 import type { PersistentRecipeId, TurnResult, TurnText } from './types.ts'
@@ -33,6 +34,7 @@ export type ChronicleFacts = {
 
 export type ChronicleRequest = { runId: string; requestId: string; facts: ChronicleFacts }
 export type ChronicleText = { title: string; paragraphs: string[] }
+export type ChroniclePlan = { title: string; paragraphs: string[][] }
 export type ChronicleResponse = { requestId: string; runId: string } & (
   { source: 'ai' } & ChronicleText | { source: 'fallback' }
 )
@@ -124,27 +126,40 @@ export function isChronicleRequest(value: unknown): value is ChronicleRequest {
   return persistentIds.every(id => counts[id] === tally[id])
 }
 
-export function validateChronicleText(value: unknown, facts: ChronicleFacts): ChronicleText | null {
-  if (typeof value !== 'object' || value === null || !('title' in value) || !('paragraphs' in value)) return null
+export function renderChroniclePlan(value: unknown, facts: ChronicleFacts): { plan: ChroniclePlan; text: ChronicleText } | null {
+  if (!object(value, ['title', 'paragraphs'])) return null
   const { title, paragraphs } = value
   const limits = chronicleLimits
-  const koreanLine = (line: unknown, max: number): line is string =>
-    plainText(line, max) && /[가-힣]/u.test(line) && !/[\p{N}<>]/u.test(line.normalize('NFKC'))
-  if (!koreanLine(title, limits.title) || !Array.isArray(paragraphs)
-    || !integer(paragraphs.length, limits.minParagraphs, limits.maxParagraphs)
-    || !paragraphs.every(line => koreanLine(line, limits.paragraph))) return null
+  if (!includes(title, chronicleTitles(facts.ending)) || !Array.isArray(paragraphs)
+    || !integer(paragraphs.length, limits.minParagraphs, limits.maxParagraphs)) return null
 
-  const body = paragraphs.map(line => line.trim())
-  const length = body.reduce((sum, line) => sum + [...line].length, 0)
-  if (!integer(length, limits.minBody, limits.maxBody)) return null
+  const events = buildChronicleEvents(facts)
+  const ordered = new Map(events.map((event, index) => [event.id, { event, index }]))
+  const used = new Set<string>()
+  let previous = -1
+  const plan: ChroniclePlan = { title, paragraphs: [] }
+  const text: ChronicleText = { title, paragraphs: [] }
+  for (const paragraph of paragraphs) {
+    if (!Array.isArray(paragraph) || !integer(paragraph.length, 1, 12)) return null
+    const ids: string[] = []
+    const lines: string[] = []
+    for (const id of paragraph) {
+      if (typeof id !== 'string') return null
+      const entry = ordered.get(id)
+      if (!entry || entry.index <= previous) return null
+      ids.push(id)
+      lines.push(entry.event.sentence)
+      used.add(id)
+      previous = entry.index
+    }
+    const rendered = lines.join(' ')
+    if ([...rendered].length > limits.paragraph) return null
+    plan.paragraphs.push(ids)
+    text.paragraphs.push(rendered)
+  }
 
-  const story = [title, ...body].join(' ').normalize('NFKC').replace(/\s+/gu, '')
-  const selected = new Set(facts.days.map(day => day.residentId))
-  if (Object.entries(residents).some(([id, resident]) => !selected.has(id as ResidentId) && story.includes(resident.name))) return null
-
-  const appeared = new Set(facts.days.flatMap(day => [day.recipeId, ...day.combos.flatMap(combo => [combo.from, combo.to])]))
-  for (const rumor of facts.activeRumors) appeared.add(rumor.recipeId)
-  if (specialRecipeIds.some(id => !appeared.has(id) && story.includes(recipes[id].name.replace(/\s+/gu, '')))) return null
-
-  return { title: title.trim(), paragraphs: body }
+  if (events.some(event => event.required && !used.has(event.id))) return null
+  const available = [...events.map(event => event.sentence).join(' ')].length
+  const length = [...text.paragraphs.join(' ')].length
+  return integer(length, Math.min(available, limits.minBody), limits.maxBody) ? { plan, text } : null
 }

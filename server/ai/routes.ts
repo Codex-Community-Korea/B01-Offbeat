@@ -1,6 +1,6 @@
 import { cards as cardCatalog } from '../../src/shared/cards.ts'
-import { residents } from '../../src/shared/residents.ts'
-import { chronicleLimits, chronicleMaxBytes, chronicleTimeoutMs, isChronicleRequest, validateChronicleText } from '../../src/shared/chronicle.ts'
+import { buildChronicleEvents, chronicleTitles } from '../../src/shared/chronicleEvents.ts'
+import { chronicleLimits, chronicleMaxBytes, chronicleTimeoutMs, isChronicleRequest, renderChroniclePlan } from '../../src/shared/chronicle.ts'
 import { rumorRequestMaxBytes as MAX_BODY_BYTES, rumorTextLimits as rumorLimits, validateRequestId, validateRumorTextRequest, type RumorTextRequest } from '../../src/shared/ai.ts'
 import { entities, getClueFallback, getRumorFallback, places, special } from '../../src/ai/fallback.ts'
 import { isValidAiText, validateClueText } from '../../src/ai/textValidation.ts'
@@ -152,38 +152,49 @@ async function generateClue(data: Record<string, unknown> & { requestId: string 
 async function generateChronicle(data: unknown, apiKey?: string) {
   if (!isChronicleRequest(data)) return json({ error: 'invalid_chronicle_request' }, 400)
 
+  const started = performance.now()
   const { runId, requestId, facts } = data
-  if (!apiKey) return json({ runId, requestId, source: 'fallback' })
+  const fallback = { runId, requestId, source: 'fallback' }
+  const record = (source: 'ai' | 'fallback', reason: string, attempted: boolean) => {
+    console.info('AI chronicle outcome', {
+      source, reason, attempted, durationMs: Math.round(performance.now() - started),
+    })
+  }
+
+  if (!apiKey) {
+    record('fallback', 'no_key', false)
+    return json(fallback)
+  }
   const limited = rateLimitResponse()
-  if (limited) return limited
+  if (limited) {
+    record('fallback', 'rate_limited', false)
+    return limited
+  }
 
   const result = await generateText(apiKey, {
     name: 'chronicle_text',
     instructions: chroniclePrompt,
     fields: ['title', 'paragraphs'],
     properties: {
-      title: { type: 'string', maxLength: chronicleLimits.title },
+      title: { type: 'string', enum: chronicleTitles(facts.ending) },
       paragraphs: {
         type: 'array', minItems: chronicleLimits.minParagraphs, maxItems: chronicleLimits.maxParagraphs,
-        items: { type: 'string', maxLength: chronicleLimits.paragraph },
+        items: { type: 'array', minItems: 1, maxItems: 12, items: { type: 'string' } },
       },
     },
-    maxOutputTokens: 1200,
+    maxOutputTokens: 600,
     timeoutMs: chronicleTimeoutMs,
-    data: {
-      ...facts,
-      days: facts.days.map(day => ({
-        ...day,
-        cardNames: Object.fromEntries(Object.entries(day.cards).map(([kind, id]) => [kind, cardCatalog[id].name])),
-        residentName: residents[day.residentId].name,
-        recipeName: day.recipeId === 'generic' ? '일반 소문' : special[day.recipeId].rumorTitle,
-      })),
-    },
+    data: { facts, events: buildChronicleEvents(facts), titles: chronicleTitles(facts.ending) },
   })
-  const text = result.ok ? validateChronicleText(result.output, facts) : null
-  if (text) return json({ runId, requestId, source: 'ai', ...text })
-  reportFallback('chronicle-text', requestId, result.ok ? { reason: 'invalid_response' } : result)
-  return json({ runId, requestId, source: 'fallback' })
+  const rendered = result.ok ? renderChroniclePlan(result.output, facts) : null
+  if (rendered) {
+    record('ai', 'success', true)
+    return json({ runId, requestId, source: 'ai', plan: rendered.plan, ...rendered.text })
+  }
+  const failure = result.ok ? { reason: 'invalid_response' } as const : result
+  record('fallback', failure.reason, true)
+  reportFallback('chronicle-text', requestId, failure)
+  return json(fallback)
 }
 
 export async function handleAiRequest(request: Request, route: AiRoute, apiKey?: string): Promise<Response> {

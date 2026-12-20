@@ -2,8 +2,8 @@ const ENDPOINT = 'https://api.openai.com/v1/responses'
 const TIMEOUT_MS = 3000
 
 type SchemaField =
-  | { type: 'string'; maxLength?: number }
-  | { type: 'array'; minItems: number; maxItems: number; items: { type: 'string'; maxLength: number } }
+  | { type: 'string'; enum?: readonly string[] }
+  | { type: 'array'; minItems: number; maxItems: number; items: SchemaField }
 
 type TextRequest = {
   name: string

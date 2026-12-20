@@ -285,6 +285,8 @@ D17은 나무 수 T ≥ 괴물 수 M일 때만 무리 전체의 공급을 인정
 
 ### 엔딩 연대기
 
-`POST /api/chronicle-text`는 `{runId, requestId, facts}`를 받는다. `requestId`는 `{runId}-chronicle`이다. `facts`는 엔딩 결과와 정산 합계, 날짜순 실제 턴 기록, 그날 저장된 문장, 마지막 활성 소문과 발견 목록을 담는다. 당시 문장이 아직 저장되지 않았다면 해당 턴의 `text`는 `null`이다.
+`POST /api/chronicle-text`는 `{runId, requestId, facts}`를 받는다. 요청 ID는 `{runId}-chronicle`이며 UTF-8 본문은 최대 16KiB다. 엔딩 화면에는 기존 편지를 바로 표시한다. 마지막 턴 대사가 아직 저장되지 않았다면 최대 1.5초 기다리고, 이후에는 해당 턴의 기본 대사로 스냅샷을 고정한다. 이후 도착한 대사는 기존 소문 저장 경로로 저장되며 이미 보낸 연대기 요청은 바꾸지 않는다.
 
-성공 응답은 `{runId, requestId, source: 'ai', title, paragraphs}`이며, 생성 실패나 키 미설정 응답은 `{runId, requestId, source: 'fallback'}`이다. 요청 최대 크기는 UTF-8 기준 16KiB이며 OpenAI 호출은 8초, 브라우저 요청은 9초를 제한으로 둔다. 엔딩 진입 즉시 기존 편지와 진행 상태를 표시하고, 현재 실행의 검증된 응답이 오면 편지를 갱신한다. 공개 배포에서 OpenAI 호출을 제한하는 경로에 `/api/chronicle-text`도 포함한다.
+서버가 날짜별 확정 기록에서 `D3-E02` 형식의 사건 ID와 승인된 문장을 만든다. 모델은 제공된 제목과 시간순 사건 ID 그룹을 선택한다. 서버와 브라우저는 존재·순서·중복 여부와 필수 사건 포함 여부를 검증한 뒤 승인된 문장으로 본문을 조립한다. 생성 성공 시 `{runId, requestId, source: 'ai', plan, title, paragraphs}`를 반환하고, 검증 실패나 키 미설정 시 `{runId, requestId, source: 'fallback'}`을 반환한다. 내용이 부족한 짧은 판에서는 확인된 문장만으로 본문을 구성한다.
+
+OpenAI 호출 제한은 8초, 브라우저 요청 제한은 9초다. 배포 후 `AI chronicle outcome` 서버 로그의 `attempted: true`인 항목에서 `durationMs` 평균·P50·P90과 `reason: timeout` 비율을 집계한다. 전체 유효 요청의 폴백 비율은 `source: fallback` 비중이며, 키 미설정과 요청 제한은 `reason`으로 구분한다. 플랫폼에서 종료된 요청과 브라우저의 네트워크 오류는 서버 집계에 잡히지 않을 수 있으므로 Vercel의 요청 로그와 브라우저 결과도 확인한다. 공개 배포 요청 제한 대상에 `/api/chronicle-text`를 포함한다.

@@ -1,5 +1,5 @@
 import { rumorTextLimits } from '../shared/ai'
-import { chronicleTimeoutMs, validateChronicleText, type ChronicleRequest, type ChronicleResponse } from '../shared/chronicle'
+import { chronicleTimeoutMs, renderChroniclePlan, type ChronicleRequest, type ChronicleResponse } from '../shared/chronicle'
 import type { ClueTextRequest, ClueTextResponse, RumorTextRequest, RumorTextResponse } from '../shared/ai'
 import { getClueFallback, getRumorFallback } from './fallback'
 import { isValidAiText, validateClueText } from './textValidation'
@@ -63,6 +63,6 @@ export async function requestChronicleText(request: ChronicleRequest): Promise<C
   const { runId, requestId, facts } = request
   const response = await postText('/api/chronicle-text', request, chronicleTimeoutMs + 1000)
   const text = response?.source === 'ai' && response.runId === runId
-    ? validateChronicleText(response, facts) : null
+    ? renderChroniclePlan(response.plan, facts)?.text : null
   return text ? { runId, requestId, source: 'ai', ...text } : { runId, requestId, source: 'fallback' }
 }
