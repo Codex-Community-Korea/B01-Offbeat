@@ -126,6 +126,7 @@ export function useGame(runId: string, seed: number) {
 - 마지막 날은 SKIP_SHOP으로 바로 payment에 진입한다. skipDay7Shop이 false이면 상점에 들어갈 수 있지만 모든 구매가 차단된다. GO_KEEP 역시 payment로 이동한다.
 - 응답이 도착하면 요청 당시의 runId를 `attachTurnText`에 전달한다. 이전 실행의 응답은 무시한다. 재도전 시 아직 응답을 못 받은 발견 설명에는 첫 발견 당시의 기본 묘사를 채운다.
 - 앱은 처음 시작할 때 `loadDiscoveredRecipes()`의 결과를 `createGame`의 네 번째 인자로 전달하고, 발견 기록이 바뀔 때 `saveDiscoveredRecipes(state.discoveredRecipes)`를 호출한다. 브라우저 저장소를 사용할 수 없으면 현재 세션 메모리에 유지한다.
+- `useRumorText(state, onResolved)`의 반환값은 화면에 표시한다. `onResolved(runId, day, text)`에서 받은 최종 문장은 앱의 상태 업데이트를 통해 `attachTurnText`에 전달한다.
 
 ## v13 샘플 JSON
 

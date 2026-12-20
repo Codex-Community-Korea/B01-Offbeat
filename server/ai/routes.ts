@@ -1,4 +1,5 @@
 import { entities, getClueFallback, getRumorFallback, places, properties, reactions, special } from '../../src/ai/fallback.ts'
+import { isValidAiText } from '../../src/ai/textValidation.ts'
 import { generateText } from './openai.ts'
 import { cluePrompt, rumorPrompt } from './prompts.ts'
 
@@ -56,19 +57,12 @@ function parseRumor(data: Record<string, unknown>) {
   return { fallbackInput, activeRecipeIds, effectSummary, risk }
 }
 
-function validText(value: unknown, limit: number): value is string {
-  if (typeof value !== 'string' || !value.trim() || [...value].length > limit) return false
-  const normalized = value.normalize('NFKC')
-  if (/[\p{N}%\p{Cc}\p{Cf}]|퍼센트|골드|\bG\b/iu.test(normalized)) return false
-  return !/한다\s*한다더라|(?:는다|인다|진다)대|(?:는다|인다|진다)더라더라|[가-힣][는인]한대/.test(normalized)
-}
-
 function parseRumorText(output: unknown): RumorText | null {
   if (!isObject(output)) return null
   const { rumorTitle, rumorText, residentDialogue, eventDescription } = output
-  if (!validText(rumorTitle, rumorLimits.rumorTitle) || !validText(rumorText, rumorLimits.rumorText) ||
-      !validText(residentDialogue, rumorLimits.residentDialogue) ||
-      !validText(eventDescription, rumorLimits.eventDescription)) return null
+  if (!isValidAiText(rumorTitle, rumorLimits.rumorTitle) || !isValidAiText(rumorText, rumorLimits.rumorText) ||
+      !isValidAiText(residentDialogue, rumorLimits.residentDialogue) ||
+      !isValidAiText(eventDescription, rumorLimits.eventDescription)) return null
   return {
     rumorTitle: rumorTitle.trim(),
     rumorText: rumorText.trim(),
@@ -78,7 +72,7 @@ function parseRumorText(output: unknown): RumorText | null {
 }
 
 function parseClueText(output: unknown, place: string, entity: string): string | null {
-  if (!isObject(output) || !validText(output.clueText, 50)) return null
+  if (!isObject(output) || !isValidAiText(output.clueText, 50)) return null
   const clue = output.clueText.trim()
   if (!clue.includes(place) || !/(?:대|더라)[.!?]?$/.test(clue) ||
       /[.!?].+/.test(clue)) return null
