@@ -38,7 +38,7 @@ export function SettlementSheet({result:r,preview,text,collapsed=false}: Settlem
       <div className="ru-scale"><span style={{width:r.riskAfter+'%'}}/><small>85 — 붕괴 직전</small></div>
       <h3>금고</h3>
       <div className="ru-total">{r.goldBefore.toLocaleString('en-US')} <span>{sign(r.totalIncome)}</span> = <b>{r.goldAfterIncome.toLocaleString('en-US')}</b> <em>G</em></div>
-      {collapsed ? <div>오늘 수익은 지급됐습니다. 마을 붕괴로 납부를 생략합니다.</div> : <div>오늘 바칠 몫 {gold(r.fee)}</div>}
+      {collapsed ? <div>오늘 수익은 지급됐습니다. 마을 붕괴로 납부를 생략합니다.</div> : <div data-short={r.goldAfterIncome < r.fee}>오늘 납부액 {gold(r.fee)}{r.goldAfterIncome < r.fee && " · " + gold(r.fee - r.goldAfterIncome) + " 부족"}</div>}
       <div className="entry-space">
         <div className="ru-entry">
           <Paper/>

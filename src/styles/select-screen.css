@@ -51,7 +51,7 @@
 .s03-ledger-heading { min-height: 27px; padding-right: 77px; }
 .s03-ledger-heading h1 { color: var(--sepia); font: 700 14px/1.5 var(--font-title); }
 .s03-clue { font: 14px/1.35 var(--font-rumor); color: var(--ink); min-height: 38px; max-height: 38px; overflow: auto; }
-.s03-sentence { display: grid; gap: 6px; margin: 6px 0 10px; }
+.s03-sentence { display: grid; gap: 3px; margin: 4px 0 6px; }
 .s03-phrase { display: flex; align-items: center; gap: 12px; font: 800 25px/1.1 var(--font-rumor); }
 .s03-phrase > span:first-child { position: relative; isolation: isolate; width: 123px; min-height: 40px; padding: 7px 4px; display: grid; place-items: center; font: 800 20px/1.2 var(--font-title); --sheet: var(--paper-light); }
 .s03-phrase > span:first-child .ru-paper { stroke: currentColor; }
@@ -68,7 +68,7 @@
 .s03-rumor p { font-size: 13px; color: var(--ink); line-height: 1.4; }
 .s03-placeholder { padding-top: 6px; }
 .s03-preview { min-height: 103px; border-bottom: 1px dotted var(--sepia); padding-bottom: 5px; }
-.s03-preview dl > div { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-height: 30px; border-top: 1px dotted var(--sepia); }
+.s03-preview dl > div { display: flex; align-items: center; justify-content: space-between; gap: 5px; min-height: 26px; border-top: 1px dotted var(--sepia); }
 .s03-preview dt { font-size: 13px; color: var(--ink); white-space: nowrap; }
 .s03-preview dd { font: 21px/1.2 var(--font-number); color: var(--sepia); text-align: right; white-space: nowrap; }
 .s03-preview dl > div:last-child dd { color: var(--wax); }
@@ -97,3 +97,15 @@
 .screen-select button:focus-visible { outline: 2px solid var(--wax); outline-offset: 3px; }
 .game-content:has(.screen-select) > .pause-open { left: 964px; right: auto; top: 23px; padding: 8px 9px; font-size: 12px; }
 .game-content:has(.screen-select) > .notebook-open { left: auto; right: 29px; top: 18px; padding: 6px 9px; font-size: 12px; z-index: 2; }
+
+.s03-preview [data-short=true] :is(dt,dd), .s03-fee[data-short=true] :is(strong,small),
+.ru-account [data-short=true] { color:#922217; font-weight:800 }
+.s03-preview [data-short=true] dd { font:700 15px var(--font-body); white-space:normal }
+.screen-payment[data-short=true] .lv-balance.after :is(strong,em,h2,p), .screen-payment[data-short=true] > p { color:#ff9584 }
+.rum-warning { margin:auto; width:min(490px,92vw); max-height:90vh; overflow:auto; padding:clamp(16px,4vw,32px); background:var(--paper-light) var(--grain); color:var(--ink-dark); border:4px double var(--sepia); box-shadow:var(--shadow-raised); font:16px/1.55 var(--font-body); word-break:keep-all }
+.rum-warning::backdrop { background:rgba(20,12,6,.76) }
+.rum-warning h2 { color:var(--wax); font:900 26px var(--font-title) }
+.rum-warning ul { margin:14px 0; padding:12px 0 12px 22px; border-block:1px dotted var(--sepia) }
+.rum-warning footer { display:flex; flex-wrap:wrap; gap:12px; margin-top:22px }
+.rum-warning button { flex:1; padding:12px; font:700 16px var(--font-body); cursor:pointer; color:var(--ink-dark); border:1px solid var(--sepia); background:var(--paper) }
+.rum-warning button:last-child { background:var(--wax); color:var(--paper-light) }

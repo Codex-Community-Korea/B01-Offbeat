@@ -33,7 +33,7 @@ export function PaymentView({day,fees,gold,fee,remaining,shortage,keptCard,keptN
   const last=day===fees.length
   const insufficient=gold<fee
   const amount=insufficient?shortage:remaining
-  return <main className="lv screen-payment">
+  return <main className="lv screen-payment" data-short={insufficient}>
     <div className="lv-day"><b>{roman[day-1]}</b> 일째의 밤</div>
     <h1>저주의 몫을 바칠 시간</h1>
     <p>{insufficient?'납부액이 부족합니다.':last?'마지막 몫을 바치면 마을을 떠납니다.':'납부하면 다음 날로 넘어갑니다.'}</p>

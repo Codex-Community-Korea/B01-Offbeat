@@ -37,6 +37,17 @@ it('renders six V6 cards and reflects swaps and deselection', () => {
   expect(screen()).toContain('황금 나무')
   expect(screen()).toContain('+200 G')
   expect(screen()).toContain('300 G')
+  expect(screen()).toContain('오늘 납부액')
+  expect(screen()).toContain('250 G')
+  expect(screen()).not.toContain('role="alertdialog"')
+  const original = state
+  state = { ...state, day: 7 }
+  expect(screen()).toContain('1,200 G 부족')
+  expect(screen()).toContain('파산 위험')
+  state = { ...state, risk: 99 }
+  expect(screen()).toContain('마을 붕괴 위험')
+  expect(screen()).not.toContain('1,200 G 부족')
+  state = original
   expect(state.activeRumors).toHaveLength(0)
   expect(state.gold).toBe(100)
   state = gameReducer(state, { type: 'SELECT_RESIDENT', id: 'merchant' })
@@ -86,7 +97,7 @@ it('settles once after choosing a resident and renders the ledger', () => {
     result={{ ...settled.result, riskAfter: 100 }} />)
   expect(collapsed).toContain('오늘 수익은 지급됐습니다.')
   expect(collapsed.replace(/<[^>]*>/g, '')).toContain('100 +200 = 300 G')
-  expect(collapsed).not.toContain('오늘 바칠 몫')
+  expect(collapsed).not.toContain('오늘 납부액')
   expect(renderToStaticMarkup(<SettlementSheet result={settled.result} />)).toContain('황금 나무')
   expect(reduce(settled, confirm).state).toBe(settled)
   expect(reduce(settled, { type: 'RESTART' }).state.phase).toBe('title')

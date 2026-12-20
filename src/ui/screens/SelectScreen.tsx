@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import Card from '../components/Card'
 import ResidentCard from '../components/ResidentCard'
 import { Paper } from '../components/Ornament'
@@ -49,6 +49,15 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
   const effectText = effect?.incomeText.replace(/(\d+)G/g, (_, amount: string) => format(Number(amount)) + ' G')
   const chance = preview && 'a' in preview.dayTotal ? preview.dayTotal.chance : null
   const values = (render: (outcome: Outcome) => string) => outcomes.length ? outcomes.map(render).join(' / ') : '—'
+  const warningDialog = useRef<HTMLDialogElement>(null)
+  const warnings = preview?.warnings ?? []
+  const short = outcomes.some(o => o.riskAfter < collapseRisk && o.goldAfterIncome < fee)
+  const collapse = outcomes.some(o => o.riskAfter >= collapseRisk)
+  const balance = values(o => {
+    if (o.riskAfter >= collapseRisk) return '붕괴'
+    const left = o.goldAfterIncome - fee
+    return format(Math.abs(left)) + (left < 0 ? ' G 부족' : ' G')
+  })
   const predictedRisk = values(outcome => outcome.riskAfter + '%')
 
   return (
@@ -58,7 +67,7 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
           <div className="s03-days" aria-label={day + '일차 / 7일'}>{roman.map((mark, i) => <i key={mark} data-done={i < day}>◆</i>)}</div>
         </div></div>
         <div className="s03-gold"><small>금고</small><strong>{format(gold)} <em>G</em></strong></div>
-        <div className="s03-fee"><Paper/><small>오늘 바칠 몫</small><strong>{format(fee)} <em>G</em></strong></div>
+        <div className="s03-fee" data-short={short}><Paper/><small>오늘 납부액</small><strong>{format(fee)} <em>G</em></strong></div>
         <div className="s03-risk"><small>마을의 의심</small>
           <div className="s03-risk-line"><strong>{risk}%</strong>{outcomes.length > 0 && <span> → {predictedRisk}</span>}</div>
           <div className="s03-risk-meter" role="meter" aria-label="현재 위험도" aria-valuenow={risk} aria-valuemin={0} aria-valuemax={collapseRisk}>
@@ -110,6 +119,7 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
           <dl>
             <div><dt>오늘 수익 (예상)</dt><dd>{values(o => signed(o.totalIncome) + ' G')}</dd></div>
             <div><dt>정산 후 금고 (예상)</dt><dd>{values(o => format(o.goldAfterIncome) + ' G')}</dd></div>
+            <div data-short={short}><dt>납부 후 잔액 (예상)</dt><dd>{balance}</dd></div>
             <div><dt>위험도 (예상)</dt><dd>{outcomes.length ? risk + '% → ' + predictedRisk : '—'}</dd></div>
           </dl>
           {preview?.warnings.length ? <p className="s03-warning">{preview.warnings.join(' · ')}</p> : null}
@@ -128,10 +138,27 @@ export function SelectScreen({ day, gold, fee, risk, collapseRisk, clue, map, pr
             ))}
           </div>
         </section>
-        <button className="s03-confirm" type="button" disabled={!complete || !resident || !preview} onClick={onConfirm}>
+        <button className="s03-confirm" type="button" disabled={!complete || !resident || !preview} onClick={() => warnings.length ? warningDialog.current?.showModal() : onConfirm()}>
           <Paper/><span aria-hidden="true">R</span>소문 퍼뜨리기
         </button>
       </article>
+      {warnings.length > 0 && (
+        <dialog ref={warningDialog} className="rum-warning" role="alertdialog"
+          aria-labelledby="warning-title" aria-describedby="warning-list">
+          <h2 id="warning-title">{short && collapse ? '파산 또는 마을 붕괴 위험' : short ? '파산 위험' : collapse ? '마을 붕괴 위험' : '소문 효과 확인'}</h2>
+          <ul id="warning-list">{warnings.map(message => <li key={message}>{message}</li>)}</ul>
+          <p>오늘 납부액 {format(fee)} G · 예상 위험도 {predictedRisk}</p>
+          <p>납부 후 예상 잔액 {balance}</p>
+          <footer>
+            <button type="button" onClick={() => warningDialog.current?.close()}>다시 선택하기</button>
+            <button type="button" onClick={() => {
+              if (!warningDialog.current?.open) return
+              warningDialog.current.close()
+              onConfirm()
+            }}>그래도 확정하기</button>
+          </footer>
+        </dialog>
+      )}
     </main>
   )
 }
