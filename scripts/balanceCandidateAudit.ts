@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { computeTurn } from '../src/game';
 import { cards, v13, type BalanceConfig, type EndingId, type GameState, type TurnResult } from '../src/shared';
-import { policies } from './balanceStrategies';
+import { policies, strategy } from './balanceStrategies';
 import { playSimulation, residentIds, simulationRuns, type SimulationPolicy } from './simGame';
 
 const fee6and7 = { ...v13, fees: [...v13.fees.slice(0, 5), 950, 1400] };
@@ -85,7 +85,7 @@ function bump(table: Record<string, number>, key: string) {
   table[key] = (table[key] ?? 0) + 1;
 }
 
-function summarize(policy: SimulationPolicy, config: BalanceConfig, runs: number, diagnose: boolean) {
+function summarize(policy: SimulationPolicy, config: BalanceConfig, runs: number, diagnose: boolean, seedStart = 0) {
   const endings: Record<EndingId, number> = { success: 0, bankruptcy: 0, collapse: 0 };
   const bySeed: EndingId[] = [];
   const daily = Array.from({ length: config.totalDays }, () => ({ entered: 0, ...endings }));
@@ -99,8 +99,9 @@ function summarize(policy: SimulationPolicy, config: BalanceConfig, runs: number
   const openings: Record<string, number> = {};
   const winGold: number[] = [];
   const winPeakProduction: number[] = [];
+  const firstWinByPath: Record<string, { seed: number; turns: { recipeId: string; residentId: string }[] }> = {};
 
-  for (let seed = 0; seed < runs; seed++) {
+  for (let seed = seedStart; seed < seedStart + runs; seed++) {
     let purchaseSpend = 0;
     let peakProduction = 0;
     let maxChain = 'no_conversion';
@@ -158,11 +159,15 @@ function summarize(policy: SimulationPolicy, config: BalanceConfig, runs: number
     if (ending === 'success') {
       winGold.push(state.gold);
       winPeakProduction.push(peakProduction);
+      firstWinByPath[maxChain] ??= {
+        seed,
+        turns: state.history.map(({ recipeId, residentId }) => ({ recipeId, residentId })),
+      };
     }
   }
 
   return {
-    endings, bySeed, daily, openings, selections, winsByPath, winsByRecipe, winGold, winPeakProduction,
+    endings, bySeed, daily, openings, selections, winsByPath, winsByRecipe, winGold, winPeakProduction, firstWinByPath,
     ...(diagnose ? { collapse6, bankruptcy7 } : {}),
   };
 }
@@ -178,8 +183,35 @@ export function runCandidateAudit(name: string, runs = simulationRuns) {
     .map(([level, policy]) => [level, summarize(policy, config, runs, name === 'baseline')]));
 }
 
+export const holdoutRuns = 6000;
+export const holdoutSeedStart = 1_000_000;
+
+export function runHoldoutAudit(name: string) {
+  const noCrystal = {
+    regular: strategy('regular', ['infinite_crystal']),
+    skilled: strategy('skilled', ['infinite_crystal']),
+  };
+  const noConversion = {
+    regular: strategy('regular', ['gold_eater', 'infinite_crystal']),
+    skilled: strategy('skilled', ['gold_eater', 'infinite_crystal']),
+  };
+  const scenarios = { baseline: policies, candidate: policies, noCrystal, noConversion };
+  if (!Object.hasOwn(scenarios, name)) throw new Error('Unknown holdout scenario: ' + name);
+  const config = name === 'baseline' ? candidates.baseline : candidates.priestAndFee75;
+  const selected = scenarios[name as keyof typeof scenarios];
+  return {
+    seedStart: holdoutSeedStart,
+    seedCount: holdoutRuns,
+    policies: Object.fromEntries(Object.entries(selected)
+      .map(([level, policy]) => [level, summarize(policy, config, holdoutRuns, false, holdoutSeedStart)])),
+  };
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [name, output] = process.argv.slice(2);
-  if (!name || !output) throw new Error('Usage: scripts/balanceCandidateAudit.ts <candidate> <output.json>');
-  writeFileSync(output, JSON.stringify(runCandidateAudit(name)) + '\n');
+  const [name, output, mode] = process.argv.slice(2);
+  if (!name || !output || (mode !== undefined && mode !== '--holdout')) {
+    throw new Error('Usage: scripts/balanceCandidateAudit.ts <candidate> <output.json> [--holdout]');
+  }
+  const result = mode === '--holdout' ? runHoldoutAudit(name) : runCandidateAudit(name);
+  writeFileSync(output, JSON.stringify(result) + '\n');
 }

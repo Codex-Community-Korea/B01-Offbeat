@@ -1,6 +1,7 @@
 import { canBuy, computeTurn, getFee, previewTurn, selectResident } from '../src/game';
 import { cards, recipes, type ActiveRumor, type BalanceConfig, type CardId, type GameState,
   type RecipeId, type ResidentId, type UpgradeId } from '../src/shared';
+import { lookupRecipeIn } from '../src/shared/recipes';
 import { residentIds, type Purchase, type Selection, type SimulationPolicy, type SimulationTurn } from './simGame';
 
 type Level = 'novice' | 'regular' | 'skilled';
@@ -60,11 +61,14 @@ function legalShop(state: GameState, config: BalanceConfig) {
   });
 }
 
-function strategy(level: Level): SimulationPolicy {
+export function strategy(level: Level, excludedRecipes: readonly RecipeId[] = []): SimulationPolicy {
   const novice = level === 'novice';
   return {
     choose(state, config, random) {
-      const ranked = combinations(state).flatMap(selection =>
+      const choices = combinations(state);
+      const available = excludedRecipes.length === 0 ? choices : choices.filter(({ place, entity, property }) =>
+        !excludedRecipes.includes(lookupRecipeIn(config.recipes, place, entity, property)));
+      const ranked = available.flatMap(selection =>
         residentIds.flatMap((resident: ResidentId) => {
           const candidate = {...state, selection, residentId:null};
           const picked = selectResident(candidate,resident).state;
@@ -108,7 +112,8 @@ function strategy(level: Level): SimulationPolicy {
     keep(state, config, options, random) {
       if (novice) return options[random([-1,...options.map((_,index)=>index)])] ?? null;
       const rank = (id: CardId) => Math.max(0,...Object.entries(recipes)
-        .filter(([,recipe])=>recipe.cards.some(card=>card===id) && recipe.cards[0] !== state.bannedPlaceToday)
+        .filter(([recipeId, recipe]) => !excludedRecipes.includes(recipeId as RecipeId)
+          && recipe.cards.some(card => card === id) && recipe.cards[0] !== state.bannedPlaceToday)
         .map(([recipeId])=>potential(recipeId as RecipeId,state,config) + Number(recipeId==='golden_tree')*40));
       return [...options].sort((a,b)=>rank(b)-rank(a))[0] ?? null;
     },
