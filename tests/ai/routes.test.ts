@@ -1,3 +1,4 @@
+import { validateRumorTextRequest } from '../../src/shared/ai'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { handleAiRequest } from '../../server/ai/routes.ts'
 import { getClueFallback, getRumorFallback } from '../../src/ai/fallback.ts'
@@ -164,4 +165,25 @@ test('소문과 단서가 호출 한도를 공유하고 시간이 지나면 Open
   clock.mockReturnValue(160_000)
   expect((await freshHandler(request(clue, 'clue-text'), 'clue-text', 'mock-key')).status).toBe(200)
   expect(fetchMock).toHaveBeenCalledTimes(61)
+})
+
+const bytes = (input: unknown) => new TextEncoder().encode(JSON.stringify(input)).byteLength
+const exact = rumor.effectSummary + 'a'.repeat(2048 - bytes(rumor))
+
+test.each([
+  [true, {}], [true, { day: 7, requestId: 'r_test-d7', risk: 100 }],
+  [true, { risk: 0, activeRecipeIds: [], recipeId: 'generic' }],
+  [false, { todayResult: undefined }], [false, { todayResult: { income: 'low', riskChange: 'bad' } }],
+  [false, { risk: 10.5 }], [false, { risk: -1 }], [false, { risk: 101 }],
+  [false, { day: 0, requestId: 'r_test-d0' }], [false, { day: 8, requestId: 'r_test-d8' }],
+  [false, { day: 1.5, requestId: 'r_test-d1.5' }], [false, { effectSummary: '' }], [false, { effectSummary: '  ' }], [false, { activeRecipeIds: ['cursed_market'] }],
+  [false, { requestId: 'other-d1' }], [false, { runId: 'a b', requestId: 'a b-d1' }],
+  [false, { residentId: 'unknown' }], [false, { cards: { ...rumor.cards, entity: 'tower' } }],
+  [false, { activeRecipeIds: ['tree_of_time'] }], [false, { activeRecipeIds: ['generic'] }],
+  [true, { effectSummary: exact }], [false, { effectSummary: exact + 'a' }],
+] as const)('공통 검사와 소문 라우트의 허용 여부가 같다 %#', async (accepted, patch) => {
+  const input = { ...rumor, ...patch }
+  const response = await handleAiRequest(request(input), 'rumor-text')
+  expect(validateRumorTextRequest(input).length === 0).toBe(accepted)
+  expect(response.status).toBe(accepted ? 200 : bytes(input) > 2048 ? 413 : 400)
 })

@@ -29,7 +29,7 @@ export function useGame(runId: string, seed: number) {
 }
 ```
 
-호출 예시는 `dispatch({ type: 'SELECT_CARD', id: 'forest' })`다. 앱에서 [makeRunId(): string](../src/game/runId.ts)과 새 seed를 준비한다. 재도전 버튼은 `dispatch({ type: 'RESTART', runId, seed })`를 보낸다.
+호출 예시는 `dispatch({ type: 'SELECT_CARD', id: 'forest' })`다. 앱에서 [makeRunId(): string](../src/app/runId.ts)과 새 seed를 준비한다. 재도전 버튼은 `dispatch({ type: 'RESTART', runId, seed })`를 보낸다.
 
 | §5 이벤트와 추가 필드 | 시작 phase | 처리 결과 |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ export function useGame(runId: string, seed: number) {
 | PAY | payment | 다음 날 select 또는 ending. 잔액 부족 시 bankruptcy, 마지막 납부 성공 시 success |
 | RESTART { runId: string, seed: number } | 전체 | 발견 목록과 설명만 유지하고 title |
 
-**붕괴일**에도 CONFIRM → resolving → RESOLVE_DONE → settlement 순으로 정산 화면을 보여 준다. 계산 수익은 기록하고 잔액은 그대로 둔다. 정산의 ‘다음’ 버튼이 OPEN_SHOP 또는 SKIP_SHOP을 보내면 즉시 ending으로 이동하고 ending 값은 collapse다. 이때 GO_KEEP와 GO_PAY도 동일하게 종료한다. 마지막 날 생략 규칙보다 붕괴가 우선이다.
+**붕괴일**에도 CONFIRM → resolving → RESOLVE_DONE → settlement 순으로 정산 화면을 보여 준다. 당일 수익은 잔액·누적 수익·최고 연쇄 후보에 반영하고 증식·상점·보관·납부를 생략한다. 정산의 ‘다음’ 버튼이 OPEN_SHOP 또는 SKIP_SHOP을 보내면 즉시 ending으로 이동하고 ending 값은 collapse다. 이때 GO_KEEP와 GO_PAY도 동일하게 종료한다. 마지막 날 생략 규칙보다 붕괴가 우선이다.
 
 **거부 처리**는 유효하지 않은 phase에서 기존 state 참조를 유지하며 reason을 생략한다. 선택 함수와 reduce는 손패 밖 카드, 금지 장소, 사제 제한에 reason을 반환한다. 사제를 고른 뒤 황금을 선택하면 카드 선택은 반영하고 사제를 해제하며 사유도 반환한다. 따라서 reason이 있어도 반환된 state를 사용한다. BUY 등 나머지 이벤트는 사유를 반환하지 않는다.
 
@@ -119,12 +119,12 @@ export function useGame(runId: string, seed: number) {
 
 ## 연결 시 주의 사항
 
-- [reduce](../src/game/reduce.ts)는 GameEvent 13종만 받는다. 조회 함수는 직접 호출한다. `attachTurnText`는 앱의 별도 액션에서 호출해 반환 상태를 저장한다. turnTexts[day]에 응답을 저장하고 그날 생성한 활성 소문과 해당 실행에서 처음 등장한 발견 항목의 빈 설명을 eventDescription으로 채운다. 호출 측에서 응답의 runId와 requestId를 검증한다.
-- `Clue`는 `{ recipeId: SpecialRecipeId, place: CardId, entity: CardId, property: CardId }`이다. 이예주의 notebook.ts가 준비되면 null 스텁을 교체한다.
+- [reduce](../src/game/reduce.ts)는 GameEvent 13종만 받는다. 조회 함수는 직접 호출한다. `attachTurnText`는 앱의 별도 액션에서 호출해 반환 상태를 저장한다. turnTexts[day]에 응답을 저장하고 그날 생성한 활성 소문의 빈 설명을 eventDescription으로 채운다. 최초 발견 즉시 게임이 수첩에 폴백을 기록한다. firstDiscovery가 true인 턴의 유효한 AI 응답만 해당 폴백을 교체한다. 호출 측에서 응답의 runId와 requestId를 검증한다.
+- `Clue`는 `{ recipeId: SpecialRecipeId, place: CardId, entity: CardId, property: CardId }`이다. notebook.ts의 getClue가 후보를 고른다. 후보가 없으면 요청하지 않으며, 대상이나 속성을 노출하는 응답은 장소 폴백으로 대체한다.
 - `canBuy`는 boolean을 반환한다. 망각은 유효한 대상 ID를 넘겨야 한다. 상점 표시와 한도 사유는 `getShopView`에서 읽는다.
 - 전날 보관 카드는 상점까지 유지한다. SKIP_SHOP 또는 GO_KEEP로 keep에 들어갈 때 비운다. 보관 여부를 정한 뒤 GO_PAY → PAY로 납부한다. 저주받은 시장 확정일에는 market을 보관할 수 없으며 다음 날 손패 지급 직후 금지를 해제한다.
 - 마지막 날은 SKIP_SHOP으로 바로 payment에 진입한다. skipDay7Shop이 false이면 상점에 들어갈 수 있지만 모든 구매가 차단된다. GO_KEEP 역시 payment로 이동한다.
-- 응답이 도착하면 요청 당시의 runId를 `attachTurnText`에 전달한다. 이전 실행의 응답은 무시한다. 설명이 비어 있는 재도전 이월 항목의 한계는 [확인 목록](ISSUES.md)을 참조한다.
+- 응답이 도착하면 요청 당시의 runId를 `attachTurnText`에 전달한다. 이전 실행의 응답은 무시한다. 이월된 발견 기록은 빈 설명까지 보존한다.
 
 ## v13 샘플 JSON
 
@@ -223,6 +223,8 @@ export function useGame(runId: string, seed: number) {
   "growthEvents": []
 }
 ```
+
+소문 요청은 todayResult가 필수이며, effectSummary는 공백 외 문자를 포함해야 한다. activeRecipeIds에는 지속 소문 ID만 허용한다. 요청 본문은 UTF-8 기준 최대 2,048바이트다.
 
 ## AI API 배포
 

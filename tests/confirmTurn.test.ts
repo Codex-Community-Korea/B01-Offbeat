@@ -38,17 +38,18 @@ it('불완전한 선택과 잘못된 phase는 무시하고 hand와 무관하게 
     slotId: 'forest_1', description: '', assetKey: 'obj-golden_tree' });
 });
 
-it('붕괴일에는 발견과 계산 수익을 기록하고 잔액·먹이·증식을 유지한 채 연출에 진입한다', () => {
+it('붕괴일에는 발견과 수익을 잔액에 반영하고 먹이·증식 없이 연출에 진입한다', () => {
   const fed = advance('infinite_crystal', advance('gold_eater', advance('golden_tree')));
   const s = select('tree_of_time', { ...fed, risk: 95 });
+  expect(previewTurn(s, v13)?.dayTotal).toEqual({ income: 1408, riskAfter: 100 });
   const next = confirmTurn(s, v13);
-  expect(next).toMatchObject({ risk: 100, gold: s.gold, phase: 'resolving', ending: null,
+  expect(next).toMatchObject({ risk: 100, gold: s.gold + 1408, phase: 'resolving', ending: null,
     lastResidentId: 'merchant' });
-  expect(last(next)).toMatchObject({ totalIncome: 1408, goldBefore: s.gold, goldAfterIncome: s.gold,
+  expect(last(next)).toMatchObject({ totalIncome: 1408, goldBefore: s.gold, goldAfterIncome: s.gold + 1408,
     riskDelta: 32, riskAfter: 100, growthEvents: [] });
   expect(last(next).incomeBreakdown.reduce((a, item) => a + item.amount, 0)).toBe(1408);
   expect(next.activeRumors.find(r => r.recipeId === 'gold_eater')).toMatchObject({ quantity: 1, fedStreak: 2 });
-  expect(next.discoveredRecipes).toContainEqual({ id: 'tree_of_time', description: '' });
+  expect(next.discoveredRecipes).toContainEqual({ id: 'tree_of_time', description: expect.stringMatching(/\S/) });
   expect(next.history).toHaveLength(s.history.length + 1);
   expect(next.lastResidentId).toBe(last(next).residentId);
   for (const type of ['CONFIRM', 'OPEN_SHOP', 'GO_KEEP', 'PAY'] as const) {
@@ -178,10 +179,10 @@ it('기존 슬롯을 유지하고 가장 작은 빈 슬롯을 다시 사용한�
   expect(next.discoveredRecipes).toHaveLength(1);
 });
 
-it('위험이 정확히 상한에 도달하면 잔액을 유지하고 연출에 진입한다', () => {
+it('위험이 정확히 상한에 도달하면 즉시 수익과 상인 보너스를 지급하고 연출에 진입한다', () => {
   const next = confirmTurn(select('cursed_market', { ...initial, risk: 70 }), v13);
-  expect(next).toMatchObject({ gold: initial.gold, risk: 100, phase: 'resolving', ending: null });
-  expect(last(next)).toMatchObject({ goldAfterIncome: initial.gold, totalIncome: 660, riskDelta: 30 });
+  expect(next).toMatchObject({ gold: initial.gold + 660, risk: 100, phase: 'resolving', ending: null });
+  expect(last(next)).toMatchObject({ goldAfterIncome: initial.gold + 660, totalIncome: 660, riskDelta: 30 });
 });
 
 it('수정은 광산의 최소 번호 빈 슬롯을 사용하고 우물은 well_1을 사용한다', () => {
@@ -226,4 +227,21 @@ it('설정에서 보장한 손패의 조합을 정산에도 적용한다', () =>
   expect(previewTurn(input, config)?.recipeId).toBe('golden_tree');
   expect(last(confirmTurn(input, config)).recipeId).toBe('golden_tree');
   expect(last(confirmTurn(select('golden_tree'), config)).recipeId).toBe('generic');
+});
+
+it('지속 생산 수익이 0이면 황금 생산 여부와 관계없이 경고하고 확정을 허용한다', () => {
+  const config = { ...v13, goldSalePrice: 0 };
+  const state = select('tree_of_time', advance('golden_tree'));
+  expect(previewTurn(state, config)?.warnings).toContainEqual(expect.stringContaining('위험만 +8'));
+  expect(last(confirmTurn(state, config))).toMatchObject({
+    recipeId: 'tree_of_time', producedGoldResource: 1, productionIncome: 0,
+  });
+});
+
+it('실험 설정에서 황금을 생산하지 않아도 T=M이면 무리의 연속 공급일이 증가한다', () => {
+  const config = { ...v13, recipes: { ...v13.recipes,
+    golden_tree: { ...v13.recipes.golden_tree, goldPerTree: 0 } } };
+  const next = confirmTurn(select('gold_eater', advance('golden_tree')), config);
+  expect(last(next).producedGoldResource).toBe(0);
+  expect(next.activeRumors.find(r => r.recipeId === 'gold_eater')?.fedStreak).toBe(1);
 });

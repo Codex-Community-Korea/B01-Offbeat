@@ -12,6 +12,7 @@ export function getClue(
 ): Clue | null {
   const [input, options] = args
   const state = 'hand' in input ? input : undefined
+  if (state && state.phase !== 'select') return null
   const hand = 'hand' in input ? input.hand : input
   const discovered = state?.discoveredRecipes ?? (Array.isArray(options) ? options : [])
   const config = options && 'recipes' in options ? options : defaultConfig

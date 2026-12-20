@@ -1,3 +1,4 @@
+import { buildRumorTextRequest as gameRequest } from '../src/game';
 import { expect, it } from 'vitest';
 import {
   buildClueTextRequest, buildEffectSummary, buildRumorTextRequest, cardIds, cards,
@@ -60,7 +61,7 @@ it('기준 경로 첫날의 정산 결과로 오늘 생성된 나무를 포함�
         "property": "multiply",
       },
       "day": 1,
-      "effectSummary": "나무에 황금이 매일 열리지만 마을의 불안도 자라난다",
+      "effectSummary": "나무에서 거둔 황금을 팔았다. 주민의 도움으로 수익이 늘었다. 마을의 불안이 커졌다.",
       "recipeId": "golden_tree",
       "requestId": "baseline-d1",
       "residentId": "merchant",
@@ -122,4 +123,33 @@ it('외부 JSON의 ID와 범위를 검사하고 오류를 모아서 돌려준다
   expect(validate({ ...req, cards: { place: 'gem', entity: 'curse', property: 'forest' } })).toHaveLength(3);
   expect(validate({ ...req, day: 7, requestId: 'baseline-d7', risk: 100, recipeId: 'generic',
     activeRecipeIds: [] })).toEqual([]);
+});
+
+it('공통 검증은 수익 등급, 위험 변화, 정수 위험도와 서버 실행 ID 형식을 검사한다', () => {
+  const state = firstTurn();
+  const req = rumorRequest(state, state.history[0]);
+  for (const patch of [
+    { todayResult: undefined }, { todayResult: null }, { todayResult: {} },
+    { todayResult: { income: 'bad', riskChange: 'up' } },
+    { todayResult: { income: 'low', riskChange: 'bad' } },
+    { risk: 0.5 }, { runId: 'bad id', requestId: 'bad id-d1' },
+  ]) expect(validate({ ...req, ...patch })).not.toEqual([]);
+});
+
+it('판매가 없는 첫날 포식자는 실제 위험 변화만 서술한다', () => {
+  const state = confirmTurn({ ...createGame(44, v13, 'no-sale'), phase: 'select', residentId: 'priest',
+    selection: { place: 'forest', entity: 'monster', property: 'greed' } }, v13);
+  const request = rumorRequest(state, state.history[0]);
+  expect(request.effectSummary).toBe('마을의 불안이 커졌다.');
+  expect(validate(request)).toEqual([]);
+});
+
+it('수익과 위험 변화가 없어도 두 요청 경로가 같은 비어 있지 않은 문장을 반환한다', () => {
+  const state = confirmTurn({ ...createGame(44, v13, 'well'), phase: 'select', residentId: 'priest',
+    selection: { place: 'well', entity: 'water', property: 'heal' } }, v13);
+  const result = state.history[0];
+  const request = rumorRequest(state, result);
+  expect(request.effectSummary).toBe('소문이 퍼진 뒤 마을의 불안은 그대로였다.');
+  expect(runWithInvariants(gameRequest)(state.runId, result, state.activeRumors)).toStrictEqual(request);
+  expect(validate(request)).toEqual([]);
 });

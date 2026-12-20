@@ -1,9 +1,8 @@
-import { getRumorPreview } from '../ai/fallback'
-import { useCallback, useEffect, useMemo, useReducer } from 'react'
+import { useCallback, useEffect, useReducer } from 'react'
 import { attachTurnText, createGame, reduce } from '../game'
 import { loadDiscovered, saveDiscovered } from '../game/persistence'
 import { makeRunId } from './runId'
-import { recipes, defaultConfig, type GameEvent, type GameState, type TurnText } from '../shared'
+import { defaultConfig, type GameEvent, type GameState, type TurnText } from '../shared'
 import { useRumorText } from '../ai/useRumorText'
 
 export function newRun() {
@@ -18,10 +17,6 @@ export function gameReducer(state: GameState, event: Action) {
         !state.history.some(turn => turn.day === event.day)) return state
     return attachTurnText(state, event.runId, event.day, event.text)
   }
-  if (event.type === 'RESTART') {
-    const discoveredRecipes = notebookEntries(state)
-    return reduce({ ...state, discoveredRecipes }, event, defaultConfig).state
-  }
   const next = reduce(state, event, defaultConfig).state
   // Settlement is ready as soon as the engine finishes. Text arrives independently.
   return next.phase === 'resolving'
@@ -29,22 +24,11 @@ export function gameReducer(state: GameState, event: Action) {
     : next
 }
 
-// Keep the pending engine entry empty so a late first-day response can still replace the preview.
 export function notebookEntries(state: GameState) {
-  return state.discoveredRecipes.map(entry => {
-    if (entry.description || entry.id === 'generic') return entry
-    const first = state.history.find(turn => turn.recipeId === entry.id)
-    const [place, entity, property] = recipes[entry.id].cards
-    const preview = getRumorPreview({
-      recipeId: entry.id, cards: { place, entity, property }, risk: first?.riskAfter,
-    })
-    return { ...entry, description: preview.eventDescription }
-  })
+  return state.discoveredRecipes
 }
 
 function begin(state: GameState) {
-  const discoveredRecipes = notebookEntries(state)
-  state = { ...state, discoveredRecipes }
   return { state, startDiscovered: state.discoveredRecipes.map(entry => entry.id) }
 }
 
@@ -63,7 +47,7 @@ export function useGameStore() {
     dispatch({ type: 'TEXT', runId, day, text })
   }, [])
   const text = useRumorText(state, accept)
-  const notebook = useMemo(() => notebookEntries(state), [state.discoveredRecipes, state.history])
+  const notebook = notebookEntries(state)
   useEffect(() => {
     saveDiscovered(notebook)
   }, [notebook])

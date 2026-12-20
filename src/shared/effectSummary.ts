@@ -1,6 +1,6 @@
 import type { EntityId, PropertyId, RecipeId, SpecialRecipeId } from './ids';
 import type { TurnResult } from './types';
-import { cards as catalog } from './cards';
+import { cards as catalog } from './cards.ts';
 
 const special = {
   golden_tree: '나무에 황금이 매일 열리지만 마을의 불안도 자라난다',
@@ -29,4 +29,18 @@ export function buildEffectSummary(recipeId: RecipeId, cards?: TurnResult['cards
     return '소문이 퍼지자 마을에 뜻밖의 변화가 일어난다';
   }
   return `${subjects[cards.entity as EntityId]} ${effects[cards.property as PropertyId]}`;
+}
+
+// 요청에는 가능한 효과가 아니라 정산에서 확인된 결과만 전달한다.
+export function describeTurnEffects(turn: TurnResult): string {
+  const effects: string[] = [];
+  if (turn.goldAfterIncome > turn.goldBefore) {
+    if (turn.producedGems) effects.push('괴물이 황금을 먹고 만든 보석을 팔았다.');
+    if (turn.producedGoldResource > turn.consumedGoldResource) effects.push('나무에서 거둔 황금을 팔았다.');
+    if (turn.instantIncome) effects.push('오늘 퍼뜨린 소문에서 바로 수익이 생겼다.');
+    if (turn.residentBonus) effects.push('주민의 도움으로 수익이 늘었다.');
+  }
+  if (turn.riskAfter > turn.riskBefore) effects.push('마을의 불안이 커졌다.');
+  if (turn.riskAfter < turn.riskBefore) effects.push('마을의 불안이 가라앉았다.');
+  return effects.join(' ') || '소문이 퍼진 뒤 마을의 불안은 그대로였다.';
 }
