@@ -24,22 +24,27 @@ const scenes = [
 ] as const
 const roman = ['I', 'II', 'III', 'IV']
 
-function TypedDialogue({ text, reducedMotion, finished, onFinished, onAdvance }: { text: string; reducedMotion: boolean; finished:boolean; onFinished:()=>void; onAdvance:()=>void }) {
+function TypedDialogue({ onSpeech, text, reducedMotion, finished, onFinished, onAdvance }: { onSpeech?: () => void; text: string; reducedMotion: boolean; finished:boolean; onFinished:()=>void; onAdvance:()=>void }) {
   const characters = Array.from(text)
   const [count, setCount] = useState(reducedMotion ? characters.length : 0)
   useEffect(() => {
     if (reducedMotion || finished) return
     const start = performance.now()
+    let lastSpeech = -Infinity
     let frame = 0
     function tick(now: number) {
       const shown = Math.min(characters.length, Math.floor((now - start) / 27) + 1)
+      if (now - lastSpeech >= 102 && characters[shown - 1]?.trim()) {
+        onSpeech?.()
+        lastSpeech = now
+      }
       setCount(shown)
       if (shown < characters.length) frame = requestAnimationFrame(tick)
       else onFinished()
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [text, reducedMotion, finished, onFinished, characters.length])
+  }, [text, reducedMotion, finished, onFinished, onSpeech, characters.length])
   const visible = reducedMotion || finished ? text : characters.slice(0, count).join('')
   return <button type="button" className="story-dialogue-text" aria-label={text} onClick={onAdvance}>
     <span aria-hidden="true">{visible}</span>
@@ -47,7 +52,7 @@ function TypedDialogue({ text, reducedMotion, finished, onFinished, onAdvance }:
   </button>
 }
 
-export function StoryIntro({ onComplete, reducedMotion = false }: { onComplete: () => void; reducedMotion?: boolean }) {
+export function StoryIntro({ onSpeech, onComplete, reducedMotion = false }: { onSpeech?: () => void; onComplete: () => void; reducedMotion?: boolean }) {
   const [index, setIndex] = useState(0)
   const [finished,setFinished]=useState(false)
   const systemReduced=useReducedMotion()
@@ -88,7 +93,7 @@ export function StoryIntro({ onComplete, reducedMotion = false }: { onComplete: 
       <article className="story-dialogue" key={index} aria-label="사제의 대사">
         <Paper/>
         <div className="story-speaker"><Paper/>사제</div>
-        <TypedDialogue key={index} text={scene.dialogue} reducedMotion={reduced} finished={complete} onFinished={finishTyping} onAdvance={advance}/>
+        <TypedDialogue onSpeech={onSpeech} key={index} text={scene.dialogue} reducedMotion={reduced} finished={complete} onFinished={finishTyping} onAdvance={advance}/>
         <nav className="story-actions" aria-label="이야기 장면 선택">
           <button type="button" className="story-previous" disabled={index === 0} onClick={() => {setFinished(false);setIndex(current => current - 1)}}>← 이전</button>
           <button ref={nextButton} type="button" className="story-next" onClick={advance}>
