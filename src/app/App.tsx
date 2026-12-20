@@ -7,7 +7,7 @@ import { newRun, useGameStore } from './gameStore'
 import { getKeepView, getShopView, previewTurn } from '../game'
 import { defaultConfig as config, cards, upgrades } from '../shared'
 import { useClueText } from '../ai/useClueText'
-import { dailyClue, selectProps } from './gameViews'
+import { selectProps } from './gameViews'
 import RumorNotebook from '../ui/components/RumorNotebook'
 import { useRef } from 'react'
 
@@ -15,7 +15,7 @@ export function App() {
   const [state, dispatch] = useGameStore()
 
   const book = useRef<HTMLDialogElement>(null)
-  const clue = useClueText(state, dailyClue(state))?.clueText ?? ''
+  const clue = useClueText(state)?.clueText ?? ''
   const result = state.history.at(-1)!
   const finalDay = config.totalDays
   const last = state.shopPurchases.at(-1)
@@ -92,7 +92,10 @@ export function App() {
           day={state.day}
           {...selectProps(state)}
           info={<>
-            <div className="day-info">{state.gold} G · 위험도 {state.risk}% · {clue}</div>
+            <div className="day-info">
+              {state.gold} G · 위험도 {state.risk}% ·{' '}
+              <span aria-live="polite" aria-atomic="true"><strong>오늘의 단서</strong> {clue}</span>
+            </div>
             <button className="table-action notebook-open" type="button" onClick={() => book.current?.showModal()}>소문 수첩</button>
             <dialog ref={book} aria-label="소문 수첩">
               <RumorNotebook discovered={state.discoveredRecipes} clue={clue} />

@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest'
 import { gameReducer } from '../src/app/gameStore'
-import { dailyClue } from '../src/app/gameViews'
-import { createGame, buildRumorTextRequest } from '../src/game'
+import { createGame, buildRumorTextRequest, getClue } from '../src/game'
 import { defaultConfig, recipes, type SpecialRecipeId } from '../src/shared'
 import { getRumorFallback } from '../src/ai/fallback'
 import { makeSelectState } from './helpers/baselineRunner'
@@ -16,7 +15,7 @@ it('routes seven reference hands through app settlement, fallback, shop, payment
     const { hand } = makeSelectState(i+1, state.gold, state.risk, state.activeRumors, state,
       { place, entity, property }, resident)
     state = { ...state, hand }
-    expect(dailyClue(state)).not.toBeNull()
+    expect(getClue(state)).not.toBeNull()
     for (const card of recipes[id].cards) state = gameReducer(state, { type: 'SELECT_CARD', id: card })
     state = gameReducer(state, { type: 'SELECT_RESIDENT', id: resident })
     state = gameReducer(state, { type: 'CONFIRM' })

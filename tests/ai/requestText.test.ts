@@ -99,3 +99,24 @@ test('4초에 진행 중인 요청을 중단하고 로컬 폴백을 반환한다
   expect(signal?.aborted).toBe(true)
   await expect(result).resolves.toEqual({ requestId: request.requestId, ...getRumorFallback(request) })
 })
+
+const wellClue = { runId: 'clue-run', day: 2, requestId: 'clue-run-d2-clue', place: 'well', entity: 'water' } as const
+
+test('대상 이름이 장소에 포함돼 있어도 장소만 공개한 단서는 허용한다', async () => {
+  const response = { requestId: wellClue.requestId, clueText: '우물 깊은 곳에서 맑은 것이 찰랑인대.', source: 'ai' }
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(response)))
+  await expect(requestClueText(wellClue)).resolves.toEqual(response)
+})
+
+test.each([
+  ['우물 깊은 곳에 맑은 물이 고인대.', 'ai'],
+  ['우물 가까이에 치 유의 흔적이 보인대.', 'ai'],
+  ['우물에 신성한 우물이라는 이름이 붙었대.', 'ai'],
+  ['맑은 것이 어디선가 찰랑인대.', 'ai'],
+  ['우물에서 물이 보인대.', 'fallback'],
+])('정답 단어를 담았거나 형식에 어긋난 응답은 로컬 장소 단서로 교체한다', async (clueText, source) => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ requestId: wellClue.requestId, clueText, source })))
+  await expect(requestClueText(wellClue)).resolves.toEqual({
+    requestId: wellClue.requestId, clueText: '오늘 손패에 우물의 소문이 숨어 있습니다.', source: 'fallback',
+  })
+})
