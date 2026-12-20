@@ -25,7 +25,7 @@ export function gameSounds(old: GameState, state: GameState): SoundEvent[] {
   }
   if (state.history.length > old.history.length) {
     const turn = state.history.at(-1)!
-    const cues: SoundEvent[] = [['card_combine'], ['rumor_create', 250]]
+    const cues: SoundEvent[] = [['rumor_create', 250]]
     if (turn.firstDiscovery) cues.push(['discovery', 460])
     else if (turn.growthEvents.length) cues.push(['growth', 460])
     else if (turn.comboEvents.length) cues.push(['chain', 460])
@@ -242,10 +242,15 @@ export function useGameSfx(state: GameState) {
   useEffect(() => {
     const old = previous.current
     previous.current = state
-    if (old.phase !== state.phase || old.runId !== state.runId) player.current?.stop()
+    if ((old.phase !== state.phase && state.phase !== 'settlement') || old.runId !== state.runId) player.current?.stop()
     for (const [cue, delay] of gameSounds(old, state)) player.current?.play(cue, delay)
   }, [state])
-  return { volume, onVolume(value: number) {
+  function playCombination() {
+    // Start before the settlement render. The warning dialog calls this only after acceptance.
+    player.current?.stop()
+    player.current?.play('card_combine')
+  }
+  return { volume, playCombination, onVolume(value: number) {
     setVolume(value)
     player.current?.setVolume(value)
     try { localStorage.setItem(volumeKey, String(value)) } catch { /* Session only. */ }
