@@ -12,7 +12,7 @@ import { defaultConfig as config, cards, upgrades, cardIds } from '../shared'
 import { useClueText } from '../ai/useClueText'
 import { selectProps } from './gameViews'
 import Card from '../ui/components/Card'
-import { MapMode, RenderMap } from '../three/RenderMap'
+import VillageMap from '../ui/components/VillageMap'
 import { PaymentView } from '../ui/components/LedgerViews'
 
 export function App() {
@@ -102,7 +102,7 @@ export function App() {
             preview={preview}
             outcomes={outcomes}
             bannedPlace={state.bannedPlaceToday}
-            map={<RenderMap key={state.runId} {...mapView(state)}
+            map={<VillageMap {...mapView(state)}
               selectedPlace={cardIds.place.find(id => id === state.selection.place)}
               availablePlaces={cardIds.place.filter(id => state.hand.includes(id) && id !== state.bannedPlaceToday)}
               onSelectPlace={id => {
@@ -117,11 +117,9 @@ export function App() {
   }
 
   return (
-    <MapMode>
-      <GameMenu phase={state.phase} day={state.day} notebook={notebook} clue={clue}
-        onStart={() => dispatch({ type: 'START' })} onRestart={restart}>
-        {renderPhase()}
-      </GameMenu>
-    </MapMode>
+    <GameMenu phase={state.phase} day={state.day} notebook={notebook} clue={clue}
+      onStart={() => dispatch({ type: 'START' })} onRestart={restart}>
+      {renderPhase()}
+    </GameMenu>
   )
 }
