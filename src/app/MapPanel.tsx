@@ -38,12 +38,18 @@ export function MapPanel({ state, choose }: { state: GameState; choose?: (id: Pl
     <button type="button" className="table-action map-open" onClick={() => dialog.current?.showModal()}>마을 지도</button>
     <dialog ref={dialog} className="map-panel" aria-label="마을 지도">
       <h2>{state.day}일차 · 마을 지도</h2>
-      <VillageMap {...mapView(state)} selectedPlace={selected}
-        availablePlaces={choose ? cardIds.place.filter(id => state.hand.includes(id)) : []}
-        onSelectPlace={id => {
-          if (choose && state.hand.includes(id) && selected !== id) choose(id)
-          dialog.current?.close()
-        }} />
+      <div className="map-parchment">
+        <div className="map-parchment-sheet">
+          <VillageMap {...mapView(state)} selectedPlace={selected}
+            availablePlaces={choose ? cardIds.place.filter(id => state.hand.includes(id)) : []}
+            onSelectPlace={id => {
+              if (choose && state.hand.includes(id) && selected !== id) choose(id)
+              dialog.current?.close()
+            }} />
+        </div>
+        <span className="map-parchment-roll map-parchment-roll-left" aria-hidden="true"/>
+        <span className="map-parchment-roll map-parchment-roll-right" aria-hidden="true"/>
+      </div>
       <p>{choose ? '손패에 있는 장소 이름을 누르면 해당 카드가 선택됩니다.' : state.phase === 'shop' ? '현재 마을에 남아 있는 소문' : '오늘의 소문과 생산 연쇄'}</p>
       <form method="dialog"><button className="table-action">닫기</button></form>
     </dialog>

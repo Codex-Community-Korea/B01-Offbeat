@@ -120,14 +120,55 @@
 
 .rum-table .map-open { position:absolute; top:48px; left:54px; padding:10px 20px; font-size:16px }
 .rum-select .map-open { left:194px }
-.rum-table dialog.map-panel {
-  background:var(--desk); color:var(--paper-light); text-align:center;
-  padding:20px; border:1px solid var(--gold); max-height:none; max-width:none;
+.map-panel {
+  background:transparent; color:var(--paper-light); text-align:center;
+  padding:24px 36px; border:0; max-height:none; max-width:none;
   zoom:min(1, calc(100vw / 1100px), calc(100vh / 720px));
 }
-.map-panel::backdrop { background:rgba(0,0,0,.7) }
-.map-panel .village-name:disabled { cursor:default; outline:none; background:none; filter:none }
-.rum-select .map-panel .village-name:enabled { background:var(--paper-light); outline:2px solid var(--wax) }
+.map-panel::backdrop { background:radial-gradient(ellipse at center, rgb(46 34 25 / .84), rgb(16 10 7 / .94)); }
+.map-panel h2 { margin:0 0 24px; color:var(--gold-light); font:800 28px var(--font-title); }
+.map-panel p { margin:20px 0 12px; }
+.map-parchment {
+  --map-unfold-duration:460ms;
+  --map-unfold-easing:cubic-bezier(.35,.02,.18,1);
+  position:relative;
+  isolation:isolate;
+  width:max-content;
+  margin-inline:auto;
+}
+.map-parchment-sheet { background:var(--paper); box-shadow:var(--shadow-raised); }
+.map-panel[open] .map-parchment-sheet { animation:map-unfold var(--map-unfold-duration) var(--map-unfold-easing); }
+.map-parchment-roll {
+  position:absolute;
+  inset-block:-7px;
+  width:26px;
+  z-index:1;
+  transform:translateX(-50%);
+  border:1px solid var(--sepia);
+  border-radius:40% / 2%;
+  background:linear-gradient(90deg, var(--ink), var(--sepia) 13%, var(--paper) 42%, var(--paper-light) 53%, var(--sepia) 85%, var(--ink));
+  box-shadow:var(--shadow-raised);
+  pointer-events:none;
+}
+.map-parchment-roll-left { left:0; --map-roll-start:48%; }
+.map-parchment-roll-right { left:100%; --map-roll-start:52%; }
+.map-panel[open] .map-parchment-roll { animation:map-roll-open var(--map-unfold-duration) var(--map-unfold-easing); }
+.map-panel .village-name {
+  background:var(--paper-light);
+  border:1px solid var(--sepia);
+  border-radius:3px;
+  box-shadow:var(--shadow-paper);
+  font-size:16px;
+  white-space:nowrap;
+}
+.map-panel .village-name:disabled { cursor:default; outline:none; filter:none; color:var(--ink-dark); }
+.map-panel[open] .village-name { animation:map-label-appear 150ms ease-out 320ms both; }
+@keyframes map-unfold { from { clip-path:inset(0 48%); } to { clip-path:inset(0); } }
+@keyframes map-roll-open { from { left:var(--map-roll-start); } }
+@keyframes map-label-appear { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) {
+  .map-panel[open] :is(.map-parchment-sheet,.map-parchment-roll,.village-name) { animation:none; }
+}
 
 .village-objects .rum-object:is(:hover,:focus) { z-index:3 }
 .village-objects .rum-object:is(:hover,:focus) > .object-caption {
