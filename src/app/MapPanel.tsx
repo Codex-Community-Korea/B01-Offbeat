@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { cardIds, type GameState, type PlaceId, type SlotId } from '../shared'
-import VillageMap, { type VillageObject } from '../ui/components/VillageMap'
+import { RenderMap } from '../three/RenderMap'
+import { type VillageObject } from '../ui/components/VillageMap'
 
 export function mapView(state: GameState) {
   const result = state.phase === 'settlement' ? state.history.at(-1) : undefined
@@ -38,7 +39,7 @@ export function MapPanel({ state, choose }: { state: GameState; choose?: (id: Pl
     <button type="button" className="table-action map-open" onClick={() => dialog.current?.showModal()}>마을 지도</button>
     <dialog ref={dialog} className="map-panel" aria-label="마을 지도">
       <h2>{state.day}일차 · 마을 지도</h2>
-      <VillageMap {...mapView(state)} selectedPlace={selected}
+      <RenderMap dialogRef={dialog} key={state.runId} {...mapView(state)} selectedPlace={selected}
         availablePlaces={choose ? cardIds.place.filter(id => state.hand.includes(id)) : []}
         onSelectPlace={id => {
           if (choose && state.hand.includes(id) && selected !== id) choose(id)

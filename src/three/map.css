@@ -1,0 +1,81 @@
+.atlas {
+  position: relative;
+  width: 1016px;
+  height: 468px;
+}
+.atlas-mode,
+.atlas-tools button,
+.atlas-places button,
+.atlas > span {
+  background: #151923ed;
+  border: 1px solid #997949;
+  color: #fada98;
+  font: bold 16px/1.2 serif;
+  border-radius: 4px;
+  padding: 6px 12px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px #100a08a8;
+}
+.atlas-mode,
+.atlas-tools,
+.atlas-places,
+.atlas > span {
+  position: absolute;
+  z-index: 2;
+  top: 14px;
+  right: 16px;
+}
+.atlas-tools,
+.atlas-places {
+  display: flex;
+  gap: 5px;
+  left: 16px;
+  right: auto;
+}
+.atlas-places {
+  top: auto;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.atlas-places button:disabled {
+  color: #c3b9a8;
+  cursor: default;
+  border-color: #514839;
+}
+.atlas button:enabled:hover,
+.atlas-places button[aria-pressed='true'] {
+  color: #1f1320;
+  background: #ffdb8a;
+}
+.atlas > span {
+  right: 84px;
+}
+.atlas-world {
+  position: absolute;
+  inset: 5px;
+  background: #182339;
+  border: 3px ridge #a78752;
+  overflow: hidden;
+}
+.atlas-world:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 46px #090518bf;
+  pointer-events: none;
+}
+.atlas-gesture {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.atlas-gesture:active {
+  cursor: grabbing;
+}
+.atlas-tools button {
+  min-width: 44px;
+  min-height: 40px;
+}
