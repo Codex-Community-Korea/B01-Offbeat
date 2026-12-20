@@ -24,7 +24,7 @@ function PauseExample(){
   if(panel==='help')return <TutorialView fees={fees} collapseRisk={100} maxStoredCards={1} label="돌아가기" onDone={back}/>
   return <main className="lv" data-reduced={reduced}>
     <div inert={panel!=='resume'}><ExamplePayment/></div>
-    {panel==='resume'&&<button type="button" style={{position:'absolute',right:48,top:32}} onClick={back}>일시정지</button>}
+    {panel==='resume'&&<button type="button" style={{position:'absolute',right:48,top:32}} onClick={back}>메뉴</button>}
     {panel==='book'&&<div style={{position:'absolute',inset:0,display:'flex',justifyContent:'center',background:'var(--desk)'}}>
       <RumorNotebook clue={clue} discovered={discovered}/><button type="button" onClick={back}>돌아가기</button>
     </div>}

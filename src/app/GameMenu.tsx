@@ -68,7 +68,7 @@ export function GameMenu({ children, phase, day, notebook, clue, onStart, onRest
           : children}
         {playing && (
           <button ref={pause} className="table-action pause-open" type="button"
-            onClick={() => setPanel('pause')}>일시정지</button>
+            onClick={() => setPanel('pause')}>메뉴</button>
         )}
         {phase === 'select' && (
           <button className="table-action notebook-open" type="button"
