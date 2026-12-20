@@ -12,9 +12,4 @@
 - [ ] **시간의 나무** — 지속 생산 수익이 0이면 확정 전에 위험만 증가한다고 경고한다. 확정은 허용한다.
 - [ ] **괴물 재제작** — 기존 무리에 괴물을 추가할 때 `fedStreak`를 유지한다.
 
-## 데이터 계약과 화면 연동
-
-- [ ] **소문 응답 저장 연동** — 앱에서 `useRumorText`에 저장 콜백을 전달해 요청에 사용한 `runId`와 날짜를 `attachTurnText`로 넘긴다.
-- [ ] **수첩 저장 연동** — 앱 초기화 시 `loadDiscoveredRecipes()`를 `createGame`에 전달하고, 상태의 `discoveredRecipes`가 바뀌면 `saveDiscoveredRecipes()`를 호출한다.
-
 근거 문서: [기술 개발 명세서](기술_개발_명세서_수정본.Rmd) · [GDD](GDD.Rmd) · [밸런스 검증](밸런스_검증_수정본.Rmd)

@@ -7,6 +7,7 @@ type Discoveries = GameState['discoveredRecipes'];
 type Session = { entries: Discoveries; unsaved: boolean };
 
 const key = 'rumor.discovered.v2';
+const legacyNotebookKey = 'rumor:notebook:v1';
 const browserSession: Session = { entries: [], unsaved: false };
 const injectedSessions = new WeakMap<StorageLike, Session>();
 
@@ -49,7 +50,9 @@ export function loadDiscovered(storage?: StorageLike): Discoveries {
   if (!session.unsaved) {
     try {
       const store = storage ?? globalThis.localStorage;
-      if (store) session.entries = decode(store.getItem(key));
+      if (store) {
+        session.entries = normalize([...decode(store.getItem(key)), ...decode(store.getItem(legacyNotebookKey))]);
+      }
     } catch {
       // localStorage 속성 접근과 getItem 모두 거부될 수 있다.
     }

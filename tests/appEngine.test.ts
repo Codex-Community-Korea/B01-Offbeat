@@ -94,15 +94,15 @@ it('settles before text arrives and accepts a late reply only for its original r
   const ai = { ...text, eventDescription: '숲에 금빛 열매가 맺혔다.', source: 'ai' as const }
   const resolved = gameReducer(settled, { type: 'TEXT', runId: 'first', day: 1, text: ai })
   expect(notebookEntries(resolved)[0].description).toBe(ai.eventDescription)
-  const reply = { type: 'TEXT', runId: 'first', day: 1, text } as const
+  const reply = { type: 'TEXT', runId: 'first', day: 1, text: ai } as const
   const keep = gameReducer(settled, { type: 'SKIP_SHOP' })
   const tomorrow = gameReducer(gameReducer(keep, { type: 'GO_PAY' }), { type: 'PAY' })
   expect(tomorrow.day).toBe(2)
   expect(gameReducer(tomorrow, { ...reply, day: 2 })).toBe(tomorrow)
   const updated = gameReducer(tomorrow, reply)
   expect(updated.phase).toBe('select')
-  expect(updated.turnTexts[1]).toEqual(text)
-  expect(updated.discoveredRecipes[0].description).toBe(text.eventDescription)
+  expect(updated.turnTexts[1]).toEqual(ai)
+  expect(updated.discoveredRecipes[0].description).toBe(ai.eventDescription)
   expect(gameReducer(updated, reply)).toBe(updated)
   const restarted = gameReducer(tomorrow, { type: 'RESTART', seed: 8, runId: 'second' })
   expect(gameReducer(restarted, reply)).toBe(restarted)

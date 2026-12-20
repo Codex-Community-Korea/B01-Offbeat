@@ -122,3 +122,21 @@ it('앱 초기화 직후 첫 자동 저장이 기존 발견 목록과 설명을 
   app.saveDiscovered(state.discoveredRecipes);
   expect(JSON.parse(store.getItem(key)!)).toStrictEqual(entries);
 });
+
+it('restores legacy notebook discoveries and prefers completed v2 descriptions', () => {
+  const data = new Map([
+    ['rumor.discovered.v2', JSON.stringify([{ id: 'golden_tree', description: '새 기록' }])],
+    ['rumor:notebook:v1', JSON.stringify([
+      { id: 'golden_tree', description: '이전 설명' },
+      { id: 'gold_eater', description: '발자국', pendingDescription: true },
+    ])],
+  ]);
+  const storage = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  };
+  expect(loadDiscovered(storage)).toEqual([
+    { id: 'golden_tree', description: '새 기록' },
+    { id: 'gold_eater', description: '발자국' },
+  ]);
+});
