@@ -18,12 +18,12 @@ import { Modal } from '../ui/components/Modal'
 
 export function App() {
   const { state, dispatch, text, startDiscovered, notebook } = useGameStore()
-  const { playCombination, ...sound } = useGameSfx(state)
 
   const [selectionSnapshot, setSelectionSnapshot] = useState<GameState | null>(null)
   const [reviewOpen, setReviewOpen] = useState(false)
   const finishReveal = useCallback(() => setSelectionSnapshot(null), [])
   const realizing = state.phase === 'settlement' && selectionSnapshot?.runId === state.runId && selectionSnapshot.day === state.day
+  const { playCombination, ...sound } = useGameSfx(state, realizing)
   const selectionState = realizing ? selectionSnapshot : state
   const dayKey = state.runId + ':' + state.day
 
